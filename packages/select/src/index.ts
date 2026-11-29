@@ -218,7 +218,9 @@ export default createPrompt(
         }, 700);
       } else if (isBackspaceKey(key)) {
         rl.clearLine(0);
-      } else if (searchEnabled) {
+      } else if (searchEnabled && rl.line !== '') {
+        // An empty line matches every choice, so keys that type nothing
+        // (left/right, home/end, page up/down, escape) must not search.
         const searchTerm = rl.line.toLowerCase();
         const matchIndex = items.findIndex((item) => {
           if (Separator.isSeparator(item) || !isSelectable(item)) return false;
