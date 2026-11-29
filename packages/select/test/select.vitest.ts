@@ -993,6 +993,35 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual('US');
   });
 
+  it.each(['left', 'right', 'home', 'end', 'pageup', 'pagedown', 'delete', 'escape'])(
+    'keeps the cursor in place when pressing %s',
+    async (key) => {
+      const { answer, events, getScreen } = await render(select, {
+        message: 'Select a number',
+        choices: [
+          { name: 'Canada', value: 'CA' },
+          { name: 'China', value: 'ZH' },
+          { name: 'United States', value: 'US' },
+        ],
+      });
+
+      events.keypress('down');
+      events.keypress('down');
+      events.keypress(key);
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a number
+          Canada
+          China
+        ❯ United States
+
+        ↑↓ navigate • ⏎ select"
+      `);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('US');
+    },
+  );
+
   describe('theme: keysHelpTip', () => {
     const scrollTip = '↑↓ navigate • ⏎ select';
 
