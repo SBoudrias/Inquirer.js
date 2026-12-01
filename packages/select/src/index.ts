@@ -12,11 +12,17 @@ import {
   isUpKey,
   isDownKey,
   isNumberKey,
+  nextCyclicIndex,
+  nthChoiceIndex,
+  normalizeChoices,
+  isSelectable,
+  isNavigable,
+  useChoiceBounds,
   Separator,
-  ValidationError,
   makeTheme,
   type Theme,
   type Status,
+  type Choice,
 } from '@inquirer/core';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
@@ -33,7 +39,6 @@ type SelectTheme = {
   style: {
     disabled: (text: string) => string;
     description: (text: string) => string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
   i18n: { disabledError: string };
   indexMode: 'hidden' | 'number';
@@ -44,30 +49,9 @@ const selectTheme: SelectTheme = {
   style: {
     disabled: (text: string) => styleText('dim', text),
     description: (text: string) => styleText('cyan', text),
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
   i18n: { disabledError: 'This option is disabled and cannot be selected.' },
   indexMode: 'hidden',
-};
-
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
-  type?: never;
-};
-
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
 };
 
 type SelectConfig<Value> = {
@@ -78,51 +62,6 @@ type SelectConfig<Value> = {
   default?: NoInfer<Value>;
   theme?: PartialDeep<Theme<SelectTheme>>;
 };
-
-function isSelectable<Value>(
-  item: NormalizedChoice<Value> | Separator,
-): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function isNavigable<Value>(
-  item: NormalizedChoice<Value> | Separator,
-): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item);
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      // It's a raw value (string, number, etc.)
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
 
 export default createPrompt(
   <const Value>(config: SelectConfig<Value>, done: (value: Value) => void) => {
@@ -138,18 +77,7 @@ export default createPrompt(
 
     const items = useMemo(() => normalizeChoices(config.choices), [config.choices]);
 
-    const bounds = useMemo(() => {
-      const first = items.findIndex(isNavigable);
-      const last = items.findLastIndex(isNavigable);
-
-      if (first === -1) {
-        throw new ValidationError(
-          '[select prompt] No selectable choices. All choices are disabled.',
-        );
-      }
-
-      return { first, last };
-    }, [items]);
+    const bounds = useChoiceBounds(items, isNavigable, 'select');
 
     const defaultItemIndex = useMemo(() => {
       if (!('default' in config)) return -1;
@@ -189,24 +117,19 @@ export default createPrompt(
           (isUpKey(key, keybindings) && active !== bounds.first) ||
           (isDownKey(key, keybindings) && active !== bounds.last)
         ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + items.length) % items.length;
-          } while (!isNavigable(items[next]!));
+          const next = nextCyclicIndex(
+            items,
+            active,
+            isUpKey(key, keybindings) ? -1 : 1,
+            isNavigable,
+          );
           setActive(next);
         }
       } else if (isNumberKey(key) && numberLineRegex.test(rl.line)) {
         const selectedIndex = Number(rl.line) - 1;
 
         // Find the nth item (ignoring separators)
-        let selectableIndex = -1;
-        const position = items.findIndex((item) => {
-          if (Separator.isSeparator(item)) return false;
-
-          selectableIndex++;
-          return selectableIndex === selectedIndex;
-        });
+        const position = nthChoiceIndex(items, selectedIndex);
 
         const item = items[position];
         if (item != null && isSelectable(item)) {

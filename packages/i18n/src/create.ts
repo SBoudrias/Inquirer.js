@@ -11,7 +11,6 @@ import {
   select as selectPrompt,
 } from '@inquirer/prompts';
 import { makeTheme } from '@inquirer/core';
-import { styleText } from 'node:util';
 import type { Locale } from './types.ts';
 
 export type { Locale } from './types.ts';
@@ -38,17 +37,7 @@ type KeysHelpTip = (keys: Array<[string, string]>) => string | undefined;
 type KeysHelpTipTheme = { style: { keysHelpTip: KeysHelpTip } };
 
 /**
- * Default help-line renderer, with the same layout as every prompt's built-in
- * theme: a bold key followed by a dim label, joined with a dim separator.
- */
-function defaultKeysHelpTip(keys: Array<[string, string]>): string {
-  return keys
-    .map(([key, label]) => `${styleText('bold', key)} ${styleText('dim', label)}`)
-    .join(styleText('dim', ' • '));
-}
-
-/**
- * The user's keysHelpTip formatter from `config.theme`, or the default
+ * The user's keysHelpTip formatter from `config.theme`, or core's default
  * renderer when they gave none.
  *
  * Merged through `makeTheme` because `config.theme` is a `PartialDeep`, which
@@ -58,10 +47,7 @@ function defaultKeysHelpTip(keys: Array<[string, string]>): string {
 function resolveKeysHelpTip(
   userTheme: { style?: { keysHelpTip?: object | undefined } | undefined } | undefined,
 ): KeysHelpTip {
-  const theme = makeTheme<KeysHelpTipTheme>(
-    { style: { keysHelpTip: defaultKeysHelpTip } },
-    userTheme,
-  );
+  const theme = makeTheme<KeysHelpTipTheme>(userTheme);
   return theme.style.keysHelpTip;
 }
 

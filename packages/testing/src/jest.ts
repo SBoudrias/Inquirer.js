@@ -3,7 +3,12 @@
 
 import type { Prompt } from '@inquirer/type';
 import { Screen } from './screen.ts';
-import { withEditableTerminal } from './with-editable-terminal.ts';
+import { wrapPromptWith } from './wrap-prompt.ts';
+import {
+  mockExternalEditor,
+  wrapActualPromptModule,
+  wrapActualPromptsBarrel,
+} from './mock-module.ts';
 
 // Global screen instance - exported for tests
 const screenInstance: Screen = new Screen();
@@ -30,137 +35,33 @@ beforeEach(() => {
 export function wrapPrompt<Value, Config>(
   prompt: Prompt<Value, Config> | { default: Prompt<Value, Config> },
 ): Prompt<Value, Config> {
-  // Unwrap SWC-style module namespace objects where barrel re-exports like
-  // `export { default as input } from '@inquirer/input'` get transformed into
-  // `{ default: fn }` instead of the function directly.
-  const fn: Prompt<Value, Config> =
-    typeof prompt === 'function' ? prompt : prompt.default;
-
-  return (
-    config: Config,
-    context?: Parameters<Prompt<Value, Config>>[1],
-  ): Promise<Value> => {
-    const output = screenInstance.createOutput();
-
-    const promise = withEditableTerminal(() =>
-      fn(config, {
-        ...context,
-        input: screenInstance.input,
-        output,
-      }),
-    );
-
-    screenInstance.setActivePromise(promise);
-    return promise;
-  };
+  return wrapPromptWith(screenInstance, prompt);
 }
-
-// Prompt names used by the @inquirer/prompts barrel mock to wrap only prompt exports.
-const promptNames = [
-  'input',
-  'select',
-  'confirm',
-  'checkbox',
-  'password',
-  'expand',
-  'rawlist',
-  'number',
-  'search',
-  'editor',
-];
 
 // Mock individual prompt packages (covers `import input from '@inquirer/input'` style).
 // All prompt packages are optional peer dependencies, so factories silently skip
-// packages that aren't installed in the consumer's project.
-jest.mock('@inquirer/input', () => {
+// packages that aren't installed in the consumer's project. `__esModule` marks the
+// mock as an ES module so its `default` export resolves under Jest's CJS interop;
+// the factories stay synchronous — Jest doesn't await module factories.
+const mockPackage = (name: string) => {
   try {
-    const actual = jest.requireActual('@inquirer/input');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
+    const actual = jest.requireActual(name);
+    return { __esModule: true, ...wrapActualPromptModule(screenInstance, actual) };
   } catch {
     return {};
   }
-});
+};
 
-jest.mock('@inquirer/select', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/select');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/confirm', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/confirm');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/checkbox', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/checkbox');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/password', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/password');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/expand', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/expand');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/rawlist', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/rawlist');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/number', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/number');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/search', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/search');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
-
-jest.mock('@inquirer/editor', () => {
-  try {
-    const actual = jest.requireActual('@inquirer/editor');
-    return { __esModule: true, ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+jest.mock('@inquirer/input', () => mockPackage('@inquirer/input'));
+jest.mock('@inquirer/select', () => mockPackage('@inquirer/select'));
+jest.mock('@inquirer/confirm', () => mockPackage('@inquirer/confirm'));
+jest.mock('@inquirer/checkbox', () => mockPackage('@inquirer/checkbox'));
+jest.mock('@inquirer/password', () => mockPackage('@inquirer/password'));
+jest.mock('@inquirer/expand', () => mockPackage('@inquirer/expand'));
+jest.mock('@inquirer/rawlist', () => mockPackage('@inquirer/rawlist'));
+jest.mock('@inquirer/number', () => mockPackage('@inquirer/number'));
+jest.mock('@inquirer/search', () => mockPackage('@inquirer/search'));
+jest.mock('@inquirer/editor', () => mockPackage('@inquirer/editor'));
 
 // Mock @inquirer/prompts barrel re-exports (covers `import { input } from '@inquirer/prompts'` style).
 // Jest's module mock for individual packages doesn't propagate through barrel re-exports.
@@ -168,13 +69,7 @@ jest.mock('@inquirer/editor', () => {
 jest.mock('@inquirer/prompts', () => {
   try {
     const actual = jest.requireActual('@inquirer/prompts');
-    const wrapped: Record<string, unknown> = { ...actual };
-    for (const name of promptNames) {
-      if (name in actual) {
-        wrapped[name] = wrapPrompt(actual[name]);
-      }
-    }
-    return wrapped;
+    return wrapActualPromptsBarrel(screenInstance, actual);
   } catch {
     return {};
   }
@@ -190,30 +85,10 @@ jest.mock('@inquirer/external-editor', () => {
     return {};
   }
 
-  return {
-    editAsync: (_text: string) => {
-      let buffer = '';
-
-      return new Promise<string>((resolve) => {
-        const typeSpy = jest
-          .spyOn(screenInstance, 'type')
-          .mockImplementation((text: string) => {
-            buffer += text;
-          });
-
-        const keypressSpy = jest
-          .spyOn(screenInstance, 'keypress')
-          .mockImplementation((key) => {
-            const name = typeof key === 'string' ? key : key.name;
-            if (name === 'enter' || name === 'return') {
-              typeSpy.mockRestore();
-              keypressSpy.mockRestore();
-              resolve(buffer);
-            }
-          });
-      });
-    },
-  };
+  return mockExternalEditor({
+    type: () => jest.spyOn(screenInstance, 'type'),
+    keypress: () => jest.spyOn(screenInstance, 'keypress'),
+  });
 });
 
 // Re-export Screen class and KeypressEvent type for advanced use cases

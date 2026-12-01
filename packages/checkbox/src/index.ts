@@ -4,17 +4,23 @@ import {
   useKeypress,
   usePrefix,
   usePagination,
-  useMemo,
   makeTheme,
   isUpKey,
   isDownKey,
   isSpaceKey,
   isNumberKey,
   isEnterKey,
-  ValidationError,
+  nextCyclicIndex,
+  nthChoiceIndex,
+  normalizeChoice,
+  isSelectable,
+  isNavigable,
+  useChoiceBounds,
   Separator,
   type Theme,
   type Status,
+  type Choice as BaseChoice,
+  type NormalizedChoice as BaseNormalizedChoice,
 } from '@inquirer/core';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
@@ -36,7 +42,6 @@ type CheckboxTheme = {
       allChoices: ReadonlyArray<NormalizedChoice<T> | Separator>,
     ) => string;
     description: (text: string) => string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
   i18n: { disabledError: string };
 };
@@ -59,32 +64,18 @@ const checkboxTheme: CheckboxTheme = {
     renderSelectedChoices: (selectedChoices) =>
       selectedChoices.map((choice) => choice.short).join(', '),
     description: (text: string) => styleText('cyan', text),
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
   i18n: { disabledError: 'This option is disabled and cannot be toggled.' },
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
+type CheckboxExtra = {
   checkedName?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
   checked?: boolean;
-  type?: never;
 };
 
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
+type Choice<Value> = BaseChoice<Value> & CheckboxExtra;
+type NormalizedChoice<Value> = BaseNormalizedChoice<Value> & {
   checkedName: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
   checked: boolean;
 };
 
@@ -105,14 +96,6 @@ type CheckboxConfig<Value = string> = {
 
 type Item<Value> = NormalizedChoice<Value> | Separator;
 
-function isSelectable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function isNavigable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item);
-}
-
 function isChecked<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
   return !Separator.isSeparator(item) && item.checked;
 }
@@ -131,35 +114,14 @@ function normalizeChoices<Value>(
   choices: ReadonlyArray<Value | Choice<Value> | Separator>,
 ): Item<Value>[] {
   return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
+    const normalized = normalizeChoice<Value, CheckboxExtra>(choice);
+    if (Separator.isSeparator(normalized)) return normalized;
 
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        checkedName: name,
-        disabled: false,
-        checked: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      checkedName: choice.checkedName ?? name,
-      disabled: choice.disabled ?? false,
-      checked: choice.checked ?? false,
+    return {
+      ...normalized,
+      checkedName: normalized.checkedName ?? normalized.name,
+      checked: normalized.checked ?? false,
     };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
   });
 }
 
@@ -175,18 +137,7 @@ export default createPrompt(
       normalizeChoices(config.choices),
     );
 
-    const bounds = useMemo(() => {
-      const first = items.findIndex(isNavigable);
-      const last = items.findLastIndex(isNavigable);
-
-      if (first === -1) {
-        throw new ValidationError(
-          '[checkbox prompt] No selectable choices. All choices are disabled.',
-        );
-      }
-
-      return { first, last };
-    }, [items]);
+    const bounds = useChoiceBounds(items, isNavigable, 'checkbox');
 
     const [active, setActive] = useState(bounds.first);
     const [errorMsg, setError] = useState<string>();
@@ -216,12 +167,14 @@ export default createPrompt(
           (isUpKey(key, keybindings) && active !== bounds.first) ||
           (isDownKey(key, keybindings) && active !== bounds.last)
         ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + items.length) % items.length;
-          } while (!isNavigable(items[next]!));
-          setActive(next);
+          setActive(
+            nextCyclicIndex(
+              items,
+              active,
+              isUpKey(key, keybindings) ? -1 : 1,
+              isNavigable,
+            ),
+          );
         }
       } else if (isSpaceKey(key)) {
         const activeItem = items[active];
@@ -244,13 +197,7 @@ export default createPrompt(
         const selectedIndex = Number(key.name) - 1;
 
         // Find the nth choice; separators are skipped, but disabled choices count.
-        let selectableIndex = -1;
-        const position = items.findIndex((item) => {
-          if (Separator.isSeparator(item)) return false;
-
-          selectableIndex++;
-          return selectableIndex === selectedIndex;
-        });
+        const position = nthChoiceIndex(items, selectedIndex);
 
         const selectedItem = items[position];
         if (selectedItem && !Separator.isSeparator(selectedItem)) {

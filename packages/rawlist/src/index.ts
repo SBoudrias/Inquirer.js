@@ -7,11 +7,15 @@ import {
   isDownKey,
   isEnterKey,
   isUpKey,
+  nextCyclicIndex,
+  normalizeChoice,
+  useChoiceBounds,
   Separator,
   makeTheme,
   type Theme,
   type Status,
-  ValidationError,
+  type Choice as BaseChoice,
+  type NormalizedChoice as BaseNormalizedChoice,
 } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';
@@ -30,20 +34,14 @@ const rawlistTheme: RawlistTheme = {
   },
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  short?: string;
+type RawlistExtra = {
   key?: string;
-  description?: string;
 };
 
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  short: string;
+type Choice<Value> = BaseChoice<Value> & RawlistExtra;
+
+type NormalizedChoice<Value> = BaseNormalizedChoice<Value> & {
   key: string;
-  description?: string;
 };
 
 type RawlistConfig<Value> = {
@@ -65,32 +63,14 @@ function normalizeChoices<Value>(
 ): Array<NormalizedChoice<Value> | Separator> {
   let index = 0;
   return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
+    const normalized = normalizeChoice<Value, RawlistExtra>(choice);
+    if (Separator.isSeparator(normalized)) return normalized;
 
     index += 1;
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        key: String(index),
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      key: choice.key ?? String(index),
+    return {
+      ...normalized,
+      key: normalized.key ?? String(index),
     };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
   });
 }
 
@@ -138,18 +118,7 @@ export default createPrompt(
     const { keybindings } = theme;
     const prefix = usePrefix({ status, theme });
 
-    const bounds = useMemo(() => {
-      const first = choices.findIndex(isSelectableChoice);
-      const last = choices.findLastIndex(isSelectableChoice);
-
-      if (first === -1) {
-        throw new ValidationError(
-          '[select prompt] No selectable choices. All choices are disabled.',
-        );
-      }
-
-      return { first, last };
-    }, [choices]);
+    const bounds = useChoiceBounds(choices, isSelectableChoice, 'rawlist');
 
     useKeypress((key, rl) => {
       if (isEnterKey(key)) {
@@ -186,15 +155,17 @@ export default createPrompt(
           (isUpKey(key, keybindings) && active !== bounds.first) ||
           (isDownKey(key, keybindings) && active !== bounds.last)
         ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          let nextChoice: NormalizedChoice<Value> | Separator | undefined;
-          do {
-            next = (next + offset + choices.length) % choices.length;
-            nextChoice = choices[next];
-          } while (!isSelectableChoice(nextChoice));
-          setValue(nextChoice.key);
-          rl.write(nextChoice.key);
+          const next = nextCyclicIndex(
+            choices,
+            active,
+            isUpKey(key, keybindings) ? -1 : 1,
+            isSelectableChoice,
+          );
+          const nextChoice = choices[next];
+          if (isSelectableChoice(nextChoice)) {
+            setValue(nextChoice.key);
+            rl.write(nextChoice.key);
+          }
         } else if (lineHadInput) {
           // Stopped at the edge: the typed input stays displayed, so restore
           // the line the clearLine above emptied.

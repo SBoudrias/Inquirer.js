@@ -24,14 +24,16 @@ function createRequireFrom(fromDirectory: string) {
   return Module.createRequire(path.join(fromDirectory, 'package.json'));
 }
 
-function findPackageJson(fromDirectory: string) {
+/**
+ * Call `probe` on `fromDirectory`, then on each parent directory, until it
+ * returns a path or the filesystem root is reached.
+ */
+function walkUp(fromDirectory: string, probe: (directory: string) => string | undefined) {
   let directory = fromDirectory;
 
   for (;;) {
-    const packageJsonPath = path.join(directory, 'package.json');
-    if (fs.existsSync(packageJsonPath)) {
-      return packageJsonPath;
-    }
+    const found = probe(directory);
+    if (found) return found;
 
     const parent = path.dirname(directory);
     if (parent === directory) {
@@ -42,22 +44,18 @@ function findPackageJson(fromDirectory: string) {
   }
 }
 
+function findPackageJson(fromDirectory: string) {
+  return walkUp(fromDirectory, (directory) => {
+    const packageJsonPath = path.join(directory, 'package.json');
+    return fs.existsSync(packageJsonPath) ? packageJsonPath : undefined;
+  });
+}
+
 function findNodeModulesPackageJson(name: string, fromDirectory: string) {
-  let directory = fromDirectory;
-
-  for (;;) {
+  return walkUp(fromDirectory, (directory) => {
     const packageJsonPath = path.join(directory, 'node_modules', name, 'package.json');
-    if (fs.existsSync(packageJsonPath)) {
-      return packageJsonPath;
-    }
-
-    const parent = path.dirname(directory);
-    if (parent === directory) {
-      return undefined;
-    }
-
-    directory = parent;
-  }
+    return fs.existsSync(packageJsonPath) ? packageJsonPath : undefined;
+  });
 }
 
 export function readPackageJsonFile(filepath: string) {

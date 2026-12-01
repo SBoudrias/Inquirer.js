@@ -1,0 +1,29 @@
+{
+  "//": "Copy-paste gate: `yarn jscpd` fails when duplicated lines exceed the\nthreshold (the codebase sits at ~1.7%). Ignored groups, each for a reason:\n- generated/vendored output, manifests, snapshots and fixtures;\n- test files: kept straightforward per the testing guidelines, so per-prompt\n  suites deliberately repeat their setup patterns;\n- packages/demo/src/demos: each demo is a standalone showcase script;\n- **/examples: usage examples are standalone by design;\n- packages/i18n/src/locales: translation tables hold the same keys per\n  language, so their shape repeats by definition.",
+  "minTokens": 40,
+  "format": ["typescript", "javascript"],
+  "path": ["packages", "tools", "integration"],
+  "threshold": 2,
+  "failOnEmpty": true,
+  "silent": true,
+  "ignore": [
+    "**/node_modules/**",
+    "**/dist/**",
+    ".yarn/**",
+    "**/coverage/**",
+    "**/*.md",
+    "**/package.json",
+    "**/tsconfig.json",
+    "**/*.snap",
+    "**/__snapshots__/**",
+    "**/fixtures/**",
+    "**/*.vitest.ts",
+    "**/*.jest.ts",
+    "**/*.test.ts",
+    "**/*.test.mjs",
+    "**/*.test.cjs",
+    "packages/demo/src/demos/**",
+    "**/examples/**",
+    "packages/i18n/src/locales/**"
+  ]
+}

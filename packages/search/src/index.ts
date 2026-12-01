@@ -11,10 +11,15 @@ import {
   isEnterKey,
   isTabKey,
   isUpKey,
+  nextCyclicIndex,
+  normalizeChoices,
+  isSelectable,
   Separator,
   makeTheme,
   type Theme,
   type Status,
+  type Choice,
+  type NormalizedChoice,
 } from '@inquirer/core';
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
@@ -26,7 +31,6 @@ type SearchTheme = {
     disabled: (text: string) => string;
     searchTerm: (text: string) => string;
     description: (text: string) => string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
 };
 
@@ -36,28 +40,7 @@ const searchTheme: SearchTheme = {
     disabled: (text: string) => styleText('dim', `- ${text}`),
     searchTerm: (text: string) => styleText('cyan', text),
     description: (text: string) => styleText('cyan', text),
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
-};
-
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
-  type?: never;
-};
-
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
 };
 
 type SearchConfig<Value = string> = {
@@ -76,42 +59,6 @@ type SearchConfig<Value = string> = {
 };
 
 type Item<Value> = Separator | NormalizedChoice<Value>;
-
-function isSelectable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
 
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
@@ -241,12 +188,9 @@ export default createPrompt(
           (isUpKey(key) && active !== bounds.first) ||
           (isDownKey(key) && active !== bounds.last)
         ) {
-          const offset = isUpKey(key) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + searchResults.length) % searchResults.length;
-          } while (!isSelectable(searchResults[next]!));
-          setActive(next);
+          setActive(
+            nextCyclicIndex(searchResults, active, isUpKey(key) ? -1 : 1, isSelectable),
+          );
         }
       } else {
         setSearchTerm(rl.line);
