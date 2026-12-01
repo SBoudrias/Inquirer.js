@@ -15,8 +15,7 @@ async function demo() {
 }
 
 if (import.meta.url.startsWith('file:')) {
-  const modulePath = import.meta.filename;
-  if (process.argv[1] === modulePath) {
+  if (process.argv[1] === import.meta.filename) {
     await demo();
   }
 }
