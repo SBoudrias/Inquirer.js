@@ -1,5 +1,5 @@
 import type { Prompt } from '@inquirer/type';
-import { Screen } from './screen.ts';
+import type { Screen } from './screen.ts';
 import { withEditableTerminal } from './with-editable-terminal.ts';
 
 /**

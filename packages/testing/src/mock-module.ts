@@ -1,5 +1,5 @@
 import type { Prompt } from '@inquirer/type';
-import { Screen, type KeypressEvent } from './screen.ts';
+import type { Screen, KeypressEvent } from './screen.ts';
 import { wrapPromptWith } from './wrap-prompt.ts';
 
 /** The shape of a loaded prompt module at the mock boundary. */
