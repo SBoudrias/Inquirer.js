@@ -75,6 +75,7 @@
   "dependencies": {
     "@inquirer/core": "^12.1.1",
     "@inquirer/figures": "^2.1.1",
+    "@inquirer/list-utils": "^0.0.0",
     "@inquirer/type": "^4.3.1"
   },
   "devDependencies": {

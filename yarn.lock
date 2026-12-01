@@ -911,6 +911,7 @@ __metadata:
     "@inquirer/ansi": "npm:^2.1.1"
     "@inquirer/core": "npm:^12.1.1"
     "@inquirer/figures": "npm:^2.1.1"
+    "@inquirer/list-utils": "npm:^0.0.0"
     "@inquirer/type": "npm:^4.3.1"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
@@ -1111,6 +1112,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@inquirer/list-utils@npm:^0.0.0, @inquirer/list-utils@workspace:packages/list-utils":
+  version: 0.0.0-use.local
+  resolution: "@inquirer/list-utils@workspace:packages/list-utils"
+  dependencies:
+    "@inquirer/core": "npm:^12.1.1"
+    "@repo/tsconfig": "workspace:*"
+    typescript: "npm:^7.0.2"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  languageName: unknown
+  linkType: soft
+
 "@inquirer/number@npm:^4.3.1, @inquirer/number@workspace:packages/number":
   version: 0.0.0-use.local
   resolution: "@inquirer/number@workspace:packages/number"
@@ -1174,6 +1190,7 @@ __metadata:
   resolution: "@inquirer/rawlist@workspace:packages/rawlist"
   dependencies:
     "@inquirer/core": "npm:^12.1.1"
+    "@inquirer/list-utils": "npm:^0.0.0"
     "@inquirer/type": "npm:^4.3.1"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
@@ -1231,6 +1248,7 @@ __metadata:
   dependencies:
     "@inquirer/core": "npm:^12.1.1"
     "@inquirer/figures": "npm:^2.1.1"
+    "@inquirer/list-utils": "npm:^0.0.0"
     "@inquirer/type": "npm:^4.3.1"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
@@ -1249,6 +1267,7 @@ __metadata:
     "@inquirer/ansi": "npm:^2.1.1"
     "@inquirer/core": "npm:^12.1.1"
     "@inquirer/figures": "npm:^2.1.1"
+    "@inquirer/list-utils": "npm:^0.0.0"
     "@inquirer/type": "npm:^4.3.1"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"

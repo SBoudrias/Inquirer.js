@@ -10,18 +10,20 @@ import {
   isSpaceKey,
   isNumberKey,
   isEnterKey,
+  Separator,
+  type Theme,
+  type Status,
+} from '@inquirer/core';
+import {
   nextCyclicIndex,
   nthChoiceIndex,
   normalizeChoice,
   isSelectable,
   isNavigable,
   useChoiceBounds,
-  Separator,
-  type Theme,
-  type Status,
   type Choice as BaseChoice,
   type NormalizedChoice as BaseNormalizedChoice,
-} from '@inquirer/core';
+} from '@inquirer/list-utils';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';

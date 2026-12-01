@@ -7,16 +7,18 @@ import {
   isDownKey,
   isEnterKey,
   isUpKey,
-  nextCyclicIndex,
-  normalizeChoice,
-  useChoiceBounds,
   Separator,
   makeTheme,
   type Theme,
   type Status,
+} from '@inquirer/core';
+import {
+  nextCyclicIndex,
+  normalizeChoice,
+  useChoiceBounds,
   type Choice as BaseChoice,
   type NormalizedChoice as BaseNormalizedChoice,
-} from '@inquirer/core';
+} from '@inquirer/list-utils';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';
 

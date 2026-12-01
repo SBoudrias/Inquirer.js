@@ -22,14 +22,3 @@ export type { Theme, Status } from './lib/theme.ts';
 export { usePagination } from './lib/pagination/use-pagination.ts';
 export { createPrompt } from './lib/create-prompt.ts';
 export { Separator } from './lib/Separator.ts';
-export {
-  normalizeChoice,
-  normalizeChoices,
-  isSelectable,
-  isNavigable,
-  useChoiceBounds,
-  nthChoiceIndex,
-  nextCyclicIndex,
-  type Choice,
-  type NormalizedChoice,
-} from './lib/choices.ts';

@@ -11,16 +11,18 @@ import {
   isEnterKey,
   isTabKey,
   isUpKey,
-  nextCyclicIndex,
-  normalizeChoices,
-  isSelectable,
   Separator,
   makeTheme,
   type Theme,
   type Status,
+} from '@inquirer/core';
+import {
+  nextCyclicIndex,
+  normalizeChoices,
+  isSelectable,
   type Choice,
   type NormalizedChoice,
-} from '@inquirer/core';
+} from '@inquirer/list-utils';
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { PartialDeep } from '@inquirer/type';

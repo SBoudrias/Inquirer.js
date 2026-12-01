@@ -12,18 +12,20 @@ import {
   isUpKey,
   isDownKey,
   isNumberKey,
+  Separator,
+  makeTheme,
+  type Theme,
+  type Status,
+} from '@inquirer/core';
+import {
   nextCyclicIndex,
   nthChoiceIndex,
   normalizeChoices,
   isSelectable,
   isNavigable,
   useChoiceBounds,
-  Separator,
-  makeTheme,
-  type Theme,
-  type Status,
   type Choice,
-} from '@inquirer/core';
+} from '@inquirer/list-utils';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';

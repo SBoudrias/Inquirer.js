@@ -1,6 +1,4 @@
-import { Separator } from './Separator.ts';
-import { useMemo } from './use-memo.ts';
-import { ValidationError } from './errors.ts';
+import { Separator, useMemo, ValidationError } from '@inquirer/core';
 
 /**
  * A choice as written in a prompt config: an object wrapping the answer
