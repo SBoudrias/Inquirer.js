@@ -22,7 +22,7 @@ function parseJSON<T>(content: string): T {
 }
 
 async function readJSON<T>(filePath: string): Promise<T> {
-  return parseJSON<T>(await fsPromises.readFile(filePath, 'utf-8'));
+  return parseJSON<T>(await fsPromises.readFile(filePath, 'utf8'));
 }
 
 type YarnWorkspaceInfo = {
@@ -78,7 +78,7 @@ export async function findWorkspaceRoot(
  */
 export async function discoverWorkspaces(
   rootDir: string,
-  verbose: boolean = false,
+  verbose = false,
 ): Promise<Map<string, WorkspaceInfo>> {
   if (verbose) {
     console.error('[isolate-monorepo-package] Discovering workspace packages...');
@@ -87,7 +87,7 @@ export async function discoverWorkspaces(
   // Get all workspace locations using yarn
   const { stdout } = await execAsync('yarn workspaces list --json', {
     cwd: rootDir,
-    encoding: 'utf-8',
+    encoding: 'utf8',
   });
 
   const lines = stdout.trim().split('\n').filter(Boolean);
@@ -229,7 +229,7 @@ function collectDependencies(
 export function collectWorkspaceDependencies(
   packageName: string,
   workspaceMap: Map<string, WorkspaceInfo>,
-  verbose: boolean = false,
+  verbose = false,
 ): Set<string> {
   // Collect all dependencies (direct and transitive)
   const dependencies = collectDependencies(packageName, workspaceMap);
@@ -268,7 +268,7 @@ export async function packAllDependencies(
   workspaceMap: Map<string, WorkspaceInfo>,
   rootDir: string,
   artifactsDir: string,
-  verbose: boolean = false,
+  verbose = false,
 ): Promise<Map<string, string>> {
   const workspacesToPack: WorkspaceInfo[] = [];
   for (const dep of dependencies) {
@@ -349,7 +349,7 @@ export async function setupIsolatedEnvironment(
   workspace: WorkspaceInfo,
   packMap: Map<string, string>,
   rootDir: string,
-  verbose: boolean = false,
+  verbose = false,
 ): Promise<string> {
   if (verbose) {
     console.error('[isolate-monorepo-package] Creating isolated environment...');
@@ -450,7 +450,7 @@ export async function setupIsolatedEnvironment(
  */
 export async function createIsolatedEnvironment(
   packageName: string,
-  verbose: boolean = false,
+  verbose = false,
 ): Promise<string> {
   if (verbose) {
     console.error(

@@ -19,8 +19,8 @@ const lastLine = (content: string): string => content.split('\n').pop() ?? '';
 
 export default class ScreenManager {
   // These variables are keeping information to allow correct prompt re-rendering
-  private height: number = 0;
-  private extraLinesUnderPrompt: number = 0;
+  private height = 0;
+  private extraLinesUnderPrompt = 0;
   private cursorPos: {
     rows: number;
     cols: number;
@@ -38,7 +38,7 @@ export default class ScreenManager {
     this.rl.output.mute();
   }
 
-  render(content: string, bottomContent: string = ''): void {
+  render(content: string, bottomContent = ''): void {
     // Write message to screen and setPrompt to control backspace
     const promptLine = lastLine(content);
     const rawPromptLine = stripVTControlCharacters(promptLine);

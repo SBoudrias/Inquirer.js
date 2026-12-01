@@ -14,8 +14,8 @@ export function parseEditorCommand(editor: string): EditorParams {
       bin = editor.slice(1);
       rest = '';
     } else {
-      bin = editor.substring(1, closeQuote);
-      rest = editor.substring(closeQuote + 1).trim();
+      bin = editor.slice(1, closeQuote);
+      rest = editor.slice(closeQuote + 1).trim();
     }
   } else {
     const firstSpace = editor.indexOf(' ');
@@ -23,8 +23,8 @@ export function parseEditorCommand(editor: string): EditorParams {
       bin = editor;
       rest = '';
     } else {
-      bin = editor.substring(0, firstSpace);
-      rest = editor.substring(firstSpace + 1).trim();
+      bin = editor.slice(0, firstSpace);
+      rest = editor.slice(firstSpace + 1).trim();
     }
   }
 

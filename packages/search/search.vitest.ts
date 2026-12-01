@@ -488,7 +488,6 @@ describe('search prompt', () => {
           if (!term) return Promise.resolve([]);
 
           // A non-Error rejection is the fallback's input; that is the case tested here.
-          /* eslint-disable-next-line prefer-promise-reject-errors */
           /* oxlint-disable-next-line typescript/prefer-promise-reject-errors */
           return Promise.reject(failWith);
         },

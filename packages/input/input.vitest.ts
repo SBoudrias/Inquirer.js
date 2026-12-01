@@ -201,7 +201,6 @@ describe('input prompt', () => {
       // Every re-render emits exactly `cursorUps` total row-moves; a wrong
       // row count moves the cursor one row too few (or too many) somewhere.
       // The regex matches the raw CSI escape sequences on purpose.
-      /* eslint-disable-next-line no-control-regex */
       /* oxlint-disable-next-line eslint/no-control-regex */
       const ups = raw.match(/\u001B\[\d+A/g) ?? [];
       expect(ups).toHaveLength(cursorUps);

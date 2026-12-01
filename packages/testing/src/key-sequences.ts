@@ -5,20 +5,20 @@
 // (space/tab/printable characters land in `rl.line`). Keys without a
 // faithful byte encoding have no entry here and keep the synthetic event.
 const namedKeySequences: Readonly<Record<string, string>> = {
-  up: '\x1b[A',
-  down: '\x1b[B',
-  right: '\x1b[C',
-  left: '\x1b[D',
-  home: '\x1b[H',
-  end: '\x1b[F',
-  insert: '\x1b[2~',
-  delete: '\x1b[3~',
-  pageup: '\x1b[5~',
-  pagedown: '\x1b[6~',
+  up: '\u001b[A',
+  down: '\u001b[B',
+  right: '\u001b[C',
+  left: '\u001b[D',
+  home: '\u001b[H',
+  end: '\u001b[F',
+  insert: '\u001b[2~',
+  delete: '\u001b[3~',
+  pageup: '\u001b[5~',
+  pagedown: '\u001b[6~',
   enter: '\r',
   return: '\n',
   tab: '\t',
-  backspace: '\x7f',
+  backspace: '\u007f',
   space: ' ',
 };
 
@@ -67,14 +67,14 @@ export function keypressSequence(key: KeyLike): string | null {
     // Ctrl+letter is the matching control byte; the decoder restores
     // { name, ctrl: true }. Other ctrl combos (e.g. ctrl+backspace) don't
     // survive the round trip.
-    if (name !== undefined && name.length === 1 && name >= 'a' && name <= 'z') {
+    if (name?.length === 1 && name >= 'a' && name <= 'z') {
       return String.fromCharCode(name.charCodeAt(0) - 96);
     }
     return null;
   }
 
   if (meta) {
-    if (name !== undefined && isSingleCodePoint(name)) return `\x1b${name}`;
+    if (name !== undefined && isSingleCodePoint(name)) return `\u001b${name}`;
     return null;
   }
 

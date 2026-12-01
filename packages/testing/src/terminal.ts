@@ -12,8 +12,8 @@ const xterm = resolveXterm(xtermModule);
 
 export async function interpretTerminalOutput(
   rawOutput: string,
-  cols: number = 10_000,
-  rows: number = 4000,
+  cols = 10_000,
+  rows = 4000,
 ): Promise<string> {
   // Size the viewport to the output's line count (bounded by `rows`, with any
   // remainder kept as scrollback) instead of always pre-allocating 4000 rows:

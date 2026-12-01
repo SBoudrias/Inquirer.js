@@ -4,7 +4,7 @@ import * as fr from './locales/fr.ts';
 import * as pt from './locales/pt.ts';
 import * as zh from './locales/zh.ts';
 
-import { createLocalizedPrompts } from './create.ts';
+import type { createLocalizedPrompts } from './create.ts';
 
 export * from './create.ts';
 

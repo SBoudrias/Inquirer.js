@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import {
+import type {
   checkbox,
   confirm,
   editor,
@@ -147,7 +147,6 @@ type QuestionWithGetters<
   }
 >;
 
-/* oxlint-disable typescript/no-redundant-type-constituents, typescript/no-duplicate-type-constituents */
 export type UnnamedDistinctQuestion<A extends Answers = object> =
   | QuestionWithGetters<
       'checkbox',
@@ -163,7 +162,6 @@ export type UnnamedDistinctQuestion<A extends Answers = object> =
   | QuestionWithGetters<'rawlist', Parameters<typeof rawlist>[0], A>
   | QuestionWithGetters<'search', Parameters<typeof search>[0], A>
   | QuestionWithGetters<'select', Parameters<typeof select>[0], A>;
-/* oxlint-enable typescript/no-redundant-type-constituents, typescript/no-duplicate-type-constituents */
 
 export type CustomQuestion<
   A extends Answers,

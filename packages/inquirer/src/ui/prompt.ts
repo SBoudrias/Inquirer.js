@@ -21,7 +21,7 @@ import {
 import type { InteropObservable } from '../utils/observable.ts';
 
 export const _ = {
-  set: (obj: Record<string, unknown>, path: string = '', value: unknown): void => {
+  set: (obj: Record<string, unknown>, path = '', value: unknown): void => {
     let pointer = obj;
     path.split('.').forEach((key, index, arr) => {
       if (key === '__proto__' || key === 'constructor') return;
@@ -50,7 +50,7 @@ export const _ = {
           (res: object | undefined, key) => (res == null ? res : res[key]),
           obj,
         );
-    const result = travel(/[,[\]]+?/) || travel(/[,.[\]]+?/);
+    const result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);
     return result === undefined || result === obj ? defaultValue : result;
   },
 };
@@ -144,10 +144,10 @@ class TTYError extends Error {
 function setupReadlineOptions(opt: StreamOptions) {
   // Inquirer 8.x:
   // opt.skipTTYChecks = opt.skipTTYChecks === undefined ? opt.input !== undefined : opt.skipTTYChecks;
-  opt.skipTTYChecks = opt.skipTTYChecks === undefined ? true : opt.skipTTYChecks;
+  opt.skipTTYChecks = opt.skipTTYChecks ?? true;
 
   // Default `input` to stdin
-  const input = opt.input || process.stdin;
+  const input = opt.input ?? process.stdin;
 
   // Check if prompt is being called in TTY environment
   // If it isn't return a failed promise
@@ -160,7 +160,7 @@ function setupReadlineOptions(opt: StreamOptions) {
 
   // Add mute capabilities to the output
   const ms = new MuteStream();
-  ms.pipe(opt.output || process.stdout);
+  ms.pipe(opt.output ?? process.stdout);
   const output = ms;
 
   return {
@@ -355,7 +355,7 @@ export default class PromptsRunner<A extends Answers> {
             const onForceClose = () => {
               this.close();
               process.kill(process.pid, 'SIGINT');
-              console.log('');
+              process.stdout.write('\n');
             };
 
             const onClose = () => {

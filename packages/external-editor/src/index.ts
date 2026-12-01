@@ -34,7 +34,7 @@ export type IFileOptions = FileOptions;
 
 export { CreateFileError, LaunchEditorError, ReadFileError, RemoveFileError };
 
-export function edit(text: string = '', fileOptions?: FileOptions): string {
+export function edit(text = '', fileOptions?: FileOptions): string {
   return new ExternalEditor(text, fileOptions).run();
 }
 
@@ -59,19 +59,19 @@ export const editAsync: EditAsync = (
 
 function sanitizeAffix(affix?: string): string {
   if (!affix) return '';
-  return affix.replace(/[^a-zA-Z0-9_.-]/g, '_');
+  return affix.replaceAll(/[^a-zA-Z0-9_.-]/g, '_');
 }
 
 export class ExternalEditor {
   public editor!: EditorParams;
-  public lastExitStatus: number = 0;
+  public lastExitStatus = 0;
 
-  private text: string = '';
-  private tempFile: string = '';
-  private tempDir: string = '';
+  private text = '';
+  private tempFile = '';
+  private tempDir = '';
   private fileOptions: FileOptions = {};
 
-  constructor(text: string = '', fileOptions: FileOptions = {}) {
+  constructor(text = '', fileOptions: FileOptions = {}) {
     this.text = text;
     this.fileOptions = fileOptions;
 
@@ -134,8 +134,8 @@ export class ExternalEditor {
     if (callback) {
       promise.then(
         (text) => callback(undefined, text),
-        (err: unknown) =>
-          callback(err instanceof Error ? err : new Error(String(err)), undefined),
+        (error: unknown) =>
+          callback(error instanceof Error ? error : new Error(String(error)), undefined),
       );
     }
 
@@ -163,7 +163,7 @@ export class ExternalEditor {
       const filename = `${prefix}${id}${postfix}`;
       this.tempFile = path.join(this.tempDir, filename);
       const opt: WriteFileOptions = { encoding: 'utf8', flag: 'wx' };
-      if (Object.prototype.hasOwnProperty.call(this.fileOptions, 'mode')) {
+      if (Object.hasOwn(this.fileOptions, 'mode')) {
         opt.mode = this.fileOptions.mode;
       }
       writeFileSync(this.tempFile, this.text, opt);

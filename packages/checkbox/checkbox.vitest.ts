@@ -972,7 +972,7 @@ describe('checkbox prompt', () => {
 
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a family',
-      choices: choices,
+      choices,
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
