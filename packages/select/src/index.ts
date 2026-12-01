@@ -235,6 +235,9 @@ export default createPrompt(
         searchTimeoutRef.current = setTimeout(() => {
           rl.clearLine(0);
         }, 700);
+      } else {
+        // With search off, a typed letter would stay in the line and block number keys.
+        rl.clearLine(0);
       }
     });
 

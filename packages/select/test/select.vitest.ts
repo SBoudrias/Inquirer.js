@@ -1244,6 +1244,33 @@ describe('select prompt', () => {
       await expect(answer).resolves.toEqual(4);
     });
 
+    it.each([
+      { stray: 'h', digits: ['4'], expected: 4 },
+      { stray: 'l', digits: ['4'], expected: 4 },
+      { stray: 'h', digits: ['1', '2'], expected: 12 },
+    ])(
+      'jumps to choice $expected after pressing $stray with vim keybindings',
+      async ({ stray, digits, expected }) => {
+        vi.useFakeTimers();
+        const { answer, events, getScreen } = await render(select, {
+          message: 'Select a number',
+          choices: numberedChoices,
+          theme: {
+            keybindings: ['vim'],
+          },
+        });
+
+        events.keypress(stray);
+        // Past the delay after which a search line is cleared.
+        vi.advanceTimersByTime(700);
+        for (const digit of digits) events.keypress(digit);
+        expect(getScreen()).toContain(`❯ ${expected}\n`);
+
+        events.keypress('enter');
+        await expect(answer).resolves.toEqual(expected);
+      },
+    );
+
     it('supports vim bindings when vim is in the keybindings array', async () => {
       const { answer, events, getScreen } = await render(select, {
         message: 'Select a number',
