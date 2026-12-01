@@ -88,6 +88,18 @@ describe('auto locale detection', () => {
     await answer;
   });
 
+  it('LC_ALL=C forces English over LANG and LANGUAGE', async () => {
+    process.env['LANGUAGE'] = 'fr';
+    process.env['LANG'] = 'fr_FR.UTF-8';
+    process.env['LC_ALL'] = 'C.UTF-8';
+    const { confirm } = await import('../src/index.ts');
+
+    const answer = confirm({ message: 'Continue?' });
+    expect(screen.getScreen()).toMatchInlineSnapshot(`"? Continue? (Y/n)"`);
+    screen.keypress('enter');
+    await answer;
+  });
+
   it('falls back to English for unsupported locale', async () => {
     process.env['LANG'] = 'de_DE.UTF-8';
     // Mock the Intl API so the test is deterministic across platforms. On
