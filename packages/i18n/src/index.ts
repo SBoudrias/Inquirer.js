@@ -39,6 +39,10 @@ function normalize(value: string): string {
 }
 
 function detectLocale(): string {
+  const posixLocale =
+    process.env['LC_ALL'] || process.env['LC_MESSAGES'] || process.env['LANG'];
+  if (posixLocale && ['c', 'posix'].includes(normalize(posixLocale))) return 'en';
+
   // 1. LANGUAGE (GNU/Linux colon-separated preference list)
   for (const seg of (process.env['LANGUAGE'] ?? '').split(':')) {
     const lang = normalize(seg);
