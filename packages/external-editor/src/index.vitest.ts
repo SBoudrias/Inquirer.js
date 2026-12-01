@@ -1,13 +1,4 @@
-import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeAll,
-  afterAll,
-  beforeEach,
-  afterEach,
-} from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
@@ -20,20 +11,15 @@ const testingInput = 'aAbBcCdDeEfFgG';
 const expectedResult = 'aAbBcCdDeE';
 
 describe('main', () => {
-  let previousVisual: string | undefined;
   let editor: ExternalEditor;
 
-  beforeAll(() => {
-    previousVisual = process.env['VISUAL'];
-    process.env['VISUAL'] = 'truncate -s 10';
-  });
-
   beforeEach(() => {
+    vi.stubEnv('VISUAL', 'truncate -s 10');
     editor = new ExternalEditor(testingInput);
   });
 
-  afterAll(() => {
-    process.env['VISUAL'] = previousVisual;
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('convenience function `edit`', () => {
