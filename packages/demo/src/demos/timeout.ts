@@ -1,4 +1,3 @@
-import * as url from 'node:url';
 import { input } from '@inquirer/prompts';
 
 async function demo() {
@@ -16,7 +15,7 @@ async function demo() {
 }
 
 if (import.meta.url.startsWith('file:')) {
-  const modulePath = url.fileURLToPath(import.meta.url);
+  const modulePath = import.meta.filename;
   if (process.argv[1] === modulePath) {
     await demo();
   }

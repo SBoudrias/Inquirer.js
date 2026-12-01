@@ -1,10 +1,9 @@
-import * as url from 'node:url';
 import { styleText } from 'node:util';
 import { input } from '@inquirer/prompts';
 
 const hexRegEx = /(\d|[a-f])/gim;
 const isHex = (value: string) =>
-  (value.match(hexRegEx) || []).length === value.length &&
+  (value.match(hexRegEx) ?? []).length === value.length &&
   (value.length === 3 || value.length === 6);
 
 const demo = async () => {
@@ -39,7 +38,7 @@ const demo = async () => {
 };
 
 if (import.meta.url.startsWith('file:')) {
-  const modulePath = url.fileURLToPath(import.meta.url);
+  const modulePath = import.meta.filename;
   if (process.argv[1] === modulePath) {
     await demo();
   }

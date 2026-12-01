@@ -10,11 +10,10 @@ export const cursorHide: string = ESC + '?25l';
 export const cursorShow: string = ESC + '?25h';
 
 /** Move cursor up by count rows */
-export const cursorUp = (rows: number = 1): string => (rows > 0 ? `${ESC}${rows}A` : '');
+export const cursorUp = (rows = 1): string => (rows > 0 ? `${ESC}${rows}A` : '');
 
 /** Move cursor down by count rows */
-export const cursorDown = (rows: number = 1): string =>
-  rows > 0 ? `${ESC}${rows}B` : '';
+export const cursorDown = (rows = 1): string => (rows > 0 ? `${ESC}${rows}B` : '');
 
 /** Move cursor to position (x, y) */
 export const cursorTo = (x: number, y?: number): string => {

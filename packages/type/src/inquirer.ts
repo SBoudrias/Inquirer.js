@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import { Duplex } from 'node:stream';
+import type { Duplex } from 'node:stream';
 /**
  * `InquirerReadline` is a re-implementation of `readline.Interface` from Node.js.
  * We're reimplementing it because of 3 reasons:

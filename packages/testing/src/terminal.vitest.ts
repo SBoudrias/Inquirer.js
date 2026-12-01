@@ -17,7 +17,7 @@ describe('interpretTerminalOutput()', () => {
   it('resolves erase-in-line escape sequences', async () => {
     // ESC[K erases from the cursor to the end of the line; after `\r` the
     // second frame fully replaces the first one.
-    const output = await interpretTerminalOutput('hello world\r\x1b[Kbye');
+    const output = await interpretTerminalOutput('hello world\r\u001b[Kbye');
     expect(output).toBe('bye');
   });
 
@@ -31,7 +31,7 @@ describe('interpretTerminalOutput()', () => {
   it('preserves multi-line output and cursor-up rewrites beyond 24 rows', async () => {
     const lines = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
     const output = await interpretTerminalOutput(
-      `${lines.join('\n')}\x1b[2A\r\x1b[2Kreplaced`,
+      `${lines.join('\n')}\u001b[2A\r\u001b[2Kreplaced`,
     );
     const result = output.split('\n');
     expect(result).toHaveLength(40);

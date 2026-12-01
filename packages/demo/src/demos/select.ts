@@ -1,4 +1,3 @@
-import * as url from 'node:url';
 import { select, Separator } from '@inquirer/prompts';
 import { styleText } from 'node:util';
 
@@ -97,7 +96,7 @@ const demo = async () => {
 };
 
 if (import.meta.url.startsWith('file:')) {
-  const modulePath = url.fileURLToPath(import.meta.url);
+  const modulePath = import.meta.filename;
   if (process.argv[1] === modulePath) {
     await demo();
   }

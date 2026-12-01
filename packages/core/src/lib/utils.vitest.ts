@@ -8,7 +8,7 @@ const visibleLines = (content: string): string[] =>
 describe('breakLines', () => {
   it('wraps prompt text at terminal columns when spaces could word-wrap earlier', () => {
     const content =
-      '\x1B[34m?\x1B[39m \x1B[1mType a long line that wraps to see cursor bug:\x1B[22m hello world';
+      '\u001B[34m?\u001B[39m \u001B[1mType a long line that wraps to see cursor bug:\u001B[22m hello world';
 
     expect(visibleLines(breakLines(content, 20))).toEqual([
       '? Type a long line t',

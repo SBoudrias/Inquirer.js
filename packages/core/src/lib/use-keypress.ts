@@ -1,5 +1,5 @@
-import { type InquirerReadline } from '@inquirer/type';
-import { type KeypressEvent } from './key.ts';
+import type { InquirerReadline } from '@inquirer/type';
+import type { KeypressEvent } from './key.ts';
 import { useRef } from './use-ref.ts';
 import { useEffect } from './use-effect.ts';
 import { withUpdates } from './hook-engine.ts';

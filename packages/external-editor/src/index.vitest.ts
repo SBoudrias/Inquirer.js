@@ -74,18 +74,18 @@ describe('parseEditorCommand', () => {
   it('path containing spaces and no quotes', () => {
     // Without quotes, splits on the first space
     expect(
-      parseEditorCommand('C:\\Program Files (x86)\\Notepad++\\notepad++.exe'),
+      parseEditorCommand(String.raw`C:\Program Files (x86)\Notepad++\notepad++.exe`),
     ).toEqual({
-      bin: 'C:\\Program',
-      args: ['Files', '(x86)\\Notepad++\\notepad++.exe'],
+      bin: String.raw`C:\Program`,
+      args: ['Files', String.raw`(x86)\Notepad++\notepad++.exe`],
     });
   });
 
   it('quoted path without arguments', () => {
     expect(
-      parseEditorCommand('"C:\\Program Files (x86)\\Notepad++\\notepad++.exe"'),
+      parseEditorCommand(String.raw`"C:\Program Files (x86)\Notepad++\notepad++.exe"`),
     ).toEqual({
-      bin: 'C:\\Program Files (x86)\\Notepad++\\notepad++.exe',
+      bin: String.raw`C:\Program Files (x86)\Notepad++\notepad++.exe`,
       args: [],
     });
   });
@@ -93,10 +93,10 @@ describe('parseEditorCommand', () => {
   it('quoted path with arguments', () => {
     expect(
       parseEditorCommand(
-        '"C:\\Program Files (x86)\\Notepad++\\notepad++.exe" --wait --line 10',
+        String.raw`"C:\Program Files (x86)\Notepad++\notepad++.exe" --wait --line 10`,
       ),
     ).toEqual({
-      bin: 'C:\\Program Files (x86)\\Notepad++\\notepad++.exe',
+      bin: String.raw`C:\Program Files (x86)\Notepad++\notepad++.exe`,
       args: ['--wait', '--line', '10'],
     });
   });
@@ -212,7 +212,7 @@ describe('custom options', () => {
     editor.run();
     const modeStr = readFileSync(captureFile, 'utf8');
     unlinkSync(captureFile);
-    const int = parseInt(parseInt(modeStr, 10).toString(8), 10);
+    const int = Number.parseInt(Number.parseInt(modeStr, 10).toString(8), 10);
 
     if (process.platform.startsWith('win')) {
       // windows can't set executable bits in chmod so the max is 666
