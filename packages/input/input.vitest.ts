@@ -498,6 +498,47 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mike\ty"`);
   });
 
+  it('submits an empty answer when the editable default is erased', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'What is your name',
+      default: 'Mike',
+      prefill: 'editable',
+    });
+
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike"`);
+
+    for (let i = 0; i < 'Mike'.length; i++) events.keypress('backspace');
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name"`);
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name"`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name"`);
+  });
+
+  it('requires a new value when the editable default is erased', async () => {
+    const { answer, events, getScreen, nextRender } = await render(input, {
+      message: 'Folder path',
+      default: '.',
+      prefill: 'editable',
+      required: true,
+    });
+
+    events.keypress('backspace');
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Folder path
+      > You must provide a value"
+    `);
+
+    events.type('src');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('src');
+  });
+
   it("show normal behaviour when prefill is 'editable' and no default value is provided", async () => {
     const { answer, events, getScreen } = await render(input, {
       message: 'What is your name',
