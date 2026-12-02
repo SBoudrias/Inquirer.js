@@ -1251,7 +1251,6 @@ describe('select prompt', () => {
     ])(
       'jumps to choice $expected after pressing $stray with vim keybindings',
       async ({ stray, digits, expected }) => {
-        vi.useFakeTimers();
         const { answer, events, getScreen } = await render(select, {
           message: 'Select a number',
           choices: numberedChoices,
@@ -1261,8 +1260,6 @@ describe('select prompt', () => {
         });
 
         events.keypress(stray);
-        // Past the delay after which a search line is cleared.
-        vi.advanceTimersByTime(700);
         for (const digit of digits) events.keypress(digit);
         expect(getScreen()).toContain(`❯ ${expected}\n`);
 
