@@ -10,22 +10,16 @@ import {
 } from '@inquirer/core';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
-import { styleText } from 'node:util';
 
 type PasswordTheme = {
   style: {
     maskedText: string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
 };
 
 const passwordTheme: PasswordTheme = {
   style: {
     maskedText: '[input is masked]',
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
 };
 

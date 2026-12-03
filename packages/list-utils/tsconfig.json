@@ -1,0 +1,10 @@
+{
+  "extends": "@repo/tsconfig",
+  "include": ["src"],
+  "exclude": ["src/**/*.vitest.ts", "src/**/*.jest.ts"],
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "types": ["node"]
+  }
+}

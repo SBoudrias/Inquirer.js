@@ -56,6 +56,18 @@
       ],
       "outputs": []
     },
+    "//#lint:jscpd": {
+      "inputs": [
+        ".jscpd.json",
+        "packages/**/*.{js,mjs,cjs,ts,mts,cts}",
+        "integration/**/*.{js,mjs,cjs,ts,mts,cts}",
+        "tools/**/*.{js,mjs,cjs,ts,mts,cts}",
+        "!**/dist/**",
+        "!**/node_modules/**",
+        "!**/.turbo/**"
+      ],
+      "outputs": []
+    },
     "//#lint:package": {
       "inputs": [
         "package.json",
