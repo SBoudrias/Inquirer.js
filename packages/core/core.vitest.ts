@@ -365,6 +365,27 @@ describe('createPrompt()', () => {
     await expect(answer).resolves.toEqual('updated');
   });
 
+  it('useKeypress: calls the handler once per keypress', async () => {
+    const handler = vi.fn();
+    const prompt = createPrompt(() => {
+      const [count, setCount] = useState(0);
+      useKeypress((key: KeypressEvent) => {
+        handler(key.name);
+        setCount(count + 1);
+      });
+
+      return `count: ${count}`;
+    });
+
+    const { events, getScreen } = await render(prompt, { message: 'Question' });
+    events.keypress('a');
+    events.keypress('b');
+    events.keypress('c');
+
+    expect(handler.mock.calls).toEqual([['a'], ['b'], ['c']]);
+    expect(getScreen()).toContain('count: 3');
+  });
+
   it('useKeypress: only re-render once on state changes', async () => {
     const renderSpy = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
@@ -1027,6 +1048,37 @@ describe('Error handling', () => {
     const { answer } = await render(prompt, { message: 'Question' });
 
     await expect(answer).rejects.toThrow('Error in useEffect');
+  });
+
+  it('surface errors thrown in useKeypress handlers', async () => {
+    const prompt = createPrompt(() => {
+      useKeypress(() => {
+        throw new Error('Error in keypress handler');
+      });
+
+      return 'Question';
+    });
+
+    const { answer, events } = await render(prompt, { message: 'Question' });
+    events.keypress('a');
+
+    await expect(answer).rejects.toThrow('Error in keypress handler');
+  });
+
+  it('surface errors from async useKeypress handlers', async () => {
+    const prompt = createPrompt(() => {
+      useKeypress(async () => {
+        await Promise.resolve();
+        throw new Error('Error in async keypress handler');
+      });
+
+      return 'Question';
+    });
+
+    const { answer, events } = await render(prompt, { message: 'Question' });
+    events.keypress('a');
+
+    await expect(answer).rejects.toThrow('Error in async keypress handler');
   });
 
   it('surface errors in useEffect cleanup functions', async () => {
