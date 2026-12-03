@@ -177,7 +177,7 @@ prompt(questions).then(/* ... */);
 <a name="questions"></a>
 A question object is a `hash` containing question related values:
 
-- **type**: (String) Type of the prompt. Defaults: `input` - Possible values: `input`, `number`, `confirm`, `list`, `rawlist`, `expand`, `checkbox`, `password`, `editor`
+- **type**: (String) Type of the prompt. Defaults: `input` - Possible values: `input`, `number`, `confirm`, `select`, `rawlist`, `expand`, `checkbox`, `password`, `editor`, `search`
 - **name**: (String) The name to use when storing the answer in the answers hash. If the name contains periods, it will define a path in the answers hash.
 - **message**: (String|Function) The question to print. If defined as a function, the first parameter will be the current inquirer session answers. Defaults to the value of `name` (followed by a colon).
 - **default**: (String|Number|Boolean|Array|Function) Default value(s) to use if nothing is entered, or a function that returns the default value(s). If defined as a function, the first parameter will be the current inquirer session answers.
@@ -187,7 +187,7 @@ A question object is a `hash` containing question related values:
 - **filter**: (Function) Receive the user input and answers hash. Returns the filtered value to be used inside the program. The value returned will be added to the _Answers_ hash.
 - **transformer**: (Function) Receive the user input, answers hash and option flags, and return a transformed value to display to the user. The transformation only impacts what is shown while editing. It does not modify the answers hash.
 - **when**: (Function, Boolean) Receive the current user answers hash and should return `true` or `false` depending on whether or not this question should be asked. The value can also be a simple boolean.
-- **pageSize**: (Number) Change the number of lines that will be rendered when using `list`, `rawList`, `expand` or `checkbox`.
+- **pageSize**: (Number) Change the number of lines that will be rendered when using `select`, `checkbox` or `search`.
 - **prefix**: (String) Change the default _prefix_ message.
 - **suffix**: (String) Change the default _suffix_ message.
 - **askAnswered**: (Boolean) Force to prompt the question if the answer already exists.
@@ -232,7 +232,7 @@ A key/value hash containing the client answers in each prompt.
   - `confirm`: (Boolean)
   - `input` : User input (filtered if `filter` is defined) (String)
   - `number`: User input (filtered if `filter` is defined) (Number)
-  - `rawlist`, `list` : Selected choice value (or name if no value specified) (String)
+  - `select`, `rawlist` : Selected choice value (or name if no value specified) (String)
 
 ### Separator
 
@@ -264,10 +264,12 @@ Separator instances have a property `type` equal to `separator`. This should all
 
 > **Note:**: _allowed options written inside square brackets (`[]`) are optional. Others are required._
 
-#### List - `{type: 'list'}`
+#### Select - `{type: 'select'}`
 
 Take `type`, `name`, `message`, `choices`[, `default`, `filter`, `loop`] properties.
-(Note: `default` must be set to the `index` or `value` of one of the entries in `choices`)
+(Note: `default` must be set to the `value` of one of the entries in `choices`)
+
+This prompt used to be called `list`. That alias was deprecated, then removed in v13.
 
 ![List prompt](https://cdn.rawgit.com/SBoudrias/Inquirer.js/28ae8337ba51d93e359ef4f7ee24e79b69898962/assets/screenshots/list.svg)
 
@@ -276,7 +278,7 @@ Take `type`, `name`, `message`, `choices`[, `default`, `filter`, `loop`] propert
 #### Raw List - `{type: 'rawlist'}`
 
 Take `type`, `name`, `message`, `choices`[, `default`, `filter`, `loop`] properties.
-(Note: `default` must be set to the `index` of one of the entries in `choices`)
+(Note: `default` must be set to the `value` of one of the entries in `choices`)
 
 ![Raw list prompt](https://cdn.rawgit.com/SBoudrias/Inquirer.js/28ae8337ba51d93e359ef4f7ee24e79b69898962/assets/screenshots/rawlist.svg)
 
@@ -285,7 +287,7 @@ Take `type`, `name`, `message`, `choices`[, `default`, `filter`, `loop`] propert
 #### Expand - `{type: 'expand'}`
 
 Take `type`, `name`, `message`, `choices`[, `default`] properties.
-Note: `default` must be the `index` of the desired default selection of the array. If `default` key not provided, then `help` will be used as default choice
+Note: `default` must be the `key` of the desired default choice. If `default` key not provided, then `help` will be used as default choice
 
 Note that the `choices` object will take an extra parameter called `key` for the `expand` prompt. This parameter must be a single (lowercased) character. The `h` option is added by the prompt and shouldn't be defined by the user.
 
