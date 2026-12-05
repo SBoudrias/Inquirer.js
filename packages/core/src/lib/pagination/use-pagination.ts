@@ -12,11 +12,22 @@ function usePointerPosition({
   pageSize: number;
   loop: boolean;
 }) {
-  const state = useRef<{ lastPointer: number; lastActive: number | undefined }>({
-    lastPointer: active,
+  const state = useRef<{
+    lastPointer: number | undefined;
+    lastActive: number | undefined;
+  }>({
+    lastPointer: undefined,
     lastActive: undefined,
   });
-  const { lastPointer, lastActive } = state.current;
+
+  if (renderedItems.length === 0) {
+    state.current.lastPointer = undefined;
+    state.current.lastActive = undefined;
+    return 0;
+  }
+
+  const { lastActive } = state.current;
+  const lastPointer = state.current.lastPointer ?? active;
 
   const middle = Math.floor(pageSize / 2);
   const renderedLength = renderedItems.reduce((acc, item) => acc + item.length, 0);
@@ -109,19 +120,31 @@ export function usePagination<T>({
   loop?: boolean;
 }): string {
   const width = readlineWidth();
+  const isEmpty = items.length === 0;
   const bound = (num: number) => ((num % items.length) + items.length) % items.length;
 
-  const renderedItems: string[][] = items.map((item, index) => {
-    if (item == null) return [];
-    return breakLines(
-      renderItem({ item, index, isActive: index === active }),
-      width,
-    ).split('\n');
-  });
+  const renderedItems: string[][] = isEmpty
+    ? []
+    : items.map((item, index) => {
+        if (item == null) return [];
+        return breakLines(
+          renderItem({ item, index, isActive: index === active }),
+          width,
+        ).split('\n');
+      });
   const renderedLength = renderedItems.reduce((acc, item) => acc + item.length, 0);
   const renderItemAtIndex = (index: number): string[] => renderedItems[index] ?? [];
 
-  const pointer = usePointerPosition({ active, renderedItems, pageSize, loop });
+  const pointer = usePointerPosition({
+    active: active < 0 ? 0 : active,
+    renderedItems,
+    pageSize,
+    loop,
+  });
+
+  if (isEmpty) {
+    return '';
+  }
 
   // Render the active item to decide the position.
   // If the active item fits under the pointer, we render it there.

@@ -1,3 +1,4 @@
+import { types } from 'node:util';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { withResolver } from '@inquirer/type';
@@ -1208,6 +1209,48 @@ describe('checkbox prompt', () => {
       expect(getScreen()).toMatchInlineSnapshot(
         '"✔ Select your favourite number. You have selected 2 out of 12 options."',
       );
+    });
+
+    it('passes plain unwrapped choice data to validate and renderSelectedChoices', async () => {
+      let validatedItems: ReadonlyArray<object> = [];
+      let renderedSelected: ReadonlyArray<object> = [];
+      let renderedAll: ReadonlyArray<object> = [];
+
+      const { answer, events } = await render(checkbox, {
+        message: 'Pick items',
+        choices: [new Separator(), 'a', 'b'],
+        validate: (selected: ReadonlyArray<{ value: string }>) => {
+          validatedItems = selected;
+          return true;
+        },
+        theme: {
+          style: {
+            renderSelectedChoices: (
+              selected: ReadonlyArray<{ value: string }>,
+              all: ReadonlyArray<{ value: string }>,
+            ) => {
+              renderedSelected = selected;
+              renderedAll = all;
+              return `${selected.length}/${all.length}`;
+            },
+          },
+        },
+      });
+
+      events.keypress('space');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['a']);
+
+      expect(validatedItems).toHaveLength(1);
+      expect(renderedSelected).toHaveLength(1);
+      expect(renderedAll).toHaveLength(2);
+
+      for (const item of [...validatedItems, ...renderedSelected, ...renderedAll]) {
+        expect(types.isProxy(item)).toBe(false);
+        expect(() => structuredClone(item)).not.toThrow();
+        expect('update' in item).toBe(false);
+        expect('setActive' in item).toBe(false);
+      }
     });
   });
 

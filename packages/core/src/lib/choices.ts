@@ -1,0 +1,435 @@
+import { Separator } from './Separator.ts';
+import { usePagination } from './pagination/use-pagination.ts';
+import { useRef } from './use-ref.ts';
+import { useState } from './use-state.ts';
+
+const choiceKey = Symbol('inquirer.choiceKey');
+
+export type Choice<Value> = {
+  value: Value;
+  name?: string;
+  short?: string;
+  description?: string;
+  disabled?: boolean | string;
+  type?: never;
+};
+
+type BaseChoiceData<Value> = {
+  value: Value;
+  name: string;
+  short: string;
+  disabled: boolean | string;
+  description?: string;
+};
+
+/**
+ * Pure normalized choice data with no Proxy wrapper or list-mutation methods.
+ * Returned by `choice.toData()` for passing safely to user callbacks such as
+ * `validate()` and `renderSelectedChoices()`.
+ */
+export type NormalizedChoice<
+  Value,
+  Extra extends object = object,
+> = BaseChoiceData<Value> & Extra;
+
+/**
+ * Read-only Proxy handle around a `NormalizedChoice` owned by `useListPrompt`.
+ * Enumeration (`Object.keys`, `JSON.stringify`, `toEqual`) exposes only the
+ * underlying plain data; property reads also serve fluent navigation and
+ * update methods.
+ */
+export type ListChoice<Value, Extra extends object = object> = NormalizedChoice<
+  Value,
+  Extra
+> & {
+  /** Whether this choice may be selected (not disabled). */
+  isSelectable: () => boolean;
+  /** Next navigable choice in the owning list, respecting `loop`. */
+  next: () => ListChoice<Value, Extra>;
+  /** Previous navigable choice in the owning list, respecting `loop`. */
+  prev: () => ListChoice<Value, Extra>;
+  /** Make this choice the active item in the owning list. */
+  setActive: () => void;
+  /** Immutably merge `patch` into this choice inside the owning list. */
+  update: (patch: Partial<NormalizedChoice<Value, Extra>>) => void;
+  /** Return a fresh plain data copy without Proxy wrappers or methods. */
+  toData: () => NormalizedChoice<Value, Extra>;
+};
+
+export type RenderItemLayout<Value, Extra extends object = object> = {
+  item: ListChoice<Value, Extra> | Separator;
+  /** 0-based index in the full display list (including separators). */
+  index: number;
+  /** 0-based index among non-separator choices, or `-1` for a separator. */
+  choiceIndex: number;
+  isActive: boolean;
+};
+
+type BaseOptions<Value, Extra extends object> = {
+  pageSize?: number;
+  loop?: boolean;
+  skipDisabled?: boolean;
+  /**
+   * Pick the initial active choice on mount and whenever `choices` changes
+   * reference. Falls back to the first navigable choice if `undefined`.
+   */
+  initialActive?: (
+    choices: ReadonlyArray<ListChoice<Value, Extra>>,
+  ) => ListChoice<Value, Extra> | undefined;
+  renderItem: (layout: RenderItemLayout<Value, Extra>) => string;
+};
+
+type ExtendOptions<
+  InputChoice extends Choice<unknown>,
+  Extra extends object,
+> = BaseOptions<InputChoice['value'], Extra> & {
+  choices: ReadonlyArray<
+    NoInfer<InputChoice['value']> | NoInfer<InputChoice> | Separator
+  >;
+  extend: (
+    choice: BaseChoiceData<InputChoice['value']>,
+    raw: InputChoice | undefined,
+    index: number,
+  ) => Extra;
+};
+
+type PlainOptions<Value> = BaseOptions<Value, object> & {
+  choices: ReadonlyArray<Value | Choice<Value> | Separator>;
+};
+
+type ListPromptHandle<Value, Extra extends object> = {
+  /** Non-separator choices only, supporting `.forEach()`, `.filter()`, `.find()`, and digit lookup. */
+  choices: ReadonlyArray<ListChoice<Value, Extra>>;
+  /** Live active choice Proxy, or `undefined` if no navigable choice exists. */
+  active: ListChoice<Value, Extra> | undefined;
+  /** Paginated page string rendered around the active choice. */
+  page: string;
+};
+
+type ListContext<Value, Extra extends object> = {
+  items: ReadonlyArray<ListChoice<Value, Extra> | Separator>;
+  indexByKey: Map<symbol, number>;
+  targetByKey: Map<symbol, NormalizedChoice<Value, Extra>>;
+  proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
+  loop: boolean;
+  skipDisabled: boolean;
+  setActiveByKey: (key: symbol) => void;
+  updateByKey: (key: symbol, patch: Partial<NormalizedChoice<Value, Extra>>) => void;
+};
+
+function isChoiceObject<Value, C extends { value: Value }>(
+  choice: Value | C,
+): choice is C {
+  return typeof choice === 'object' && choice !== null && 'value' in choice;
+}
+
+function toBaseData<Value, C extends Choice<Value>>(
+  input: Value | C,
+): { data: BaseChoiceData<Value>; raw: C | undefined } {
+  if (!isChoiceObject<Value, C>(input)) {
+    const name = String(input);
+    return {
+      data: {
+        value: input,
+        name,
+        short: name,
+        disabled: false,
+      },
+      raw: undefined,
+    };
+  }
+
+  const name = input.name ?? String(input.value);
+  const data: BaseChoiceData<Value> = {
+    value: input.value,
+    name,
+    short: input.short ?? name,
+    disabled: input.disabled ?? false,
+  };
+
+  if (input.description) {
+    data.description = input.description;
+  }
+
+  return { data, raw: input };
+}
+
+function getChoiceKey(item: object): symbol | undefined {
+  const value: unknown = Reflect.get(item, choiceKey);
+  return typeof value === 'symbol' ? value : undefined;
+}
+
+function stepFrom<Value, Extra extends object>(
+  ctx: ListContext<Value, Extra>,
+  id: symbol,
+  direction: -1 | 1,
+): ListChoice<Value, Extra> {
+  const { items, indexByKey, proxyByKey, loop, skipDisabled } = ctx;
+  const current = indexByKey.get(id) ?? -1;
+  const fallback = proxyByKey.get(id)!;
+  const { length } = items;
+  if (length === 0 || current === -1) return fallback;
+
+  const canLand = (
+    item: ListChoice<Value, Extra> | Separator | undefined,
+  ): item is ListChoice<Value, Extra> =>
+    item != null &&
+    !Separator.isSeparator(item) &&
+    (!skipDisabled || item.isSelectable());
+
+  if (loop) {
+    let next = (((current + direction) % length) + length) % length;
+    for (let i = 0; i < length; i++) {
+      const candidate = items[next];
+      if (canLand(candidate)) return candidate;
+      next = (((next + direction) % length) + length) % length;
+    }
+    return fallback;
+  }
+
+  for (let next = current + direction; next >= 0 && next < length; next += direction) {
+    const candidate = items[next];
+    if (canLand(candidate)) return candidate;
+  }
+
+  return fallback;
+}
+
+/**
+ * Wrap a plain normalized choice data object in a read-only Proxy.
+ *
+ * - `Object.keys`, `Object.getOwnPropertySymbols`, `JSON.stringify`, and
+ *   Vitest `toEqual` see only the plain underlying data target.
+ * - `get` serves virtual members (`isSelectable`, `next`, `prev`,
+ *   `setActive`, `update`, `toData`) and reads live data from the registry.
+ * - `set`, `defineProperty`, and `deleteProperty` reject direct mutation.
+ */
+function createChoiceProxy<Value, Extra extends object>(
+  id: symbol,
+  target: NormalizedChoice<Value, Extra>,
+  ctxRef: { current: ListContext<Value, Extra> },
+): ListChoice<Value, Extra> {
+  const liveTarget = (): NormalizedChoice<Value, Extra> =>
+    ctxRef.current.targetByKey.get(id) ?? target;
+
+  const isSelectable = (): boolean => !liveTarget().disabled;
+  const next = (): ListChoice<Value, Extra> => stepFrom(ctxRef.current, id, 1);
+  const prev = (): ListChoice<Value, Extra> => stepFrom(ctxRef.current, id, -1);
+  const setActive = (): void => {
+    ctxRef.current.setActiveByKey(id);
+  };
+  const update = (patch: Partial<NormalizedChoice<Value, Extra>>): void => {
+    ctxRef.current.updateByKey(id, patch);
+  };
+  const toData = (): NormalizedChoice<Value, Extra> => ({ ...liveTarget() });
+
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return new Proxy(target, {
+    get(_t, prop, receiver) {
+      if (prop === choiceKey) return id;
+      if (prop === 'isSelectable') return isSelectable;
+      if (prop === 'next') return next;
+      if (prop === 'prev') return prev;
+      if (prop === 'setActive') return setActive;
+      if (prop === 'update') return update;
+      if (prop === 'toData') return toData;
+      return Reflect.get(liveTarget(), prop, receiver);
+    },
+    set() {
+      throw new TypeError(
+        'Choices are read-only; use choice.update(patch) to modify a choice.',
+      );
+    },
+    defineProperty() {
+      throw new TypeError(
+        'Choices are read-only; use choice.update(patch) to modify a choice.',
+      );
+    },
+    deleteProperty() {
+      throw new TypeError(
+        'Choices are read-only; use choice.update(patch) to modify a choice.',
+      );
+    },
+  }) as unknown as ListChoice<Value, Extra>;
+}
+
+/**
+ * Unified list-prompt hook combining choice normalization, identity-based
+ * navigation, read-only Proxy handles, and viewport pagination.
+ *
+ * Normalizes raw config choices behind the hook, exposes fluent navigation
+ * (`active.next().setActive()`, `active.prev().setActive()`,
+ * `active.isSelectable()`, `choice.update(patch)`, `choice.toData()`), renders
+ * the paginated window via `renderItem`, and returns `{ choices, active, page }`.
+ *
+ * Hook ordering note: `renderItem` runs synchronously inside `useListPrompt`
+ * while computing `page`, so any state (`useState`, `makeTheme`, etc.) read by
+ * `renderItem` must be declared before calling `useListPrompt`.
+ */
+export function useListPrompt<InputChoice extends Choice<unknown>, Extra extends object>(
+  options: ExtendOptions<InputChoice, Extra>,
+): ListPromptHandle<InputChoice['value'], Extra>;
+export function useListPrompt<Value>(
+  options: PlainOptions<Value>,
+): ListPromptHandle<Value, object>;
+export function useListPrompt<
+  InputChoice extends Choice<unknown>,
+  Extra extends object = object,
+>(
+  options: BaseOptions<InputChoice['value'], Extra> & {
+    choices: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>;
+    extend?: (
+      choice: BaseChoiceData<InputChoice['value']>,
+      raw: InputChoice | undefined,
+      index: number,
+    ) => Extra;
+  },
+): ListPromptHandle<InputChoice['value'], Extra> {
+  type Value = InputChoice['value'];
+  type Data = NormalizedChoice<Value, Extra>;
+  type Entry = { id: symbol; data: Data; proxy: ListChoice<Value, Extra> };
+
+  const {
+    choices: rawChoices,
+    pageSize = 7,
+    loop = true,
+    skipDisabled = false,
+    extend,
+    renderItem,
+  } = options;
+
+  const [, setRevision] = useState(0);
+  const ctxRef = useRef<ListContext<Value, Extra>>({
+    items: [],
+    indexByKey: new Map(),
+    targetByKey: new Map(),
+    proxyByKey: new Map(),
+    loop,
+    skipDisabled,
+    setActiveByKey: () => {},
+    updateByKey: () => {},
+  });
+
+  const normalizeAll = (
+    input: ReadonlyArray<Value | InputChoice | Separator>,
+  ): Array<Entry | Separator> => {
+    let index = 0;
+    return input.map((item) => {
+      if (Separator.isSeparator(item)) return item;
+      const { data: base, raw } = toBaseData<Value, InputChoice>(item);
+      const currentIndex = index++;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const data = (
+        extend ? { ...base, ...extend(base, raw, currentIndex) } : base
+      ) as Data;
+      const id = Symbol('choice');
+      const proxy = createChoiceProxy(id, data, ctxRef);
+      return { id, data, proxy };
+    });
+  };
+
+  const storeRef = useRef<{
+    source: ReadonlyArray<Value | InputChoice | Separator>;
+    entries: Array<Entry | Separator>;
+  }>();
+  const activeKeyRef = useRef<symbol | undefined>();
+
+  const sourceChanged = !storeRef.current || storeRef.current.source !== rawChoices;
+  if (sourceChanged) {
+    storeRef.current = {
+      source: rawChoices,
+      entries: normalizeAll(rawChoices),
+    };
+  }
+
+  const { entries } = storeRef.current!;
+  const items: Array<ListChoice<Value, Extra> | Separator> = [];
+  const choices: Array<ListChoice<Value, Extra>> = [];
+  const choiceIndexByItemIndex: number[] = [];
+  const indexByKey = new Map<symbol, number>();
+  const targetByKey = new Map<symbol, Data>();
+  const proxyByKey = new Map<symbol, ListChoice<Value, Extra>>();
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]!;
+    if (Separator.isSeparator(entry)) {
+      items.push(entry);
+      choiceIndexByItemIndex.push(-1);
+    } else {
+      items.push(entry.proxy);
+      choiceIndexByItemIndex.push(choices.length);
+      choices.push(entry.proxy);
+      indexByKey.set(entry.id, i);
+      targetByKey.set(entry.id, entry.data);
+      proxyByKey.set(entry.id, entry.proxy);
+    }
+  }
+
+  const canLand = (item: ListChoice<Value, Extra>): boolean =>
+    !skipDisabled || item.isSelectable();
+
+  ctxRef.current = {
+    items,
+    indexByKey,
+    targetByKey,
+    proxyByKey,
+    loop,
+    skipDisabled,
+    setActiveByKey: (key: symbol) => {
+      if (activeKeyRef.current !== key) {
+        activeKeyRef.current = key;
+        setRevision((r) => r + 1);
+      }
+    },
+    updateByKey: (key: symbol, patch: Partial<Data>) => {
+      const itemIndex = ctxRef.current.indexByKey.get(key);
+      const currentData = ctxRef.current.targetByKey.get(key);
+      if (itemIndex === undefined || !currentData) return;
+
+      const nextData: Data = { ...currentData, ...patch };
+      const nextProxy = createChoiceProxy(key, nextData, ctxRef);
+      // Update registry and entry slot in O(1) so bulk `choices.forEach(...)`
+      // updates stay O(N) total and observe the latest state synchronously.
+      ctxRef.current.targetByKey.set(key, nextData);
+      ctxRef.current.proxyByKey.set(key, nextProxy);
+      if (storeRef.current) {
+        storeRef.current.entries[itemIndex] = {
+          id: key,
+          data: nextData,
+          proxy: nextProxy,
+        };
+      }
+      setRevision((r) => r + 1);
+    },
+  };
+
+  if (sourceChanged) {
+    const picked = options.initialActive?.(choices);
+    const initial = picked ?? choices.find(canLand);
+    activeKeyRef.current = initial ? getChoiceKey(initial) : undefined;
+  }
+
+  const activeKey = activeKeyRef.current;
+  const active =
+    (activeKey ? proxyByKey.get(activeKey) : undefined) ?? choices.find(canLand);
+  const resolvedActiveKey = active ? getChoiceKey(active) : undefined;
+  const activeIndex =
+    resolvedActiveKey === undefined ? -1 : (indexByKey.get(resolvedActiveKey) ?? -1);
+
+  const page = usePagination({
+    items,
+    active: activeIndex,
+    pageSize,
+    loop,
+    renderItem({ item, index, isActive }) {
+      return renderItem({
+        item,
+        index,
+        choiceIndex: choiceIndexByItemIndex[index] ?? -1,
+        isActive,
+      });
+    },
+  });
+
+  return { choices, active, page };
+}

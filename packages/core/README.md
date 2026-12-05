@@ -198,27 +198,43 @@ const input = createPrompt((config, done) => {
 });
 ```
 
-#### Pagination
+#### List prompts (`useListPrompt`)
 
-When looping through a long list of options (like in the `select` prompt), paginating the results appearing on the screen at once can be necessary. The `usePagination` hook is the utility used within the `select` and `checkbox` prompts to cycle through the list of options.
+When building a list-based prompt (like `select`, `checkbox`, or `search`), `useListPrompt` combines choice normalization, identity-based cursor navigation, in-place choice updates, and viewport pagination into a single hook.
 
-Pagination works by taking in the list of options and returning a subset of the rendered items that fit within the page. The hook takes in a few options. It needs a list of options (`items`), and a `pageSize` which is the number of lines to be rendered. The `active` index is the index of the currently selected/selectable item. The `loop` option is a boolean that indicates if the list should loop around when reaching the end: this is the default behavior. The pagination hook renders items only as necessary, so it takes a function that can render an item at an index, including an `active` state, called `renderItem`.
+It accepts `{ choices, pageSize?, loop?, skipDisabled?, initialActive?, extend?, renderItem }` and returns `{ choices, active, page }`:
 
-```js
+- `choices`: non-separator read-only Proxy handles (`ListChoice`) supporting `.forEach()`, `.filter()`, `.find()`, and 0-based digit lookup.
+- `active`: the currently focused `ListChoice` (or `undefined` when no navigable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()`), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped `NormalizedChoice` object for user callbacks such as `validate`).
+- `page`: the rendered paginated viewport string around `active`.
+
+`renderItem` receives `{ item, index, choiceIndex, isActive }` (where `item` is either a `ListChoice` or a `Separator`, and `choiceIndex` is the 0-based index among non-separator choices or `-1` for separators). Note that `renderItem` runs synchronously inside `useListPrompt` while computing `page`, so any state (`useState`, `makeTheme`, etc.) referenced inside `renderItem` must be declared before calling `useListPrompt`.
+
+```ts
 export default createPrompt((config, done) => {
-  const [active, setActive] = useState(0);
-
-  const allChoices = config.choices.map((choice) => choice.name);
-
-  const page = usePagination({
-    items: allChoices,
-    active: active,
-    renderItem: ({ item, index, isActive }) => `${isActive ? ">" : " "}${index}. ${item.toString()}`
+  const { choices, active, page } = useListPrompt({
+    choices: config.choices,
     pageSize: config.pageSize,
     loop: config.loop,
+    renderItem({ item, choiceIndex, isActive }) {
+      if (Separator.isSeparator(item)) {
+        return ` ${item.separator}`;
+      }
+      return `${isActive ? '>' : ' '} ${choiceIndex + 1}. ${item.name}`;
+    },
   });
 
-  return `... ${page}`;
+  useKeypress((key) => {
+    if (isDownKey(key)) {
+      active?.next().setActive();
+    } else if (isUpKey(key)) {
+      active?.prev().setActive();
+    } else if (isEnterKey(key) && active?.isSelectable()) {
+      done(active.value);
+    }
+  });
+
+  return `? ${config.message}\n${page}`;
 });
 ```
 
