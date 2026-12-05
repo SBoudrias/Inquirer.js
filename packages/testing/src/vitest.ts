@@ -1,7 +1,12 @@
 import { vi, beforeEach } from 'vitest';
 import type { Prompt } from '@inquirer/type';
 import { Screen } from './screen.ts';
-import { withEditableTerminal } from './with-editable-terminal.ts';
+import { wrapPromptWith } from './wrap-prompt.ts';
+import {
+  mockExternalEditor,
+  mockPromptModule,
+  mockPromptsBarrel,
+} from './mock-module.ts';
 
 // Global screen instance - exported for tests. Anchored on globalThis so
 // every evaluation of this module shares one Screen: `vi.resetModules()` (in
@@ -37,148 +42,59 @@ beforeEach(() => {
 export function wrapPrompt<Value, Config>(
   prompt: Prompt<Value, Config> | { default: Prompt<Value, Config> },
 ): Prompt<Value, Config> {
-  // Unwrap SWC-style module namespace objects where barrel re-exports like
-  // `export { default as input } from '@inquirer/input'` get transformed into
-  // `{ default: fn }` instead of the function directly.
-  const fn: Prompt<Value, Config> =
-    typeof prompt === 'function' ? prompt : prompt.default;
-
-  return (
-    config: Config,
-    context?: Parameters<Prompt<Value, Config>>[1],
-  ): Promise<Value> => {
-    const output = screenInstance.createOutput();
-
-    const promise = withEditableTerminal(() =>
-      fn(config, {
-        ...context,
-        input: screenInstance.input,
-        output,
-      }),
-    );
-
-    screenInstance.setActivePromise(promise);
-    return promise;
-  };
+  return wrapPromptWith(screenInstance, prompt);
 }
 
 // Mock individual prompt packages (covers `import input from '@inquirer/input'` style).
 // All prompt packages are optional peer dependencies, so factories silently skip
 // packages that aren't installed in the consumer's project.
-vi.mock('@inquirer/input', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/input')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/input', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/select', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/select')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/select', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/confirm', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/confirm')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/confirm', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/checkbox', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/checkbox')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/checkbox', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/password', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/password')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/password', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/expand', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/expand')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/expand', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/rawlist', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/rawlist')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/rawlist', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/number', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/number')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/number', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/search', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/search')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/search', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
-vi.mock('@inquirer/editor', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/editor')>();
-    return { ...actual, default: wrapPrompt(actual.default) };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/editor', async (importOriginal) =>
+  mockPromptModule(screenInstance, importOriginal),
+);
 
 // Mock @inquirer/prompts barrel re-exports (covers `import { input } from '@inquirer/prompts'` style).
 // While Vitest's module interception often propagates through ESM re-exports, an explicit mock
 // ensures consistent behavior across all environments and bundler configurations.
 // Only prompt functions are wrapped; other exports (like Separator) are passed through.
-vi.mock('@inquirer/prompts', async (importOriginal) => {
-  try {
-    const actual = await importOriginal<typeof import('@inquirer/prompts')>();
-    return {
-      ...actual,
-      input: wrapPrompt(actual.input),
-      select: wrapPrompt(actual.select),
-      confirm: wrapPrompt(actual.confirm),
-      checkbox: wrapPrompt(actual.checkbox),
-      password: wrapPrompt(actual.password),
-      expand: wrapPrompt(actual.expand),
-      rawlist: wrapPrompt(actual.rawlist),
-      number: wrapPrompt(actual.number),
-      search: wrapPrompt(actual.search),
-      editor: wrapPrompt(actual.editor),
-    };
-  } catch {
-    return {};
-  }
-});
+vi.mock('@inquirer/prompts', async (importOriginal) =>
+  mockPromptsBarrel(screenInstance, importOriginal),
+);
 
 // Mock the external editor to capture typed input instead of spawning a real editor.
 // Buffers all screen.type() calls and submits on screen.keypress('enter'), matching
@@ -190,30 +106,10 @@ vi.mock('@inquirer/external-editor', async (importOriginal) => {
     return {};
   }
 
-  return {
-    editAsync: (_text: string) => {
-      let buffer = '';
-
-      return new Promise<string>((resolve) => {
-        const typeSpy = vi
-          .spyOn(screenInstance, 'type')
-          .mockImplementation((text: string) => {
-            buffer += text;
-          });
-
-        const keypressSpy = vi
-          .spyOn(screenInstance, 'keypress')
-          .mockImplementation((key) => {
-            const name = typeof key === 'string' ? key : key.name;
-            if (name === 'enter' || name === 'return') {
-              typeSpy.mockRestore();
-              keypressSpy.mockRestore();
-              resolve(buffer);
-            }
-          });
-      });
-    },
-  };
+  return mockExternalEditor({
+    type: () => vi.spyOn(screenInstance, 'type'),
+    keypress: () => vi.spyOn(screenInstance, 'keypress'),
+  });
 });
 
 // Re-export Screen class and KeypressEvent type for advanced use cases
