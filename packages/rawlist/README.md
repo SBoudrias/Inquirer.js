@@ -158,6 +158,7 @@ type Choice<Value> = {
   short?: string;
   key?: string;
   description?: string;
+  disabled?: boolean | string;
 };
 ```
 
@@ -168,6 +169,7 @@ Here's each property:
 - `short`: Once the prompt is done (press enter), we'll use `short` if defined to render next to the question. By default we'll use `name`.
 - `key`: The key of the choice. Displayed as `key) name`.
 - `description`: Option description which appears below the list when the choice is selected.
+- `disabled`: Disallow the option from being selected. If `disabled` is a string, it'll be used as a help tip explaining why the choice isn't available.
 
 `choices` can also be an array of string, in which case the string will be used both as the `value` and the `name`.
 
@@ -194,7 +196,9 @@ type Theme = {
     error: (text: string) => string;
     highlight: (text: string) => string;
     description: (text: string) => string;
+    disabled: (text: string) => string;
   };
+  i18n: { disabledError: string };
   keybindings: readonly ('emacs' | 'vim')[];
 };
 ```

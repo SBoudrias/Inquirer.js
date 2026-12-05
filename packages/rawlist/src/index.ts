@@ -20,14 +20,18 @@ const numberRegex = /^\d+$/;
 
 type RawlistTheme = {
   style: {
+    disabled: (text: string) => string;
     description: (text: string) => string;
   };
+  i18n: { disabledError: string };
 };
 
 const rawlistTheme: RawlistTheme = {
   style: {
+    disabled: (text: string) => styleText('dim', text),
     description: (text: string) => styleText('cyan', text),
   },
+  i18n: { disabledError: 'This option is disabled and cannot be selected.' },
 };
 
 type Choice<Value> = {
@@ -36,6 +40,8 @@ type Choice<Value> = {
   short?: string;
   key?: string;
   description?: string;
+  disabled?: boolean | string;
+  type?: never;
 };
 
 type NormalizedChoice<Value> = {
@@ -44,6 +50,7 @@ type NormalizedChoice<Value> = {
   short: string;
   key: string;
   description?: string;
+  disabled: boolean | string;
 };
 
 type RawlistConfig<Value> = {
@@ -54,10 +61,16 @@ type RawlistConfig<Value> = {
   default?: NoInfer<Value>;
 };
 
-function isSelectableChoice<T>(
+function isNavigableChoice<T>(
   choice: undefined | Separator | NormalizedChoice<T>,
 ): choice is NormalizedChoice<T> {
   return choice != null && !Separator.isSeparator(choice);
+}
+
+function isSelectableChoice<T>(
+  choice: undefined | Separator | NormalizedChoice<T>,
+): choice is NormalizedChoice<T> {
+  return isNavigableChoice(choice) && !choice.disabled;
 }
 
 function normalizeChoices<Value>(
@@ -75,6 +88,7 @@ function normalizeChoices<Value>(
         name,
         short: name,
         key: String(index),
+        disabled: false,
       };
     }
 
@@ -84,6 +98,7 @@ function normalizeChoices<Value>(
       name,
       short: choice.short ?? name,
       key: choice.key ?? String(index),
+      disabled: choice.disabled ?? false,
     };
 
     if (choice.description) {
@@ -99,18 +114,18 @@ function getSelectedChoice<Value>(
   choices: ReadonlyArray<Separator | NormalizedChoice<Value>>,
 ): [NormalizedChoice<Value>, number] | [undefined, undefined] {
   let selectedChoice: NormalizedChoice<Value> | undefined;
-  const selectableChoices = choices.filter(isSelectableChoice);
+  const navigableChoices = choices.filter(isNavigableChoice);
 
   // First, try to match by custom key (exact match, then ignoring surrounding whitespace)
   const trimmedInput = input.trim();
-  selectedChoice = selectableChoices.find(
+  selectedChoice = navigableChoices.find(
     (choice) => choice.key === input || choice.key === trimmedInput,
   );
 
   // If no custom key match and input is numeric, try 1-based index
   if (!selectedChoice && numberRegex.test(trimmedInput)) {
     const answer = Number.parseInt(trimmedInput, 10) - 1;
-    selectedChoice = selectableChoices[answer];
+    selectedChoice = navigableChoices[answer];
   }
 
   return selectedChoice
@@ -139,8 +154,8 @@ export default createPrompt(
     const prefix = usePrefix({ status, theme });
 
     const bounds = useMemo(() => {
-      const first = choices.findIndex(isSelectableChoice);
-      const last = choices.findLastIndex(isSelectableChoice);
+      const first = choices.findIndex(isNavigableChoice);
+      const last = choices.findLastIndex(isNavigableChoice);
 
       if (first === -1) {
         throw new ValidationError(
@@ -155,10 +170,15 @@ export default createPrompt(
       if (isEnterKey(key)) {
         const [selectedChoice] = getSelectedChoice(value, choices);
 
-        if (isSelectableChoice(selectedChoice)) {
-          setValue(selectedChoice.short);
-          setStatus('done');
-          done(selectedChoice.value);
+        if (selectedChoice != null) {
+          if (selectedChoice.disabled) {
+            setValue('');
+            setError(theme.i18n.disabledError);
+          } else {
+            setValue(selectedChoice.short);
+            setStatus('done');
+            done(selectedChoice.value);
+          }
         } else if (value === '') {
           setError('Please input a value');
         } else {
@@ -177,8 +197,8 @@ export default createPrompt(
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
           const firstChoice = isDownKey(key, keybindings)
-            ? choices.find(isSelectableChoice)!
-            : choices.findLast(isSelectableChoice)!;
+            ? choices.find(isNavigableChoice)!
+            : choices.findLast(isNavigableChoice)!;
           setValue(firstChoice.key);
           rl.write(firstChoice.key);
         } else if (
@@ -192,7 +212,7 @@ export default createPrompt(
           do {
             next = (next + offset + choices.length) % choices.length;
             nextChoice = choices[next];
-          } while (!isSelectableChoice(nextChoice));
+          } while (!isNavigableChoice(nextChoice));
           setValue(nextChoice.key);
           rl.write(nextChoice.key);
         } else if (lineHadInput) {
@@ -220,6 +240,12 @@ export default createPrompt(
         }
 
         const line = `  ${choice.key}) ${choice.name}`;
+
+        if (choice.disabled) {
+          const disabledLabel =
+            typeof choice.disabled === 'string' ? choice.disabled : '(disabled)';
+          return theme.style.disabled(`${line} ${disabledLabel}`);
+        }
 
         if (selectedChoice && choice.key === selectedChoice.key) {
           return theme.style.highlight(line);

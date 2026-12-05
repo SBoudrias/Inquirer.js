@@ -22,6 +22,9 @@ export const locale: Locale = {
     helpNavigate: '导航',
     helpSelect: '选择',
   },
+  rawlist: {
+    disabledError: '该选项已被禁用，无法选择。',
+  },
   editor: {
     loadingMessage: () => '验证中...',
     waitingMessage: (enterKey) => `按 ${enterKey} 键启动您的首选编辑器。`,

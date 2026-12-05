@@ -178,7 +178,10 @@ export function createLocalizedPrompts(locale: Locale) {
     },
 
     rawlist<Value>(this: void, config: RawlistConfig<Value>, context?: Context) {
-      return rawlistPrompt(config, context);
+      const localeTheme = { i18n: { disabledError: locale.rawlist.disabledError } };
+      const theme = makeTheme(localeTheme, config.theme);
+
+      return rawlistPrompt({ ...config, theme }, context);
     },
 
     editor(this: void, config: EditorConfig, context?: Context) {

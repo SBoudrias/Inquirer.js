@@ -121,6 +121,9 @@ const deLocale: Locale = {
     helpInvert: 'Umkehren',
   },
   search: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
+  rawlist: {
+    disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+  },
   editor: {
     loadingMessage: () => 'Überprüfung...',
     waitingMessage: (enterKey) => `Drücken Sie ${enterKey}, um Ihren Editor zu öffnen.`,

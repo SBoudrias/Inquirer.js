@@ -172,6 +172,9 @@ describe('auto locale detection', () => {
           helpInvert: 'invertieren',
         },
         search: { helpNavigate: 'navigieren', helpSelect: 'wählen' },
+        rawlist: {
+          disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+        },
         editor: {
           loadingMessage: () => 'Überprüfung...',
           waitingMessage: (key) => `Drücken Sie ${key} um Ihren Editor zu öffnen.`,
