@@ -108,6 +108,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
   // They can edit the value immediately instead of needing to press 'tab'
   useEffect((rl) => {
     if (prefill === 'editable' && defaultValue) {
+      setDefaultValue('');
       rl.write(defaultValue);
       setValue(defaultValue);
     }
