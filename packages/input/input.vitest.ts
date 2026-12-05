@@ -8,6 +8,23 @@ import { withResolver } from '@inquirer/type';
 import input from './src/index.ts';
 
 describe('input prompt', () => {
+  it.each([
+    {
+      name: 'throws',
+      validate: () => {
+        throw new Error('validate failed');
+      },
+    },
+    { name: 'rejects', validate: () => Promise.reject(new Error('validate failed')) },
+  ])('rejects the prompt when validate $name', async ({ validate }) => {
+    const { answer, events } = await render(input, { message: 'Name', validate });
+
+    events.type('a');
+    events.keypress('enter');
+
+    await expect(answer).rejects.toThrow('validate failed');
+  });
+
   it.each(['g', 'y', 'gy'])('preserves a supplied %s pattern cursor', async (flags) => {
     const pattern = new RegExp('^[0-9]+$', flags);
     pattern.lastIndex = 2;
