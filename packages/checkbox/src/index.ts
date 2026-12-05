@@ -36,7 +36,6 @@ type CheckboxTheme = {
       allChoices: ReadonlyArray<NormalizedChoice<T> | Separator>,
     ) => string;
     description: (text: string) => string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
   i18n: { disabledError: string };
 };
@@ -59,10 +58,6 @@ const checkboxTheme: CheckboxTheme = {
     renderSelectedChoices: (selectedChoices) =>
       selectedChoices.map((choice) => choice.short).join(', '),
     description: (text: string) => styleText('cyan', text),
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
   i18n: { disabledError: 'This option is disabled and cannot be toggled.' },
 };

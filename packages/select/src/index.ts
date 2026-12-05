@@ -33,7 +33,6 @@ type SelectTheme = {
   style: {
     disabled: (text: string) => string;
     description: (text: string) => string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
   i18n: { disabledError: string };
   indexMode: 'hidden' | 'number';
@@ -44,10 +43,6 @@ const selectTheme: SelectTheme = {
   style: {
     disabled: (text: string) => styleText('dim', text),
     description: (text: string) => styleText('cyan', text),
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
   i18n: { disabledError: 'This option is disabled and cannot be selected.' },
   indexMode: 'hidden',
