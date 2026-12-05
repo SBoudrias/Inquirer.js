@@ -15,6 +15,10 @@ import {
   Separator,
   ValidationError,
   makeTheme,
+  findNextIndex,
+  isSelectable,
+  normalizeChoices,
+  type Choice,
   type Theme,
   type Status,
 } from '@inquirer/core';
@@ -48,23 +52,6 @@ const selectTheme: SelectTheme = {
   indexMode: 'hidden',
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
-  type?: never;
-};
-
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
-};
-
 type SelectConfig<Value> = {
   message: string;
   choices: ReadonlyArray<Value | Choice<Value> | Separator>;
@@ -73,51 +60,6 @@ type SelectConfig<Value> = {
   default?: NoInfer<Value>;
   theme?: PartialDeep<Theme<SelectTheme>>;
 };
-
-function isSelectable<Value>(
-  item: NormalizedChoice<Value> | Separator,
-): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function isNavigable<Value>(
-  item: NormalizedChoice<Value> | Separator,
-): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item);
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      // It's a raw value (string, number, etc.)
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
 
 export default createPrompt(
   <const Value>(config: SelectConfig<Value>, done: (value: Value) => void) => {
@@ -133,17 +75,14 @@ export default createPrompt(
 
     const items = useMemo(() => normalizeChoices(config.choices), [config.choices]);
 
-    const bounds = useMemo(() => {
-      const first = items.findIndex(isNavigable);
-      const last = items.findLastIndex(isNavigable);
-
+    const firstChoiceIndex = useMemo(() => {
+      const first = items.findIndex(isSelectable);
       if (first === -1) {
         throw new ValidationError(
           '[select prompt] No selectable choices. All choices are disabled.',
         );
       }
-
-      return { first, last };
+      return first;
     }, [items]);
 
     const defaultItemIndex = useMemo(() => {
@@ -154,7 +93,7 @@ export default createPrompt(
     }, [config.default, items]);
 
     const [active, setActive] = useState(
-      defaultItemIndex === -1 ? bounds.first : defaultItemIndex,
+      defaultItemIndex === -1 ? firstChoiceIndex : defaultItemIndex,
     );
 
     const selectedChoice = items[active];
@@ -179,18 +118,9 @@ export default createPrompt(
         }
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         rl.clearLine(0);
-        if (
-          loop ||
-          (isUpKey(key, keybindings) && active !== bounds.first) ||
-          (isDownKey(key, keybindings) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + items.length) % items.length;
-          } while (!isNavigable(items[next]!));
-          setActive(next);
-        }
+        setActive(
+          findNextIndex(items, active, isUpKey(key, keybindings) ? -1 : 1, { loop }),
+        );
       } else if (isNumberKey(key) && numberLineRegex.test(rl.line)) {
         const selectedIndex = Number(rl.line) - 1;
 
@@ -204,7 +134,7 @@ export default createPrompt(
         });
 
         const item = items[position];
-        if (item != null && isSelectable(item)) {
+        if (isSelectable(item)) {
           setActive(position);
         }
 
@@ -218,7 +148,7 @@ export default createPrompt(
         // (left/right, home/end, page up/down, escape) must not search.
         const searchTerm = rl.line.toLowerCase();
         const matchIndex = items.findIndex((item) => {
-          if (Separator.isSeparator(item) || !isSelectable(item)) return false;
+          if (!isSelectable(item)) return false;
 
           return item.name.toLowerCase().startsWith(searchTerm);
         });

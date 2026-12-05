@@ -13,6 +13,11 @@ import {
   isUpKey,
   Separator,
   makeTheme,
+  findNextIndex,
+  isSelectable,
+  normalizeChoices,
+  type Choice,
+  type NormalizedChoice,
   type Theme,
   type Status,
 } from '@inquirer/core';
@@ -38,23 +43,6 @@ const searchTheme: SearchTheme = {
   },
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
-  type?: never;
-};
-
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
-};
-
 type SearchConfig<Value = string> = {
   message: string;
   source: (
@@ -72,42 +60,6 @@ type SearchConfig<Value = string> = {
 
 type Item<Value> = Separator | NormalizedChoice<Value>;
 
-function isSelectable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
-
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
     const { pageSize = 7, validate = () => true } = config;
@@ -124,14 +76,12 @@ export default createPrompt(
       theme,
     });
 
-    const bounds = useMemo(() => {
-      const first = searchResults.findIndex(isSelectable);
-      const last = searchResults.findLastIndex(isSelectable);
+    const firstChoiceIndex = useMemo(
+      () => searchResults.findIndex(isSelectable),
+      [searchResults],
+    );
 
-      return { first, last };
-    }, [searchResults]);
-
-    const [active = bounds.first, setActive] = useState<number>();
+    const [active = firstChoiceIndex, setActive] = useState<number>();
 
     useEffect((rl) => {
       if (config.initialValue) {
@@ -173,9 +123,7 @@ export default createPrompt(
             const message =
               error instanceof Error && error.message ? error.message : 'Search failed';
             setSearchError(message);
-            // Reset the cursor with the emptied results: arrow keys are
-            // no-ops only while the active index equals the (empty) bounds,
-            // and a stale index would crash the navigation modulo below.
+            // Reset the cursor with the emptied results so no stale index carries over.
             setActive(undefined);
             setSearchResults([]);
             setStatus('idle');
@@ -232,17 +180,11 @@ export default createPrompt(
       } else if (status !== 'loading' && (isUpKey(key) || isDownKey(key))) {
         rl.clearLine(0);
         rl.write(searchTerm);
-        if (
-          (isUpKey(key) && active !== bounds.first) ||
-          (isDownKey(key) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + searchResults.length) % searchResults.length;
-          } while (!isSelectable(searchResults[next]!));
-          setActive(next);
-        }
+        setActive(
+          findNextIndex(searchResults, active, isUpKey(key) ? -1 : 1, {
+            loop: false,
+          }),
+        );
       } else {
         setSearchTerm(rl.line);
       }
