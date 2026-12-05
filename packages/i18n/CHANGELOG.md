@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [1.5.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%401.5.0...%40inquirer%2Fi18n%401.5.1) (2026-12-05)
+
+### Bug Fixes
+
+- **@inquirer/i18n:** use English when the locale is C or POSIX ([#2470](https://github.com/SBoudrias/Inquirer.js/issues/2470)) ([2f9905d](https://github.com/SBoudrias/Inquirer.js/commit/2f9905d89b386d2f1d0a8b5f8902624f188541ba))
+
 # [1.5.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%401.4.0...%40inquirer%2Fi18n%401.5.0) (2026-11-21)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/demo",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Inquirer demos",
   "keywords": [
     "answer",
@@ -79,9 +79,9 @@
     "tsc": "tsc && chmod +x ./dist/index.js"
   },
   "dependencies": {
-    "@inquirer/core": "^12.1.1",
+    "@inquirer/core": "^12.1.2",
     "@inquirer/figures": "^2.1.1",
-    "@inquirer/prompts": "^8.8.1"
+    "@inquirer/prompts": "^8.8.2"
   },
   "devDependencies": {
     "@inquirer/testing": "workspace:*",

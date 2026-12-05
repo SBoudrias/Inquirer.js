@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.4.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Frawlist%405.4.1...%40inquirer%2Frawlist%405.4.2) (2026-12-05)
+
+### Bug Fixes
+
+- **@inquirer/rawlist:** name rawlist in its no-choices error ([#2490](https://github.com/SBoudrias/Inquirer.js/issues/2490)) ([0e7deb1](https://github.com/SBoudrias/Inquirer.js/commit/0e7deb1ec674005ed22fd7a40e0c6d3b67bed3d7))
+
 ## [5.4.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Frawlist%405.4.0...%40inquirer%2Frawlist%405.4.1) (2026-11-21)
 
 ### Bug Fixes

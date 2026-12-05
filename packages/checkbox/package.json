@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/checkbox",
-  "version": "5.3.1",
+  "version": "5.3.2",
   "description": "Inquirer checkbox prompt",
   "keywords": [
     "answer",
@@ -73,10 +73,10 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/ansi": "^2.1.1",
-    "@inquirer/core": "^12.1.1",
+    "@inquirer/ansi": "^2.1.2",
+    "@inquirer/core": "^12.1.2",
     "@inquirer/figures": "^2.1.1",
-    "@inquirer/type": "^4.3.1"
+    "@inquirer/type": "^4.3.2"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",

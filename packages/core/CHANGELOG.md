@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [12.1.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcore%4012.1.1...%40inquirer%2Fcore%4012.1.2) (2026-12-05)
+
+### Bug Fixes
+
+- **@inquirer/core:** reject the prompt when a useKeypress handler throws ([#2486](https://github.com/SBoudrias/Inquirer.js/issues/2486)) ([b9b7024](https://github.com/SBoudrias/Inquirer.js/commit/b9b70248ca428eb7f69298b7715483d8faedaa42))
+
 ## [12.1.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcore%4012.1.0...%40inquirer%2Fcore%4012.1.1) (2026-11-21)
 
 ### Bug Fixes

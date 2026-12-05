@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [8.8.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fprompts%408.8.1...%40inquirer%2Fprompts%408.8.2) (2026-12-05)
+
+**Note:** Version bump only for package @inquirer/prompts
+
 ## [8.8.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fprompts%408.8.0...%40inquirer%2Fprompts%408.8.1) (2026-11-21)
 
 ### Reverts

@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/editor",
-  "version": "5.5.0",
+  "version": "5.5.1",
   "description": "Inquirer multiline editor prompt",
   "keywords": [
     "answer",
@@ -73,9 +73,9 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^12.1.1",
-    "@inquirer/external-editor": "^3.1.1",
-    "@inquirer/type": "^4.3.1"
+    "@inquirer/core": "^12.1.2",
+    "@inquirer/external-editor": "^3.1.2",
+    "@inquirer/type": "^4.3.2"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",

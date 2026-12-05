@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.3.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fselect%405.3.1...%40inquirer%2Fselect%405.3.2) (2026-12-05)
+
+### Bug Fixes
+
+- **@inquirer/select:** clear stray keys under vim keybindings ([#2474](https://github.com/SBoudrias/Inquirer.js/issues/2474)) ([b2a474c](https://github.com/SBoudrias/Inquirer.js/commit/b2a474c0b70286e3793442c50599fc3891372697))
+- **@inquirer/select:** keep the cursor in place on keys that type nothing ([#2467](https://github.com/SBoudrias/Inquirer.js/issues/2467)) ([3edd929](https://github.com/SBoudrias/Inquirer.js/commit/3edd929f30c3d4b1f53032d35e617bf851f45789))
+
 ## [5.3.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fselect%405.3.0...%40inquirer%2Fselect%405.3.1) (2026-11-21)
 
 ### Bug Fixes

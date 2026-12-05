@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.2.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Finput%405.2.1...%40inquirer%2Finput%405.2.2) (2026-12-05)
+
+### Bug Fixes
+
+- **@inquirer/core:** reject the prompt when a useKeypress handler throws ([#2486](https://github.com/SBoudrias/Inquirer.js/issues/2486)) ([b9b7024](https://github.com/SBoudrias/Inquirer.js/commit/b9b70248ca428eb7f69298b7715483d8faedaa42))
+- **@inquirer/input:** stop submitting an erased editable default ([#2475](https://github.com/SBoudrias/Inquirer.js/issues/2475)) ([b23d64d](https://github.com/SBoudrias/Inquirer.js/commit/b23d64d308a7afea3e071ec1236ed428d2b73151))
+
 ## [5.2.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Finput%405.2.0...%40inquirer%2Finput%405.2.1) (2026-11-21)
 
 ### Bug Fixes
