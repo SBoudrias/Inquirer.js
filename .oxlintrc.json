@@ -50,6 +50,10 @@
     "no-await-in-loop": "off",
     "no-map-spread": "off",
     "no-shadow": "off",
+    // Type-aware rule the tsgolint backend bundled with oxlint <1.96 does
+    // not implement: enabling it makes the whole type-aware run fail with
+    // "unknown rule". Re-enable once oxlint >=1.96 is the minimum version.
+    "typescript/no-unsafe-class-instance-assignment": "off",
     "typescript/no-misused-promises": "error",
     "typescript/no-deprecated": "error",
     "typescript/prefer-includes": "error",
