@@ -144,7 +144,7 @@ export default createPrompt(
 
       if (first === -1) {
         throw new ValidationError(
-          '[select prompt] No selectable choices. All choices are disabled.',
+          '[rawlist prompt] No selectable choices. All choices are disabled.',
         );
       }
 
