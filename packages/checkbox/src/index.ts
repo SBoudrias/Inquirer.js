@@ -4,7 +4,7 @@ import {
   useKeypress,
   usePrefix,
   usePagination,
-  useMemo,
+  useChoiceList,
   makeTheme,
   isUpKey,
   isDownKey,
@@ -13,6 +13,8 @@ import {
   isEnterKey,
   ValidationError,
   Separator,
+  type Choice as BaseChoice,
+  type NormalizedChoice as BaseNormalizedChoice,
   type Theme,
   type Status,
 } from '@inquirer/core';
@@ -62,26 +64,18 @@ const checkboxTheme: CheckboxTheme = {
   i18n: { disabledError: 'This option is disabled and cannot be toggled.' },
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
+type Choice<Value> = BaseChoice<Value> & {
   checkedName?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
   checked?: boolean;
-  type?: never;
 };
 
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  checkedName: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
-  checked: boolean;
-};
+type NormalizedChoice<Value> = BaseNormalizedChoice<
+  Value,
+  {
+    checkedName: string;
+    checked: boolean;
+  }
+>;
 
 type CheckboxConfig<Value = string> = {
   message: string;
@@ -98,66 +92,6 @@ type CheckboxConfig<Value = string> = {
   shortcuts?: CheckboxShortcuts;
 };
 
-type Item<Value> = NormalizedChoice<Value> | Separator;
-
-function isSelectable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function isNavigable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item);
-}
-
-function isChecked<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && item.checked;
-}
-
-function toggle<Value>(item: Item<Value>): Item<Value> {
-  return isSelectable(item) ? { ...item, checked: !item.checked } : item;
-}
-
-function check(checked: boolean) {
-  return function <Value>(item: Item<Value>): Item<Value> {
-    return isSelectable(item) ? { ...item, checked } : item;
-  };
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Item<Value>[] {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        checkedName: name,
-        disabled: false,
-        checked: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      checkedName: choice.checkedName ?? name,
-      disabled: choice.disabled ?? false,
-      checked: choice.checked ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
-
 export default createPrompt(
   <const Value>(config: CheckboxConfig<Value>, done: (value: Array<Value>) => void) => {
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
@@ -166,24 +100,20 @@ export default createPrompt(
     const { keybindings } = theme;
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
-    const [items, setItems] = useState<ReadonlyArray<Item<Value>>>(
-      normalizeChoices(config.choices),
-    );
+    const { items, choices, active } = useChoiceList(config.choices, {
+      loop,
+      extend: (choice, raw: Choice<Value> | undefined) => ({
+        checkedName: raw?.checkedName ?? choice.name,
+        checked: raw?.checked ?? false,
+      }),
+    });
 
-    const bounds = useMemo(() => {
-      const first = items.findIndex(isNavigable);
-      const last = items.findLastIndex(isNavigable);
+    if (!active) {
+      throw new ValidationError(
+        '[checkbox prompt] No selectable choices. All choices are disabled.',
+      );
+    }
 
-      if (first === -1) {
-        throw new ValidationError(
-          '[checkbox prompt] No selectable choices. All choices are disabled.',
-        );
-      }
-
-      return { first, last };
-    }, [items]);
-
-    const [active, setActive] = useState(bounds.first);
     const [errorMsg, setError] = useState<string>();
 
     useKeypress(async (key) => {
@@ -191,7 +121,7 @@ export default createPrompt(
 
       if (isEnterKey(key)) {
         setStatus('loading');
-        const selection = items.filter(isChecked);
+        const selection = choices.filter((choice) => choice.checked);
         const isValid = await validate([...selection]);
         setStatus('idle');
         if (required && !selection.length) {
@@ -206,59 +136,46 @@ export default createPrompt(
         if (errorMsg) {
           setError(undefined);
         }
-        if (
-          loop ||
-          (isUpKey(key, keybindings) && active !== bounds.first) ||
-          (isDownKey(key, keybindings) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + items.length) % items.length;
-          } while (!isNavigable(items[next]!));
-          setActive(next);
+        if (isUpKey(key, keybindings)) {
+          active.prev().setActive();
+        } else {
+          active.next().setActive();
         }
       } else if (isSpaceKey(key)) {
-        const activeItem = items[active];
-        if (activeItem && !Separator.isSeparator(activeItem)) {
-          if (activeItem.disabled) {
-            setError(theme.i18n.disabledError);
-          } else {
-            setError(undefined);
-            setItems(items.map((choice, i) => (i === active ? toggle(choice) : choice)));
-          }
+        if (!active.isSelectable()) {
+          setError(theme.i18n.disabledError);
+        } else {
+          setError(undefined);
+          active.update({ checked: !active.checked });
         }
       } else if (key.name === shortcuts.all) {
-        const selectAll = items.some((choice) => isSelectable(choice) && !choice.checked);
+        const selectAll = choices.some(
+          (choice) => choice.isSelectable() && !choice.checked,
+        );
         setError(undefined);
-        setItems(items.map(check(selectAll)));
+        for (const choice of choices) {
+          if (choice.isSelectable()) {
+            choice.update({ checked: selectAll });
+          }
+        }
       } else if (key.name === shortcuts.invert) {
         setError(undefined);
-        setItems(items.map(toggle));
+        for (const choice of choices) {
+          if (choice.isSelectable()) {
+            choice.update({ checked: !choice.checked });
+          }
+        }
       } else if (isNumberKey(key)) {
-        const selectedIndex = Number(key.name) - 1;
-
-        // Find the nth choice; separators are skipped, but disabled choices count.
-        let selectableIndex = -1;
-        const position = items.findIndex((item) => {
-          if (Separator.isSeparator(item)) return false;
-
-          selectableIndex++;
-          return selectableIndex === selectedIndex;
-        });
-
-        const selectedItem = items[position];
-        if (selectedItem && !Separator.isSeparator(selectedItem)) {
-          if (selectedItem.disabled) {
+        const selectedItem = choices[Number(key.name) - 1];
+        if (selectedItem) {
+          if (!selectedItem.isSelectable()) {
             // The digit landed on a disabled choice; show the same error the
             // space key shows instead of silently ignoring the keypress.
             setError(theme.i18n.disabledError);
           } else {
             setError(undefined);
-            setActive(position);
-            setItems(
-              items.map((choice, i) => (i === position ? toggle(choice) : choice)),
-            );
+            selectedItem.setActive();
+            selectedItem.update({ checked: !selectedItem.checked });
           }
         }
       }
@@ -269,7 +186,7 @@ export default createPrompt(
     let description: string | undefined;
     const page = usePagination({
       items,
-      active,
+      active: active.index,
       renderItem({ item, isActive }) {
         if (Separator.isSeparator(item)) {
           return ` ${item.separator}`;
@@ -302,7 +219,7 @@ export default createPrompt(
     });
 
     if (status === 'done') {
-      const selection = items.filter(isChecked);
+      const selection = choices.filter((choice) => choice.checked);
       const answer = theme.style.answer(
         theme.style.renderSelectedChoices(selection, items),
       );
