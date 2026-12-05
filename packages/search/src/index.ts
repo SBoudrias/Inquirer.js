@@ -26,7 +26,6 @@ type SearchTheme = {
     disabled: (text: string) => string;
     searchTerm: (text: string) => string;
     description: (text: string) => string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
 };
 
@@ -36,10 +35,6 @@ const searchTheme: SearchTheme = {
     disabled: (text: string) => styleText('dim', `- ${text}`),
     searchTerm: (text: string) => styleText('cyan', text),
     description: (text: string) => styleText('cyan', text),
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
 };
 
