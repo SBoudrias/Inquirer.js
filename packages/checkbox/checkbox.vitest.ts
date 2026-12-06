@@ -410,7 +410,7 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([11, 12]);
   });
 
-  it('allows cursor on disabled options but prevents toggling', async () => {
+  it('skips disabled options when navigating with arrow keys', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a topping',
       choices: [
@@ -429,21 +429,17 @@ describe('checkbox prompt', () => {
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Down lands on disabled Pineapple; space does nothing
+    // Down skips disabled Pineapple and lands on Pepperoni
     events.keypress('down');
-    events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
        ◯ Ham
-      ❯- Pineapple (disabled)
-       ◯ Pepperoni
+       - Pineapple (disabled)
+      ❯◯ Pepperoni
 
-      > This option is disabled and cannot be toggled.
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Move down to Pepperoni and select it
-    events.keypress('down');
     events.keypress('space');
     events.keypress('enter');
     await expect(answer).resolves.toEqual(['pepperoni']);
@@ -513,13 +509,12 @@ describe('checkbox prompt', () => {
       ],
     });
 
-    // Cursor lands on disabled Pineapple; space does nothing (stays checked)
-    events.keypress('down');
-    events.keypress('space');
+    // Pressing 2 targets disabled+checked Pineapple; it stays checked and shows an error
+    events.keypress('2');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
-       ◯ Ham
-      ❯◎ Pineapple (disabled)
+      ❯◯ Ham
+       ◎ Pineapple (disabled)
        ◯ Pepperoni
 
       > This option is disabled and cannot be toggled.
@@ -720,8 +715,8 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.not.toContain(unselect);
   });
 
-  it('allows navigating when all choices are disabled', async () => {
-    const { answer, events, getScreen } = await render(checkbox, {
+  it('throws if all choices are disabled', async () => {
+    const { answer } = await render(checkbox, {
       message: 'Select a number',
       choices: [
         { value: 1, disabled: true },
@@ -729,25 +724,10 @@ describe('checkbox prompt', () => {
       ],
     });
 
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a number
-      ❯- 1 (disabled)
-       - 2 (disabled)
-
-      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
-    `);
-
-    events.keypress('down');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a number
-       - 1 (disabled)
-      ❯- 2 (disabled)
-
-      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
-    `);
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual([]);
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [checkbox prompt] No selectable choices. All choices are disabled.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('throws if all choices are separators', async () => {

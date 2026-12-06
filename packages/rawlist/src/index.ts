@@ -9,6 +9,10 @@ import {
   isUpKey,
   Separator,
   makeTheme,
+  isSelectable,
+  normalizeChoices,
+  type Choice as BaseChoice,
+  type NormalizedChoice as BaseNormalizedChoice,
   type Theme,
   type Status,
   ValidationError,
@@ -34,23 +38,12 @@ const rawlistTheme: RawlistTheme = {
   i18n: { disabledError: 'This option is disabled and cannot be selected.' },
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  short?: string;
+type Choice<Value> = BaseChoice<Value> & {
   key?: string;
-  description?: string;
-  disabled?: boolean | string;
-  type?: never;
 };
 
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  short: string;
+type NormalizedChoice<Value> = BaseNormalizedChoice<Value> & {
   key: string;
-  description?: string;
-  disabled: boolean | string;
 };
 
 type RawlistConfig<Value> = {
@@ -65,48 +58,6 @@ function isNavigableChoice<T>(
   choice: undefined | Separator | NormalizedChoice<T>,
 ): choice is NormalizedChoice<T> {
   return choice != null && !Separator.isSeparator(choice);
-}
-
-function isSelectableChoice<T>(
-  choice: undefined | Separator | NormalizedChoice<T>,
-): choice is NormalizedChoice<T> {
-  return isNavigableChoice(choice) && !choice.disabled;
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  let index = 0;
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    index += 1;
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        key: String(index),
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      key: choice.key ?? String(index),
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
 }
 
 function getSelectedChoice<Value>(
@@ -136,7 +87,17 @@ function getSelectedChoice<Value>(
 export default createPrompt(
   <const Value>(config: RawlistConfig<Value>, done: (value: Value) => void) => {
     const { loop = true } = config;
-    const choices = useMemo(() => normalizeChoices(config.choices), [config.choices]);
+    const choices = useMemo(
+      () =>
+        normalizeChoices(
+          config.choices,
+          (choice, raw: Choice<Value> | undefined, index) => ({
+            ...choice,
+            key: raw?.key ?? String(index + 1),
+          }),
+        ),
+      [config.choices],
+    );
     const [status, setStatus] = useState<Status>('idle');
     const [value, setValue] = useState<string>(() => {
       const defaultChoice =
@@ -144,7 +105,7 @@ export default createPrompt(
           ? undefined
           : choices.find(
               (choice): choice is NormalizedChoice<Value> =>
-                isSelectableChoice(choice) && choice.value === config.default,
+                isSelectable(choice) && choice.value === config.default,
             );
       return defaultChoice?.key ?? '';
     });
