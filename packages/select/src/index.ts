@@ -3,9 +3,7 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  usePagination,
   useRef,
-  useMemo,
   useEffect,
   isBackspaceKey,
   isEnterKey,
@@ -18,6 +16,7 @@ import {
   type Theme,
   type Status,
 } from '@inquirer/core';
+import { useListPrompt, type Choice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';
@@ -48,23 +47,6 @@ const selectTheme: SelectTheme = {
   indexMode: 'hidden',
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
-  type?: never;
-};
-
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
-};
-
 type SelectConfig<Value> = {
   message: string;
   choices: ReadonlyArray<Value | Choice<Value> | Separator>;
@@ -73,51 +55,6 @@ type SelectConfig<Value> = {
   default?: NoInfer<Value>;
   theme?: PartialDeep<Theme<SelectTheme>>;
 };
-
-function isSelectable<Value>(
-  item: NormalizedChoice<Value> | Separator,
-): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function isNavigable<Value>(
-  item: NormalizedChoice<Value> | Separator,
-): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item);
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      // It's a raw value (string, number, etc.)
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
 
 export default createPrompt(
   <const Value>(config: SelectConfig<Value>, done: (value: Value) => void) => {
@@ -131,35 +68,40 @@ export default createPrompt(
     // Vim keybindings (j/k) conflict with typing those letters in search.
     const searchEnabled = !keybindings.includes('vim');
 
-    const items = useMemo(() => normalizeChoices(config.choices), [config.choices]);
+    const { choices, active, page } = useListPrompt({
+      choices: config.choices,
+      pageSize,
+      loop,
+      initialActive: (list) =>
+        'default' in config
+          ? list.find((item) => item.isSelectable() && item.value === config.default)
+          : undefined,
+      renderItem({ item, choiceIndex, isActive }) {
+        if (Separator.isSeparator(item)) {
+          return ` ${item.separator}`;
+        }
 
-    const bounds = useMemo(() => {
-      const first = items.findIndex(isNavigable);
-      const last = items.findLastIndex(isNavigable);
+        const cursor = isActive ? theme.icon.cursor : ' ';
+        const indexLabel = theme.indexMode === 'number' ? `${choiceIndex + 1}. ` : '';
 
-      if (first === -1) {
-        throw new ValidationError(
-          '[select prompt] No selectable choices. All choices are disabled.',
-        );
-      }
+        if (item.disabled) {
+          const disabledLabel =
+            typeof item.disabled === 'string' ? item.disabled : '(disabled)';
+          const disabledCursor = isActive ? theme.icon.cursor : '-';
+          return theme.style.disabled(
+            `${disabledCursor} ${indexLabel}${item.name} ${disabledLabel}`,
+          );
+        }
 
-      return { first, last };
-    }, [items]);
+        const color = isActive ? theme.style.highlight : (x: string) => x;
+        return color(`${cursor} ${indexLabel}${item.name}`);
+      },
+    });
 
-    const defaultItemIndex = useMemo(() => {
-      if (!('default' in config)) return -1;
-      return items.findIndex(
-        (item) => isSelectable(item) && item.value === config.default,
+    if (!active) {
+      throw new ValidationError(
+        '[select prompt] No selectable choices. All choices are disabled.',
       );
-    }, [config.default, items]);
-
-    const [active, setActive] = useState(
-      defaultItemIndex === -1 ? bounds.first : defaultItemIndex,
-    );
-
-    const selectedChoice = items[active];
-    if (selectedChoice == null || Separator.isSeparator(selectedChoice)) {
-      throw new Error('Active index does not point to a choice');
     }
 
     const [errorMsg, setError] = useState<string>();
@@ -171,41 +113,23 @@ export default createPrompt(
       }
 
       if (isEnterKey(key)) {
-        if (selectedChoice.disabled) {
+        if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {
           setStatus('done');
-          done(selectedChoice.value);
+          done(active.value);
         }
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         rl.clearLine(0);
-        if (
-          loop ||
-          (isUpKey(key, keybindings) && active !== bounds.first) ||
-          (isDownKey(key, keybindings) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + items.length) % items.length;
-          } while (!isNavigable(items[next]!));
-          setActive(next);
+        if (isUpKey(key, keybindings)) {
+          active.prev().setActive();
+        } else {
+          active.next().setActive();
         }
       } else if (isNumberKey(key) && numberLineRegex.test(rl.line)) {
-        const selectedIndex = Number(rl.line) - 1;
-
-        // Find the nth item (ignoring separators)
-        let selectableIndex = -1;
-        const position = items.findIndex((item) => {
-          if (Separator.isSeparator(item)) return false;
-
-          selectableIndex++;
-          return selectableIndex === selectedIndex;
-        });
-
-        const item = items[position];
-        if (item != null && isSelectable(item)) {
-          setActive(position);
+        const item = choices[Number(rl.line) - 1];
+        if (item?.isSelectable()) {
+          item.setActive();
         }
 
         searchTimeoutRef.current = setTimeout(() => {
@@ -217,15 +141,12 @@ export default createPrompt(
         // An empty line matches every choice, so keys that type nothing
         // (left/right, home/end, page up/down, escape) must not search.
         const searchTerm = rl.line.toLowerCase();
-        const matchIndex = items.findIndex((item) => {
-          if (Separator.isSeparator(item) || !isSelectable(item)) return false;
+        const match = choices.find(
+          (choice) =>
+            choice.isSelectable() && choice.name.toLowerCase().startsWith(searchTerm),
+        );
 
-          return item.name.toLowerCase().startsWith(searchTerm);
-        });
-
-        if (matchIndex !== -1) {
-          setActive(matchIndex);
-        }
+        match?.setActive();
 
         searchTimeoutRef.current = setTimeout(() => {
           rl.clearLine(0);
@@ -250,48 +171,17 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    let separatorCount = 0;
-    const page = usePagination({
-      items,
-      active,
-      renderItem({ item, isActive, index }) {
-        if (Separator.isSeparator(item)) {
-          separatorCount++;
-          return ` ${item.separator}`;
-        }
-
-        const cursor = isActive ? theme.icon.cursor : ' ';
-        const indexLabel =
-          theme.indexMode === 'number' ? `${index + 1 - separatorCount}. ` : '';
-
-        if (item.disabled) {
-          const disabledLabel =
-            typeof item.disabled === 'string' ? item.disabled : '(disabled)';
-          const disabledCursor = isActive ? theme.icon.cursor : '-';
-          return theme.style.disabled(
-            `${disabledCursor} ${indexLabel}${item.name} ${disabledLabel}`,
-          );
-        }
-
-        const color = isActive ? theme.style.highlight : (x: string) => x;
-        return color(`${cursor} ${indexLabel}${item.name}`);
-      },
-      pageSize,
-      loop,
-    });
-
     if (status === 'done') {
-      return [prefix, message, theme.style.answer(selectedChoice.short)]
+      return [prefix, message, theme.style.answer(active.short)]
         .filter(Boolean)
         .join(' ');
     }
 
-    const { description } = selectedChoice;
     const lines = [
       [prefix, message].filter(Boolean).join(' '),
       page,
       ' ',
-      description ? theme.style.description(description) : '',
+      active.description ? theme.style.description(active.description) : '',
       errorMsg ? theme.style.error(errorMsg) : '',
       helpLine,
     ]

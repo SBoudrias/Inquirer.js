@@ -410,7 +410,7 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([11, 12]);
   });
 
-  it('allows cursor on disabled options but prevents toggling', async () => {
+  it('skips disabled options by arrow keys', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a topping',
       choices: [
@@ -429,22 +429,18 @@ describe('checkbox prompt', () => {
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Down lands on disabled Pineapple; space does nothing
+    // Down skips disabled Pineapple and lands directly on Pepperoni
     events.keypress('down');
     events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
        ◯ Ham
-      ❯- Pineapple (disabled)
-       ◯ Pepperoni
+       - Pineapple (disabled)
+      ❯◉ Pepperoni
 
-      > This option is disabled and cannot be toggled.
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Move down to Pepperoni and select it
-    events.keypress('down');
-    events.keypress('space');
     events.keypress('enter');
     await expect(answer).resolves.toEqual(['pepperoni']);
     expect(getScreen()).toMatchInlineSnapshot('"✔ Select a topping Pepperoni"');
@@ -513,13 +509,12 @@ describe('checkbox prompt', () => {
       ],
     });
 
-    // Cursor lands on disabled Pineapple; space does nothing (stays checked)
-    events.keypress('down');
-    events.keypress('space');
+    // Number key targeting disabled+checked Pineapple shows error and leaves it checked
+    events.keypress('2');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
-       ◯ Ham
-      ❯◎ Pineapple (disabled)
+      ❯◯ Ham
+       ◎ Pineapple (disabled)
        ◯ Pepperoni
 
       > This option is disabled and cannot be toggled.
@@ -720,8 +715,8 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.not.toContain(unselect);
   });
 
-  it('allows navigating when all choices are disabled', async () => {
-    const { answer, events, getScreen } = await render(checkbox, {
+  it('throws if all choices are disabled', async () => {
+    const { answer } = await render(checkbox, {
       message: 'Select a number',
       choices: [
         { value: 1, disabled: true },
@@ -729,25 +724,10 @@ describe('checkbox prompt', () => {
       ],
     });
 
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a number
-      ❯- 1 (disabled)
-       - 2 (disabled)
-
-      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
-    `);
-
-    events.keypress('down');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a number
-       - 1 (disabled)
-      ❯- 2 (disabled)
-
-      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
-    `);
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual([]);
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [checkbox prompt] No selectable choices. All choices are disabled.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('throws if all choices are separators', async () => {
@@ -1208,6 +1188,53 @@ describe('checkbox prompt', () => {
       expect(getScreen()).toMatchInlineSnapshot(
         '"✔ Select your favourite number. You have selected 2 out of 12 options."',
       );
+    });
+
+    it('passes isolated, cloneable choice data to validate and renderSelectedChoices without separators', async () => {
+      let clonedFromValidate: unknown;
+      let includesSelected = false;
+      let totalChoices = 0;
+
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Pick items',
+        choices: [new Separator(), 'a', 'b'],
+        validate: (selected: ReadonlyArray<{ value: string; short: string }>) => {
+          clonedFromValidate = structuredClone(selected);
+          // Mutating the delivered choice inside validate must not affect the prompt.
+          selected[0]!.short = 'tampered';
+          return true;
+        },
+        theme: {
+          style: {
+            renderSelectedChoices: (
+              selected: ReadonlyArray<{ value: string; short: string }>,
+              all: ReadonlyArray<{ value: string; short: string }>,
+            ) => {
+              includesSelected = all.includes(selected[0]!);
+              totalChoices = all.length;
+              return `${selected.map((c) => c.short).join(', ')} (${selected.length}/${all.length})`;
+            },
+          },
+        },
+      });
+
+      events.keypress('space');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['a']);
+
+      expect(clonedFromValidate).toEqual([
+        {
+          value: 'a',
+          name: 'a',
+          short: 'a',
+          checkedName: 'a',
+          disabled: false,
+          checked: true,
+        },
+      ]);
+      expect(totalChoices).toBe(2);
+      expect(includesSelected).toBe(true);
+      expect(getScreen()).toContain('a (1/2)');
     });
   });
 

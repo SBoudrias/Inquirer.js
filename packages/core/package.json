@@ -55,6 +55,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./list": "./src/lib/list/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -65,7 +66,11 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./list": {
+        "types": "./dist/lib/list/index.d.ts",
+        "default": "./dist/lib/list/index.js"
+      }
     },
     "access": "public"
   },

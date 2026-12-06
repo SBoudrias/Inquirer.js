@@ -3,9 +3,7 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  usePagination,
   useEffect,
-  useMemo,
   useRef,
   isDownKey,
   isEnterKey,
@@ -16,6 +14,7 @@ import {
   type Theme,
   type Status,
 } from '@inquirer/core';
+import { useListPrompt, type Choice } from '@inquirer/core/list';
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { PartialDeep } from '@inquirer/type';
@@ -38,23 +37,6 @@ const searchTheme: SearchTheme = {
   },
 };
 
-type Choice<Value> = {
-  value: Value;
-  name?: string;
-  description?: string;
-  short?: string;
-  disabled?: boolean | string;
-  type?: never;
-};
-
-type NormalizedChoice<Value> = {
-  value: Value;
-  name: string;
-  description?: string;
-  short: string;
-  disabled: boolean | string;
-};
-
 type SearchConfig<Value = string> = {
   message: string;
   source: (
@@ -70,44 +52,6 @@ type SearchConfig<Value = string> = {
   theme?: PartialDeep<Theme<SearchTheme>>;
 };
 
-type Item<Value> = Separator | NormalizedChoice<Value>;
-
-function isSelectable<Value>(item: Item<Value>): item is NormalizedChoice<Value> {
-  return !Separator.isSeparator(item) && !item.disabled;
-}
-
-function normalizeChoices<Value>(
-  choices: ReadonlyArray<Value | Choice<Value> | Separator>,
-): Array<NormalizedChoice<Value> | Separator> {
-  return choices.map((choice) => {
-    if (Separator.isSeparator(choice)) return choice;
-
-    if (typeof choice !== 'object' || choice === null || !('value' in choice)) {
-      const name = String(choice);
-      return {
-        value: choice,
-        name,
-        short: name,
-        disabled: false,
-      };
-    }
-
-    const name = choice.name ?? String(choice.value);
-    const normalizedChoice: NormalizedChoice<Value> = {
-      value: choice.value,
-      name,
-      short: choice.short ?? name,
-      disabled: choice.disabled ?? false,
-    };
-
-    if (choice.description) {
-      normalizedChoice.description = choice.description;
-    }
-
-    return normalizedChoice;
-  });
-}
-
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
     const { pageSize = 7, validate = () => true } = config;
@@ -115,8 +59,11 @@ export default createPrompt(
     const [status, setStatus] = useState<Status>('loading');
 
     const [searchTerm, setSearchTerm] = useState<string>(config.initialValue ?? '');
-    const [searchResults, setSearchResults] = useState<ReadonlyArray<Item<Value>>>([]);
+    const [searchResults, setSearchResults] = useState<
+      ReadonlyArray<Value | Choice<Value> | Separator>
+    >([]);
     const [searchError, setSearchError] = useState<string>();
+    const hasFetched = useRef(false);
     const defaultApplied = useRef(false);
 
     const prefix = usePrefix({
@@ -124,14 +71,35 @@ export default createPrompt(
       theme,
     });
 
-    const bounds = useMemo(() => {
-      const first = searchResults.findIndex(isSelectable);
-      const last = searchResults.findLastIndex(isSelectable);
+    const { active, page } = useListPrompt({
+      choices: searchResults,
+      pageSize,
+      loop: false,
+      initialActive: (list) => {
+        if (hasFetched.current && !defaultApplied.current && 'default' in config) {
+          defaultApplied.current = true;
+          return list.find(
+            (item) => item.isSelectable() && item.value === config.default,
+          );
+        }
+        return undefined;
+      },
+      renderItem({ item, isActive }) {
+        if (Separator.isSeparator(item)) {
+          return ` ${item.separator}`;
+        }
 
-      return { first, last };
-    }, [searchResults]);
+        if (item.disabled) {
+          const disabledLabel =
+            typeof item.disabled === 'string' ? item.disabled : '(disabled)';
+          return theme.style.disabled(`${item.name} ${disabledLabel}`);
+        }
 
-    const [active = bounds.first, setActive] = useState<number>();
+        const color = isActive ? theme.style.highlight : (x: string) => x;
+        const cursor = isActive ? theme.icon.cursor : ` `;
+        return color(`${cursor} ${item.name}`);
+      },
+    });
 
     useEffect((rl) => {
       if (config.initialValue) {
@@ -152,20 +120,11 @@ export default createPrompt(
           });
 
           if (!controller.signal.aborted) {
-            const normalized = normalizeChoices(results);
-
-            let initialActive: number | undefined;
-            if (!defaultApplied.current && 'default' in config) {
-              const defaultIndex = normalized.findIndex(
-                (item) => isSelectable(item) && item.value === config.default,
-              );
-              initialActive = defaultIndex === -1 ? undefined : defaultIndex;
-              defaultApplied.current = true;
-            }
-
-            setActive(initialActive);
+            hasFetched.current = true;
             setSearchError(undefined);
-            setSearchResults(normalized);
+            // Shallow-copy so even a constant array returned by `source` triggers
+            // re-normalization and resets the active cursor for the new batch.
+            setSearchResults([...results]);
             setStatus('idle');
           }
         } catch (error: unknown) {
@@ -173,10 +132,6 @@ export default createPrompt(
             const message =
               error instanceof Error && error.message ? error.message : 'Search failed';
             setSearchError(message);
-            // Reset the cursor with the emptied results: arrow keys are
-            // no-ops only while the active index equals the (empty) bounds,
-            // and a stale index would crash the navigation modulo below.
-            setActive(undefined);
             setSearchResults([]);
             setStatus('idle');
           }
@@ -190,10 +145,6 @@ export default createPrompt(
       };
     }, [searchTerm]);
 
-    // Safe to assume the cursor position never points to a Separator.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const selectedChoice = searchResults[active] as NormalizedChoice<Value> | void;
-
     useKeypress(async (key, rl) => {
       if (status === 'validating') {
         rl.clearLine(0);
@@ -201,15 +152,15 @@ export default createPrompt(
         return;
       }
       if (isEnterKey(key)) {
-        if (selectedChoice && status === 'idle') {
+        if (active && status === 'idle') {
           setStatus('validating');
-          const isValid = await validate(selectedChoice.value);
+          const isValid = await validate(active.value);
           setStatus('idle');
 
           if (isValid === true) {
             setStatus('done');
-            done(selectedChoice.value);
-          } else if (selectedChoice.name === searchTerm) {
+            done(active.value);
+          } else if (active.name === searchTerm) {
             // The line event cleared readline's line; restore the rejected
             // term so the user can fix it instead of retyping it.
             rl.write(searchTerm);
@@ -217,31 +168,25 @@ export default createPrompt(
           } else {
             // Reset line with new search term
             rl.clearLine(0);
-            rl.write(selectedChoice.name);
-            setSearchTerm(selectedChoice.name);
+            rl.write(active.name);
+            setSearchTerm(active.name);
           }
         } else {
           // Reset the readline line value to the previous value. On line event, the value
           // get cleared, forcing the user to re-enter the value instead of fixing it.
           rl.write(searchTerm);
         }
-      } else if (isTabKey(key) && selectedChoice) {
+      } else if (isTabKey(key) && active) {
         rl.clearLine(0); // Remove the tab character.
-        rl.write(selectedChoice.name);
-        setSearchTerm(selectedChoice.name);
+        rl.write(active.name);
+        setSearchTerm(active.name);
       } else if (status !== 'loading' && (isUpKey(key) || isDownKey(key))) {
         rl.clearLine(0);
         rl.write(searchTerm);
-        if (
-          (isUpKey(key) && active !== bounds.first) ||
-          (isDownKey(key) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key) ? -1 : 1;
-          let next = active;
-          do {
-            next = (next + offset + searchResults.length) % searchResults.length;
-          } while (!isSelectable(searchResults[next]!));
-          setActive(next);
+        if (isUpKey(key)) {
+          active?.prev().setActive();
+        } else {
+          active?.next().setActive();
         }
       } else {
         setSearchTerm(rl.line);
@@ -258,28 +203,6 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    const page = usePagination({
-      items: searchResults,
-      active,
-      renderItem({ item, isActive }) {
-        if (Separator.isSeparator(item)) {
-          return ` ${item.separator}`;
-        }
-
-        if (item.disabled) {
-          const disabledLabel =
-            typeof item.disabled === 'string' ? item.disabled : '(disabled)';
-          return theme.style.disabled(`${item.name} ${disabledLabel}`);
-        }
-
-        const color = isActive ? theme.style.highlight : (x: string) => x;
-        const cursor = isActive ? theme.icon.cursor : ` `;
-        return color(`${cursor} ${item.name}`);
-      },
-      pageSize,
-      loop: false,
-    });
-
     let error;
     if (searchError) {
       error = theme.style.error(searchError);
@@ -288,8 +211,8 @@ export default createPrompt(
     }
 
     let searchStr;
-    if (status === 'done' && selectedChoice) {
-      return [prefix, message, theme.style.answer(selectedChoice.short)]
+    if (status === 'done' && active) {
+      return [prefix, message, theme.style.answer(active.short)]
         .filter(Boolean)
         .join(' ')
         .trimEnd();
@@ -297,12 +220,11 @@ export default createPrompt(
       searchStr = theme.style.searchTerm(searchTerm);
     }
 
-    const description = selectedChoice?.description;
     const header = [prefix, message, searchStr].filter(Boolean).join(' ').trimEnd();
     const body = [
       error ?? page,
       ' ',
-      description ? theme.style.description(description) : '',
+      active?.description ? theme.style.description(active.description) : '',
       helpLine,
     ]
       .filter(Boolean)
