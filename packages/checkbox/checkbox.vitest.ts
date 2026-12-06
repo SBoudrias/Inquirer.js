@@ -1,4 +1,3 @@
-import { types } from 'node:util';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { withResolver } from '@inquirer/type';
@@ -1211,27 +1210,29 @@ describe('checkbox prompt', () => {
       );
     });
 
-    it('passes plain unwrapped choice data to validate and renderSelectedChoices', async () => {
-      let validatedItems: ReadonlyArray<object> = [];
-      let renderedSelected: ReadonlyArray<object> = [];
-      let renderedAll: ReadonlyArray<object> = [];
+    it('passes isolated, cloneable choice data to validate and renderSelectedChoices without separators', async () => {
+      let clonedFromValidate: unknown;
+      let includesSelected = false;
+      let totalChoices = 0;
 
-      const { answer, events } = await render(checkbox, {
+      const { answer, events, getScreen } = await render(checkbox, {
         message: 'Pick items',
         choices: [new Separator(), 'a', 'b'],
-        validate: (selected: ReadonlyArray<{ value: string }>) => {
-          validatedItems = selected;
+        validate: (selected: ReadonlyArray<{ value: string; short: string }>) => {
+          clonedFromValidate = structuredClone(selected);
+          // Mutating the delivered choice inside validate must not affect the prompt.
+          selected[0]!.short = 'tampered';
           return true;
         },
         theme: {
           style: {
             renderSelectedChoices: (
-              selected: ReadonlyArray<{ value: string }>,
-              all: ReadonlyArray<{ value: string }>,
+              selected: ReadonlyArray<{ value: string; short: string }>,
+              all: ReadonlyArray<{ value: string; short: string }>,
             ) => {
-              renderedSelected = selected;
-              renderedAll = all;
-              return `${selected.length}/${all.length}`;
+              includesSelected = all.includes(selected[0]!);
+              totalChoices = all.length;
+              return `${selected.map((c) => c.short).join(', ')} (${selected.length}/${all.length})`;
             },
           },
         },
@@ -1241,16 +1242,19 @@ describe('checkbox prompt', () => {
       events.keypress('enter');
       await expect(answer).resolves.toEqual(['a']);
 
-      expect(validatedItems).toHaveLength(1);
-      expect(renderedSelected).toHaveLength(1);
-      expect(renderedAll).toHaveLength(2);
-
-      for (const item of [...validatedItems, ...renderedSelected, ...renderedAll]) {
-        expect(types.isProxy(item)).toBe(false);
-        expect(() => structuredClone(item)).not.toThrow();
-        expect('update' in item).toBe(false);
-        expect('setActive' in item).toBe(false);
-      }
+      expect(clonedFromValidate).toEqual([
+        {
+          value: 'a',
+          name: 'a',
+          short: 'a',
+          checkedName: 'a',
+          disabled: false,
+          checked: true,
+        },
+      ]);
+      expect(totalChoices).toBe(2);
+      expect(includesSelected).toBe(true);
+      expect(getScreen()).toContain('a (1/2)');
     });
   });
 

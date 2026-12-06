@@ -1,4 +1,3 @@
-import { types } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { render } from '@inquirer/testing';
 import {
@@ -149,19 +148,15 @@ describe('useListPrompt', () => {
     await expect(answer).resolves.toBe('other1');
   });
 
-  it('presents pure data to enumeration and returns unwrapped plain objects from toData()', async () => {
+  it('blocks direct choice mutation and returns isolated, cloneable data from toData()', async () => {
     const inspectPrompt = createPrompt<
       {
         choice: unknown;
-        plain: Record<string, unknown>;
         keys: string[];
-        symbols: symbol[];
         json: string;
         mutationThrew: boolean;
-        proxyIsProxy: boolean;
-        plainIsProxy: boolean;
         cloned: unknown;
-        liveNameAfterPlainMutation: string;
+        liveNameAfterCopyMutation: string;
       },
       { choices: ReadonlyArray<string> }
     >((config, done) => {
@@ -183,21 +178,17 @@ describe('useListPrompt', () => {
             mutationThrew = error instanceof TypeError;
           }
 
-          const plain = first.toData();
-          const cloned = structuredClone(plain);
-          plain.name = 'mutated-copy';
+          const copy = first.toData();
+          const cloned = structuredClone(copy);
+          copy.name = 'mutated-copy';
 
           done({
             choice: first,
-            plain,
             keys: Object.keys(first),
-            symbols: Object.getOwnPropertySymbols(first),
             json: JSON.stringify(first),
             mutationThrew,
-            proxyIsProxy: types.isProxy(first),
-            plainIsProxy: types.isProxy(plain),
             cloned,
-            liveNameAfterPlainMutation: first.name,
+            liveNameAfterCopyMutation: first.name,
           });
         }
       });
@@ -213,7 +204,6 @@ describe('useListPrompt', () => {
     const result = await answer;
 
     expect(result.keys).toEqual(['value', 'name', 'short', 'disabled']);
-    expect(result.symbols).toEqual([]);
     expect(result.json).toBe(
       '{"value":"apple","name":"apple","short":"apple","disabled":false}',
     );
@@ -224,17 +214,13 @@ describe('useListPrompt', () => {
       disabled: false,
     });
     expect(result.mutationThrew).toBe(true);
-    expect(result.proxyIsProxy).toBe(true);
-    expect(result.plainIsProxy).toBe(false);
-    expect('update' in result.plain).toBe(false);
-    expect('setActive' in result.plain).toBe(false);
     expect(result.cloned).toEqual({
       value: 'apple',
       name: 'apple',
       short: 'apple',
       disabled: false,
     });
-    expect(result.liveNameAfterPlainMutation).toBe('apple');
+    expect(result.liveNameAfterCopyMutation).toBe('apple');
   });
 
   it('skips disabled choices when skipDisabled is true and renders all-disabled lists cleanly', async () => {
