@@ -404,7 +404,7 @@ look at issues found on other command line - feel free to report any!
 
 <a name="issues"></a>
 
-- **nodemon** - Makes the arrow keys print gibrish on list prompts.
+- **nodemon** - Makes the arrow keys print gibberish on list prompts.
   Workaround: Add `{ stdin : false }` in the configuration file or pass `--no-stdin` in the CLI.
   Please refer to [this issue](https://github.com/SBoudrias/Inquirer.js/issues/844#issuecomment-736675867)
 
