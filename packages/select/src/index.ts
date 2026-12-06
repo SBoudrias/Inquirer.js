@@ -178,12 +178,11 @@ export default createPrompt(
         .join(' ');
     }
 
-    const { description } = active;
     const lines = [
       [prefix, message].filter(Boolean).join(' '),
       page,
       ' ',
-      description ? theme.style.description(description) : '',
+      active.description ? theme.style.description(active.description) : '',
       errorMsg ? theme.style.error(errorMsg) : '',
       helpLine,
     ]

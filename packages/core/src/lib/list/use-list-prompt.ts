@@ -1,7 +1,7 @@
-import { Separator } from './Separator.ts';
-import { usePagination } from './pagination/use-pagination.ts';
-import { useRef } from './use-ref.ts';
-import { useState } from './use-state.ts';
+import { Separator } from '../Separator.ts';
+import { useRef } from '../use-ref.ts';
+import { useState } from '../use-state.ts';
+import { usePagination } from './use-pagination.ts';
 
 const choiceKey = Symbol('inquirer.choiceKey');
 
@@ -14,7 +14,13 @@ export type Choice<Value> = {
   type?: never;
 };
 
-type BaseChoiceData<Value> = {
+/**
+ * Pure normalized choice data with no Proxy wrapper or list-mutation methods.
+ * Extend with intersection types (`NormalizedChoice<Value> & { ... }`), matching
+ * `Choice<Value> & { ... }`. Returned by `choice.toData()` for passing safely
+ * to user callbacks such as `validate()` and `renderSelectedChoices()`.
+ */
+export type NormalizedChoice<Value> = {
   value: Value;
   name: string;
   short: string;
@@ -22,15 +28,7 @@ type BaseChoiceData<Value> = {
   description?: string;
 };
 
-/**
- * Pure normalized choice data with no Proxy wrapper or list-mutation methods.
- * Returned by `choice.toData()` for passing safely to user callbacks such as
- * `validate()` and `renderSelectedChoices()`.
- */
-export type NormalizedChoice<
-  Value,
-  Extra extends object = object,
-> = BaseChoiceData<Value> & Extra;
+type ChoiceData<Value, Extra extends object = object> = NormalizedChoice<Value> & Extra;
 
 /**
  * Read-only Proxy handle around a `NormalizedChoice` owned by `useListPrompt`.
@@ -38,7 +36,7 @@ export type NormalizedChoice<
  * underlying plain data; property reads also serve fluent navigation and
  * update methods.
  */
-export type ListChoice<Value, Extra extends object = object> = NormalizedChoice<
+export type ListChoice<Value, Extra extends object = object> = ChoiceData<
   Value,
   Extra
 > & {
@@ -51,9 +49,9 @@ export type ListChoice<Value, Extra extends object = object> = NormalizedChoice<
   /** Make this choice the active item in the owning list. */
   setActive: () => void;
   /** Immutably merge `patch` into this choice inside the owning list. */
-  update: (patch: Partial<NormalizedChoice<Value, Extra>>) => void;
+  update: (patch: Partial<ChoiceData<Value, Extra>>) => void;
   /** Return a fresh plain data copy without Proxy wrappers or methods. */
-  toData: () => NormalizedChoice<Value, Extra>;
+  toData: () => ChoiceData<Value, Extra>;
 };
 
 export type RenderItemLayout<Value, Extra extends object = object> = {
@@ -87,7 +85,7 @@ type ExtendOptions<
     NoInfer<InputChoice['value']> | NoInfer<InputChoice> | Separator
   >;
   extend: (
-    choice: BaseChoiceData<InputChoice['value']>,
+    choice: NormalizedChoice<InputChoice['value']>,
     raw: InputChoice | undefined,
     index: number,
   ) => Extra;
@@ -109,12 +107,12 @@ type ListPromptHandle<Value, Extra extends object> = {
 type ListContext<Value, Extra extends object> = {
   items: ReadonlyArray<ListChoice<Value, Extra> | Separator>;
   indexByKey: Map<symbol, number>;
-  targetByKey: Map<symbol, NormalizedChoice<Value, Extra>>;
+  targetByKey: Map<symbol, ChoiceData<Value, Extra>>;
   proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
   loop: boolean;
   skipDisabled: boolean;
   setActiveByKey: (key: symbol) => void;
-  updateByKey: (key: symbol, patch: Partial<NormalizedChoice<Value, Extra>>) => void;
+  updateByKey: (key: symbol, patch: Partial<ChoiceData<Value, Extra>>) => void;
 };
 
 function isChoiceObject<Value, C extends { value: Value }>(
@@ -125,7 +123,7 @@ function isChoiceObject<Value, C extends { value: Value }>(
 
 function toBaseData<Value, C extends Choice<Value>>(
   input: Value | C,
-): { data: BaseChoiceData<Value>; raw: C | undefined } {
+): { data: NormalizedChoice<Value>; raw: C | undefined } {
   if (!isChoiceObject<Value, C>(input)) {
     const name = String(input);
     return {
@@ -140,7 +138,7 @@ function toBaseData<Value, C extends Choice<Value>>(
   }
 
   const name = input.name ?? String(input.value);
-  const data: BaseChoiceData<Value> = {
+  const data: NormalizedChoice<Value> = {
     value: input.value,
     name,
     short: input.short ?? name,
@@ -206,10 +204,10 @@ function stepFrom<Value, Extra extends object>(
  */
 function createChoiceProxy<Value, Extra extends object>(
   id: symbol,
-  target: NormalizedChoice<Value, Extra>,
+  target: ChoiceData<Value, Extra>,
   ctxRef: { current: ListContext<Value, Extra> },
 ): ListChoice<Value, Extra> {
-  const liveTarget = (): NormalizedChoice<Value, Extra> =>
+  const liveTarget = (): ChoiceData<Value, Extra> =>
     ctxRef.current.targetByKey.get(id) ?? target;
 
   const isSelectable = (): boolean => !liveTarget().disabled;
@@ -218,10 +216,10 @@ function createChoiceProxy<Value, Extra extends object>(
   const setActive = (): void => {
     ctxRef.current.setActiveByKey(id);
   };
-  const update = (patch: Partial<NormalizedChoice<Value, Extra>>): void => {
+  const update = (patch: Partial<ChoiceData<Value, Extra>>): void => {
     ctxRef.current.updateByKey(id, patch);
   };
-  const toData = (): NormalizedChoice<Value, Extra> => ({ ...liveTarget() });
+  const toData = (): ChoiceData<Value, Extra> => ({ ...liveTarget() });
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return new Proxy(target, {
@@ -279,14 +277,14 @@ export function useListPrompt<
   options: BaseOptions<InputChoice['value'], Extra> & {
     choices: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>;
     extend?: (
-      choice: BaseChoiceData<InputChoice['value']>,
+      choice: NormalizedChoice<InputChoice['value']>,
       raw: InputChoice | undefined,
       index: number,
     ) => Extra;
   },
 ): ListPromptHandle<InputChoice['value'], Extra> {
   type Value = InputChoice['value'];
-  type Data = NormalizedChoice<Value, Extra>;
+  type Data = ChoiceData<Value, Extra>;
   type Entry = { id: symbol; data: Data; proxy: ListChoice<Value, Extra> };
 
   const {

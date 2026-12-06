@@ -302,7 +302,7 @@ function sliceWindow<T>(
 }
 ```
 
-If you specifically need the previous infinite-loop pointer-memory heuristic with multi-line line-wrapping for a non-choice list, copy the self-contained implementation from `packages/core/src/lib/pagination/use-pagination.ts` in the Inquirer.js repository into your prompt.
+If you specifically need the previous infinite-loop pointer-memory heuristic with multi-line line-wrapping for a non-choice list, copy the self-contained implementation from `packages/core/src/lib/list/use-pagination.ts` in the Inquirer.js repository into your prompt.
 
 **Coding-agent migration prompt:**
 

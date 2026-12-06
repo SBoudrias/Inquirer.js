@@ -12,7 +12,7 @@ import {
   isUpKey,
   Separator,
   type Choice,
-} from '../index.ts';
+} from '../../index.ts';
 
 describe('useListPrompt', () => {
   it('supports fluent setActive, choices.forEach updates, choiceIndex, and paginated rendering', async () => {

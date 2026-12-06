@@ -68,13 +68,10 @@ type Choice<Value> = BaseChoice<Value> & {
   checked?: boolean;
 };
 
-type NormalizedChoice<Value> = BaseNormalizedChoice<
-  Value,
-  {
-    checkedName: string;
-    checked: boolean;
-  }
->;
+type NormalizedChoice<Value> = BaseNormalizedChoice<Value> & {
+  checkedName: string;
+  checked: boolean;
+};
 
 type CheckboxConfig<Value = string> = {
   message: string;
@@ -158,8 +155,8 @@ export default createPrompt(
       if (isEnterKey(key)) {
         setStatus('loading');
         const selection = choices
-          .filter((choice) => choice.checked)
-          .map((choice) => choice.toData());
+          .map((choice) => choice.toData())
+          .filter((choice) => choice.checked);
         const isValid = await validate(selection);
         setStatus('idle');
         if (required && !selection.length) {
@@ -232,13 +229,14 @@ export default createPrompt(
     keys.push(['⏎', 'submit']);
 
     const helpLine = theme.style.keysHelpTip(keys);
-    const description = active.isSelectable() ? active.description : undefined;
 
     const lines = [
       [prefix, message].filter(Boolean).join(' '),
       page,
       ' ',
-      description ? theme.style.description(description) : '',
+      active.isSelectable() && active.description
+        ? theme.style.description(active.description)
+        : '',
       errorMsg ? theme.style.error(errorMsg) : '',
       helpLine,
     ]

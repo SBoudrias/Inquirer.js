@@ -222,12 +222,11 @@ export default createPrompt(
       searchStr = theme.style.searchTerm(searchTerm);
     }
 
-    const description = active?.description;
     const header = [prefix, message, searchStr].filter(Boolean).join(' ').trimEnd();
     const body = [
       error ?? page,
       ' ',
-      description ? theme.style.description(description) : '',
+      active?.description ? theme.style.description(active.description) : '',
       helpLine,
     ]
       .filter(Boolean)
