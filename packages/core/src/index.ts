@@ -21,10 +21,4 @@ export { makeTheme } from './lib/make-theme.ts';
 export type { Theme, Status } from './lib/theme.ts';
 export { createPrompt } from './lib/create-prompt.ts';
 export { Separator } from './lib/Separator.ts';
-export {
-  useListPrompt,
-  type Choice,
-  type NormalizedChoice,
-  type ListChoice,
-  type RenderItemLayout,
-} from './lib/choices.ts';
+export { useListPrompt, type Choice, type NormalizedChoice } from './lib/choices.ts';

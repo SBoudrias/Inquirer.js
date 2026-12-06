@@ -204,11 +204,11 @@ When building a list-based prompt (like `select`, `checkbox`, or `search`), `use
 
 It accepts `{ choices, pageSize?, loop?, skipDisabled?, initialActive?, extend?, renderItem }` and returns `{ choices, active, page }`:
 
-- `choices`: non-separator read-only Proxy handles (`ListChoice`) supporting `.forEach()`, `.filter()`, `.find()`, and 0-based digit lookup.
-- `active`: the currently focused `ListChoice` (or `undefined` when no navigable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()`), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped `NormalizedChoice` object for user callbacks such as `validate`).
+- `choices`: non-separator read-only choice Proxy handles supporting `.forEach()`, `.filter()`, `.find()`, and 0-based digit lookup.
+- `active`: the currently focused choice handle (or `undefined` when no navigable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()`), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped `NormalizedChoice` object for user callbacks such as `validate`).
 - `page`: the rendered paginated viewport string around `active`.
 
-`renderItem` receives `{ item, index, choiceIndex, isActive }` (where `item` is either a `ListChoice` or a `Separator`, and `choiceIndex` is the 0-based index among non-separator choices or `-1` for separators). Note that `renderItem` runs synchronously inside `useListPrompt` while computing `page`, so any state (`useState`, `makeTheme`, etc.) referenced inside `renderItem` must be declared before calling `useListPrompt`.
+`renderItem` receives `{ item, index, choiceIndex, isActive }` (where `item` is either a choice handle or a `Separator`, and `choiceIndex` is the 0-based index among non-separator choices or `-1` for separators). Note that `renderItem` runs synchronously inside `useListPrompt` while computing `page`, so any state (`useState`, `makeTheme`, etc.) referenced inside `renderItem` must be declared before calling `useListPrompt`.
 
 ```ts
 export default createPrompt((config, done) => {
@@ -314,13 +314,13 @@ Migrate this prompt from `@inquirer/core`'s removed `usePagination` hook to `use
 Target API from `@inquirer/core`:
 - `useListPrompt({ choices, pageSize?, loop?, skipDisabled?, initialActive?, extend?, renderItem })`
   returns `{ choices, active, page }`.
-- `choices` is a `ReadonlyArray<ListChoice>` containing non-separator choices only (supports `.forEach()`, `.filter()`, `.find()`, `.some()`, and 0-based indexing).
-- `active` is the focused `ListChoice | undefined`, exposing `isSelectable()`, `next()`, `prev()`, `setActive()`, `update(patch)`, and `toData()`.
-- `renderItem({ item, index, choiceIndex, isActive })` receives either a `ListChoice` or `Separator`, where `choiceIndex` is the 0-based index among non-separator choices (`-1` for separators).
+- `choices` is a read-only array of non-separator choice handles (supports `.forEach()`, `.filter()`, `.find()`, `.some()`, and 0-based indexing).
+- `active` is the focused choice handle (or `undefined`), exposing `isSelectable()`, `next()`, `prev()`, `setActive()`, `update(patch)`, and `toData()`.
+- `renderItem({ item, index, choiceIndex, isActive })` receives either a choice handle or `Separator`, where `choiceIndex` is the 0-based index among non-separator choices (`-1` for separators).
 - `initialActive(choices)` runs on mount and whenever the `choices` array reference changes.
 
 Migration steps:
-1. Replace `usePagination` imports with `useListPrompt` (and `type Choice`, `type NormalizedChoice`, `type ListChoice` as needed).
+1. Replace `usePagination` imports with `useListPrompt` (and `type Choice` / `type NormalizedChoice` only where needed for public config or callback types).
 2. Declare any `useState`, `makeTheme`, or derived values read by `renderItem` ABOVE `useListPrompt`, because `renderItem` executes synchronously inside `useListPrompt` while computing `page`.
 3. For choice-list prompts:
    - Remove local `normalizeChoices`, `isSelectable`, manual `active` index `useState`, and bounds memos.

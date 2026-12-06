@@ -13,7 +13,6 @@ import {
   ValidationError,
   Separator,
   type Choice as BaseChoice,
-  type ListChoice as BaseListChoice,
   type NormalizedChoice as BaseNormalizedChoice,
   type Theme,
   type Status,
@@ -69,14 +68,13 @@ type Choice<Value> = BaseChoice<Value> & {
   checked?: boolean;
 };
 
-type CheckboxExtra = {
-  checkedName: string;
-  checked: boolean;
-};
-
-type NormalizedChoice<Value> = BaseNormalizedChoice<Value, CheckboxExtra>;
-
-type CheckboxListChoice<Value> = BaseListChoice<Value, CheckboxExtra>;
+type NormalizedChoice<Value> = BaseNormalizedChoice<
+  Value,
+  {
+    checkedName: string;
+    checked: boolean;
+  }
+>;
 
 type CheckboxConfig<Value = string> = {
   message: string;
@@ -92,20 +90,6 @@ type CheckboxConfig<Value = string> = {
   theme?: PartialDeep<Theme<CheckboxTheme>>;
   shortcuts?: CheckboxShortcuts;
 };
-
-function toggle<Value>(item: CheckboxListChoice<Value>): void {
-  if (item.isSelectable()) {
-    item.update({ checked: !item.checked });
-  }
-}
-
-function check(checked: boolean) {
-  return <Value>(item: CheckboxListChoice<Value>): void => {
-    if (item.isSelectable()) {
-      item.update({ checked });
-    }
-  };
-}
 
 export default createPrompt(
   <const Value>(config: CheckboxConfig<Value>, done: (value: Array<Value>) => void) => {
@@ -147,6 +131,18 @@ export default createPrompt(
         return color(`${cursor}${checkbox} ${name}`);
       },
     });
+
+    const toggle = (item: (typeof choices)[number]) => {
+      if (item.isSelectable()) {
+        item.update({ checked: !item.checked });
+      }
+    };
+
+    const check = (checked: boolean) => (item: (typeof choices)[number]) => {
+      if (item.isSelectable()) {
+        item.update({ checked });
+      }
+    };
 
     if (!active) {
       throw new ValidationError(
