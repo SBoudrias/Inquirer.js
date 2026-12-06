@@ -3,7 +3,6 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  useListPrompt,
   useEffect,
   useRef,
   isDownKey,
@@ -12,10 +11,10 @@ import {
   isUpKey,
   Separator,
   makeTheme,
-  type Choice,
   type Theme,
   type Status,
 } from '@inquirer/core';
+import { useListPrompt, type Choice } from '@inquirer/core/list';
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { PartialDeep } from '@inquirer/type';

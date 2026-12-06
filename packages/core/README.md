@@ -198,19 +198,30 @@ const input = createPrompt((config, done) => {
 });
 ```
 
-#### List prompts (`useListPrompt`)
+#### List prompts (`@inquirer/core/list`)
 
-When building a list-based prompt (like `select`, `checkbox`, or `search`), `useListPrompt` combines choice normalization, identity-based cursor navigation, in-place choice updates, and viewport pagination into a single hook.
+When building a list-based prompt (like `select`, `checkbox`, or `search`), import `useListPrompt` (and `type Choice`) from `@inquirer/core/list`. It combines choice normalization, identity-based cursor navigation, in-place choice updates, and viewport pagination into a single hook.
 
 It accepts `{ choices, pageSize?, loop?, initialActive?, extend?, renderItem }` and returns `{ choices, active, page }`:
 
 - `choices`: non-separator read-only choice Proxy handles supporting `.forEach()`, `.filter()`, `.find()`, and 0-based digit lookup.
-- `active`: the currently focused selectable choice handle (or `undefined` when no selectable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()` — automatically skipping separators and disabled choices), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped `NormalizedChoice` object for user callbacks such as `validate`).
+- `active`: the currently focused selectable choice handle (or `undefined` when no selectable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()` — automatically skipping separators and disabled choices), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped choice data object for user callbacks such as `validate`).
 - `page`: the rendered paginated viewport string around `active`.
 
 `renderItem` receives `{ item, index, choiceIndex, isActive }` (where `item` is either a choice handle or a `Separator`, and `choiceIndex` is the 0-based index among non-separator choices or `-1` for separators). Note that `renderItem` runs synchronously inside `useListPrompt` while computing `page`, so any state (`useState`, `makeTheme`, etc.) referenced inside `renderItem` must be declared before calling `useListPrompt`.
 
 ```ts
+import {
+  createPrompt,
+  useKeypress,
+  isDownKey,
+  isUpKey,
+  isEnterKey,
+  Separator,
+  ValidationError,
+} from '@inquirer/core';
+import { useListPrompt } from '@inquirer/core/list';
+
 export default createPrompt((config, done) => {
   const { active, page } = useListPrompt({
     choices: config.choices,
@@ -244,14 +255,14 @@ export default createPrompt((config, done) => {
 
 ##### Migrating from `usePagination`
 
-`usePagination` has been removed from `@inquirer/core`'s public exports and replaced by `useListPrompt`.
+`usePagination` has been removed from `@inquirer/core`'s public exports and replaced by `useListPrompt` from `@inquirer/core/list`.
 
-**Choice-list prompts:** replace your manual `active` index state, local `normalizeChoices`/`isSelectable` helpers, and `usePagination({ items, active, pageSize, loop, renderItem })` call with a single `useListPrompt({ choices, pageSize, loop, initialActive, extend, renderItem })`:
+**Choice-list prompts:** replace your manual `active` index state, local `normalizeChoices`/`isSelectable` helpers, and `usePagination({ items, active, pageSize, loop, renderItem })` call with a single `useListPrompt({ choices, pageSize, loop, initialActive, extend, renderItem })` imported from `@inquirer/core/list`:
 
 - Move any `useState` / `makeTheme` values read inside `renderItem` **above** `useListPrompt` (`renderItem` runs synchronously while computing `page`).
-- Replace index stepping with `active?.next().setActive()` and `active?.prev().setActive()`.
+- Replace index stepping with `active.next().setActive()` and `active.prev().setActive()` (which automatically skip separators and disabled choices).
 - Replace array-replacement updates (`setItems(items.map(...))`) with `choice.update(patch)` or `choices.forEach(...)`.
-- Call `choice.toData()` before handing choices to user callbacks (e.g. `validate`, `renderSelectedChoices`) so callbacks receive plain unwrapped `NormalizedChoice` objects.
+- Call `choice.toData()` before handing choices to user callbacks (e.g. `validate`, `renderSelectedChoices`) so callbacks receive plain unwrapped data objects.
 
 **Non-choice lists (arbitrary strings or custom objects):**
 
@@ -317,26 +328,28 @@ If you specifically need the previous infinite-loop pointer-memory heuristic wit
 You can paste the following instructions into a coding agent to migrate a prompt from `usePagination` to `useListPrompt`:
 
 ```text
-Migrate this prompt from `@inquirer/core`'s removed `usePagination` hook to `useListPrompt`.
+Migrate this prompt from `@inquirer/core`'s removed `usePagination` hook to `useListPrompt` from `@inquirer/core/list`.
 
-Target API from `@inquirer/core`:
+Target API from `@inquirer/core/list`:
 - `useListPrompt({ choices, pageSize?, loop?, initialActive?, extend?, renderItem })`
   returns `{ choices, active, page }`.
+- `type Choice<Value>` for raw choice input shapes.
 - `choices` is a read-only array of non-separator choice handles (supports `.forEach()`, `.filter()`, `.find()`, `.some()`, and 0-based indexing).
-- `active` is the focused choice handle (or `undefined`), exposing `isSelectable()`, `next()`, `prev()`, `setActive()`, `update(patch)`, and `toData()`.
+- `active` is the focused selectable choice handle (or `undefined`), exposing `isSelectable()`, `next()`, `prev()`, `setActive()`, `update(patch)`, and `toData()`. Navigation always skips separators and disabled choices.
 - `renderItem({ item, index, choiceIndex, isActive })` receives either a choice handle or `Separator`, where `choiceIndex` is the 0-based index among non-separator choices (`-1` for separators).
 - `initialActive(choices)` runs on mount and whenever the `choices` array reference changes.
 
 Migration steps:
-1. Replace `usePagination` imports with `useListPrompt` (and `type Choice` / `type NormalizedChoice` only where needed for public config or callback types).
+1. Remove `usePagination` from `@inquirer/core` imports and import `useListPrompt` (and `type Choice` if needed for public config types) from `@inquirer/core/list`.
 2. Declare any `useState`, `makeTheme`, or derived values read by `renderItem` ABOVE `useListPrompt`, because `renderItem` executes synchronously inside `useListPrompt` while computing `page`.
 3. For choice-list prompts:
    - Remove local `normalizeChoices`, `isSelectable`, manual `active` index `useState`, and bounds memos.
    - Move custom per-choice fields (e.g. `checked`) into `extend: (base, raw, index) => ({ ... })`.
-   - Replace index stepping with `active?.next().setActive()` / `active?.prev().setActive()`.
+   - Guard `!active` with `throw new ValidationError(...)` for static prompts (or handle `active === undefined` for async/filterable prompts).
+   - Replace index stepping with `active.next().setActive()` / `active.prev().setActive()`.
    - Replace `setItems(items.map(...))` mutations with `choice.update(patch)` or `choices.forEach(...)`.
-   - Replace `let separatorCount` / `let description` render-time closures with `choiceIndex` and `active?.description`.
-   - When passing choices to external user callbacks (`validate`, `renderSelectedChoices`, etc.), pass `choice.toData()` so callbacks receive plain unwrapped `NormalizedChoice` objects rather than Proxy handles.
+   - Replace `let separatorCount` / `let description` render-time closures with `choiceIndex` and `active.description`.
+   - When passing choices to external user callbacks (`validate`, `renderSelectedChoices`, etc.), pass `choice.toData()` so callbacks receive plain unwrapped data objects rather than Proxy handles.
    - If the list updates asynchronously (like a search prompt), pass a fresh array reference (e.g. `setResults([...next])`) so `useListPrompt` re-normalizes and re-runs `initialActive`.
 4. For non-choice lists:
    - If the prompt has an interactive cursor over primitive strings/numbers, pass `choices: items` directly and read `item.value` in `renderItem`.

@@ -3,7 +3,6 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  useListPrompt,
   makeTheme,
   isUpKey,
   isDownKey,
@@ -12,11 +11,10 @@ import {
   isEnterKey,
   ValidationError,
   Separator,
-  type Choice as BaseChoice,
-  type NormalizedChoice as BaseNormalizedChoice,
   type Theme,
   type Status,
 } from '@inquirer/core';
+import { useListPrompt, type Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';
@@ -68,7 +66,12 @@ type Choice<Value> = BaseChoice<Value> & {
   checked?: boolean;
 };
 
-type NormalizedChoice<Value> = BaseNormalizedChoice<Value> & {
+type NormalizedChoice<Value> = {
+  value: Value;
+  name: string;
+  description?: string;
+  short: string;
+  disabled: boolean | string;
   checkedName: string;
   checked: boolean;
 };

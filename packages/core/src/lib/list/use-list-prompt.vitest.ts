@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import { render } from '@inquirer/testing';
 import {
   createPrompt,
-  useListPrompt,
   useKeypress,
   useState,
   isDownKey,
@@ -10,8 +9,8 @@ import {
   isSpaceKey,
   isUpKey,
   Separator,
-  type Choice,
 } from '../../index.ts';
+import { useListPrompt, type Choice } from './index.ts';
 
 describe('useListPrompt', () => {
   it('supports fluent setActive, choices.forEach updates, choiceIndex, and paginated rendering', async () => {
