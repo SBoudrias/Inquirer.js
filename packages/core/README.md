@@ -212,7 +212,7 @@ It accepts `{ choices, pageSize?, loop?, skipDisabled?, initialActive?, extend?,
 
 ```ts
 export default createPrompt((config, done) => {
-  const { choices, active, page } = useListPrompt({
+  const { active, page } = useListPrompt({
     choices: config.choices,
     pageSize: config.pageSize,
     loop: config.loop,
@@ -224,12 +224,16 @@ export default createPrompt((config, done) => {
     },
   });
 
+  if (!active) {
+    throw new ValidationError('No selectable choices.');
+  }
+
   useKeypress((key) => {
     if (isDownKey(key)) {
-      active?.next().setActive();
+      active.next().setActive();
     } else if (isUpKey(key)) {
-      active?.prev().setActive();
-    } else if (isEnterKey(key) && active?.isSelectable()) {
+      active.prev().setActive();
+    } else if (isEnterKey(key) && active.isSelectable()) {
       done(active.value);
     }
   });
@@ -277,10 +281,14 @@ export default createPrompt(
       },
     });
 
+    if (!active) {
+      throw new ValidationError('No selectable choices.');
+    }
+
     useKeypress((key) => {
-      if (isDownKey(key)) active?.next().setActive();
-      else if (isUpKey(key)) active?.prev().setActive();
-      else if (isEnterKey(key) && active) done(active.value);
+      if (isDownKey(key)) active.next().setActive();
+      else if (isUpKey(key)) active.prev().setActive();
+      else if (isEnterKey(key)) done(active.value);
     });
 
     return page;
