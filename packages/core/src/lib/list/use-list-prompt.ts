@@ -233,6 +233,12 @@ function createChoiceProxy<Value, Extra extends object>(
       if (prop === 'toData') return toData;
       return Reflect.get(liveTarget(), prop, receiver);
     },
+    ownKeys() {
+      return Reflect.ownKeys(liveTarget());
+    },
+    getOwnPropertyDescriptor(_t, prop) {
+      return Reflect.getOwnPropertyDescriptor(liveTarget(), prop);
+    },
     set() {
       throw new TypeError(
         'Choices are read-only; use choice.update(patch) to modify a choice.',
@@ -285,7 +291,15 @@ export function useListPrompt<
 ): ListPromptHandle<InputChoice['value'], Extra> {
   type Value = InputChoice['value'];
   type Data = ChoiceData<Value, Extra>;
-  type Entry = { id: symbol; data: Data; proxy: ListChoice<Value, Extra> };
+  type ListStore = {
+    source: ReadonlyArray<Value | InputChoice | Separator>;
+    items: Array<ListChoice<Value, Extra> | Separator>;
+    choices: Array<ListChoice<Value, Extra>>;
+    choiceIndexByItemIndex: number[];
+    indexByKey: Map<symbol, number>;
+    targetByKey: Map<symbol, Data>;
+    proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
+  };
 
   const {
     choices: rawChoices,
@@ -308,60 +322,60 @@ export function useListPrompt<
     updateByKey: () => {},
   });
 
-  const normalizeAll = (
+  const buildStore = (
     input: ReadonlyArray<Value | InputChoice | Separator>,
-  ): Array<Entry | Separator> => {
-    let index = 0;
-    return input.map((item) => {
-      if (Separator.isSeparator(item)) return item;
-      const { data: base, raw } = toBaseData<Value, InputChoice>(item);
-      const currentIndex = index++;
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      const data = (
-        extend ? { ...base, ...extend(base, raw, currentIndex) } : base
-      ) as Data;
-      const id = Symbol('choice');
-      const proxy = createChoiceProxy(id, data, ctxRef);
-      return { id, data, proxy };
-    });
+  ): ListStore => {
+    const items: Array<ListChoice<Value, Extra> | Separator> = [];
+    const choices: Array<ListChoice<Value, Extra>> = [];
+    const choiceIndexByItemIndex: number[] = [];
+    const indexByKey = new Map<symbol, number>();
+    const targetByKey = new Map<symbol, Data>();
+    const proxyByKey = new Map<symbol, ListChoice<Value, Extra>>();
+
+    for (let i = 0; i < input.length; i++) {
+      const rawItem = input[i]!;
+      if (Separator.isSeparator(rawItem)) {
+        items.push(rawItem);
+        choiceIndexByItemIndex.push(-1);
+      } else {
+        const { data: base, raw } = toBaseData<Value, InputChoice>(rawItem);
+        const choiceIndex = choices.length;
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        const data = (
+          extend ? { ...base, ...extend(base, raw, choiceIndex) } : base
+        ) as Data;
+        const id = Symbol('choice');
+        const proxy = createChoiceProxy(id, data, ctxRef);
+        items.push(proxy);
+        choiceIndexByItemIndex.push(choiceIndex);
+        choices.push(proxy);
+        indexByKey.set(id, i);
+        targetByKey.set(id, data);
+        proxyByKey.set(id, proxy);
+      }
+    }
+
+    return {
+      source: input,
+      items,
+      choices,
+      choiceIndexByItemIndex,
+      indexByKey,
+      targetByKey,
+      proxyByKey,
+    };
   };
 
-  const storeRef = useRef<{
-    source: ReadonlyArray<Value | InputChoice | Separator>;
-    entries: Array<Entry | Separator>;
-  }>();
+  const storeRef = useRef<ListStore>();
   const activeKeyRef = useRef<symbol | undefined>();
 
   const sourceChanged = !storeRef.current || storeRef.current.source !== rawChoices;
   if (sourceChanged) {
-    storeRef.current = {
-      source: rawChoices,
-      entries: normalizeAll(rawChoices),
-    };
+    storeRef.current = buildStore(rawChoices);
   }
 
-  const { entries } = storeRef.current!;
-  const items: Array<ListChoice<Value, Extra> | Separator> = [];
-  const choices: Array<ListChoice<Value, Extra>> = [];
-  const choiceIndexByItemIndex: number[] = [];
-  const indexByKey = new Map<symbol, number>();
-  const targetByKey = new Map<symbol, Data>();
-  const proxyByKey = new Map<symbol, ListChoice<Value, Extra>>();
-
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]!;
-    if (Separator.isSeparator(entry)) {
-      items.push(entry);
-      choiceIndexByItemIndex.push(-1);
-    } else {
-      items.push(entry.proxy);
-      choiceIndexByItemIndex.push(choices.length);
-      choices.push(entry.proxy);
-      indexByKey.set(entry.id, i);
-      targetByKey.set(entry.id, entry.data);
-      proxyByKey.set(entry.id, entry.proxy);
-    }
-  }
+  const { items, choices, choiceIndexByItemIndex, indexByKey, targetByKey, proxyByKey } =
+    storeRef.current!;
 
   const canLand = (item: ListChoice<Value, Extra>): boolean =>
     !skipDisabled || item.isSelectable();
@@ -380,23 +394,13 @@ export function useListPrompt<
       }
     },
     updateByKey: (key: symbol, patch: Partial<Data>) => {
-      const itemIndex = ctxRef.current.indexByKey.get(key);
-      const currentData = ctxRef.current.targetByKey.get(key);
-      if (itemIndex === undefined || !currentData) return;
+      const currentData = targetByKey.get(key);
+      if (!currentData) return;
 
-      const nextData: Data = { ...currentData, ...patch };
-      const nextProxy = createChoiceProxy(key, nextData, ctxRef);
-      // Update registry and entry slot in O(1) so bulk `choices.forEach(...)`
-      // updates stay O(N) total and observe the latest state synchronously.
-      ctxRef.current.targetByKey.set(key, nextData);
-      ctxRef.current.proxyByKey.set(key, nextProxy);
-      if (storeRef.current) {
-        storeRef.current.entries[itemIndex] = {
-          id: key,
-          data: nextData,
-          proxy: nextProxy,
-        };
-      }
+      // Update the live target map in O(1); the Proxy's traps delegate to
+      // `targetByKey`, so bulk `choices.forEach(...)` updates allocate zero
+      // new Proxies or arrays and observe the latest state synchronously.
+      targetByKey.set(key, { ...currentData, ...patch });
       setRevision((r) => r + 1);
     },
   };

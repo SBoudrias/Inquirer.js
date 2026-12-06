@@ -272,4 +272,43 @@ describe('useListPrompt', () => {
     mixed.events.keypress('enter');
     await expect(mixed.answer).resolves.toBe('b');
   });
+
+  it('renders only viewport items lazily regardless of total choice count', async () => {
+    let renderCalls = 0;
+
+    const largePrompt = createPrompt<string, { choices: ReadonlyArray<string> }>(
+      (config, done) => {
+        const { active, page } = useListPrompt({
+          choices: config.choices,
+          pageSize: 5,
+          loop: true,
+          renderItem({ item, isActive }) {
+            renderCalls += 1;
+            if (Separator.isSeparator(item)) return item.separator;
+            return `${isActive ? '>' : ' '} ${item.name}`;
+          },
+        });
+
+        if (!active) throw new Error('no choices');
+
+        useKeypress((key) => {
+          if (isDownKey(key)) active.next().setActive();
+          else if (isEnterKey(key)) done(active.value);
+        });
+
+        return page;
+      },
+    );
+
+    const choices = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
+    const { answer, events } = await render(largePrompt, { choices });
+
+    renderCalls = 0;
+    events.keypress('down');
+    // Only viewport + pointer-measurement items are rendered, not all 1000.
+    expect(renderCalls).toBeLessThan(20);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('item-1');
+  });
 });
