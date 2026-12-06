@@ -895,7 +895,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@inquirer/ansi@npm:^2.1.2, @inquirer/ansi@workspace:packages/ansi":
+"@inquirer/ansi@npm:^2.1.1":
+  version: 2.1.1
+  resolution: "@inquirer/ansi@npm:2.1.1"
+  checksum: 10/7af08c9e2c36f4fc587a42f2d994086ad1ef7d3541f9727798d3f86a1f857502ac460813c0a0559377364153da986abacf5c257d255a2f84be7399f582b027b9
+  languageName: node
+  linkType: hard
+
+"@inquirer/ansi@npm:^3.0.0, @inquirer/ansi@workspace:packages/ansi":
   version: 0.0.0-use.local
   resolution: "@inquirer/ansi@workspace:packages/ansi"
   dependencies:
@@ -904,14 +911,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/checkbox@npm:^5.3.2, @inquirer/checkbox@workspace:packages/checkbox":
+"@inquirer/checkbox@npm:^6.0.0, @inquirer/checkbox@workspace:packages/checkbox":
   version: 0.0.0-use.local
   resolution: "@inquirer/checkbox@workspace:packages/checkbox"
   dependencies:
-    "@inquirer/ansi": "npm:^2.1.2"
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/figures": "npm:^2.1.1"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/ansi": "npm:^3.0.0"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/figures": "npm:^3.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -933,12 +940,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/confirm@npm:^6.4.2, @inquirer/confirm@workspace:packages/confirm":
+"@inquirer/confirm@npm:^7.0.0, @inquirer/confirm@workspace:packages/confirm":
   version: 0.0.0-use.local
   resolution: "@inquirer/confirm@workspace:packages/confirm"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -949,13 +956,34 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/core@npm:^12.1.2, @inquirer/core@workspace:*, @inquirer/core@workspace:packages/core":
+"@inquirer/core@npm:^12.1.1":
+  version: 12.1.1
+  resolution: "@inquirer/core@npm:12.1.1"
+  dependencies:
+    "@inquirer/ansi": "npm:^2.1.1"
+    "@inquirer/figures": "npm:^2.1.1"
+    "@inquirer/type": "npm:4.3.1"
+    cli-width: "npm:^4.1.0"
+    fast-string-width: "npm:^3.0.2"
+    fast-wrap-ansi: "npm:^0.2.0"
+    mute-stream: "npm:^3.0.0"
+    signal-exit: "npm:^4.1.0"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10/56e1e0993d052013c3b75e2ecc3def675297004aa705041f08aa069e71a5aa8e212f25a0f9216e08bbe815a24c24281f88c639fee4788db19797a238f0f2495f
+  languageName: node
+  linkType: hard
+
+"@inquirer/core@npm:^13.0.0, @inquirer/core@workspace:*, @inquirer/core@workspace:packages/core":
   version: 0.0.0-use.local
   resolution: "@inquirer/core@workspace:packages/core"
   dependencies:
-    "@inquirer/ansi": "npm:^2.1.2"
-    "@inquirer/figures": "npm:^2.1.1"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/ansi": "npm:^3.0.0"
+    "@inquirer/figures": "npm:^3.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     "@types/mute-stream": "npm:^0.0.4"
     "@types/node": "npm:^26.1.1"
@@ -977,9 +1005,9 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/demo@workspace:packages/demo"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/figures": "npm:^2.1.1"
-    "@inquirer/prompts": "npm:^8.8.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/figures": "npm:^3.0.0"
+    "@inquirer/prompts": "npm:^9.0.0"
     "@inquirer/testing": "workspace:*"
     "@repo/tsconfig": "workspace:*"
     "@types/node": "npm:^26.1.1"
@@ -1006,13 +1034,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/editor@npm:^5.5.1, @inquirer/editor@workspace:packages/editor":
+"@inquirer/editor@npm:^6.0.0, @inquirer/editor@workspace:packages/editor":
   version: 0.0.0-use.local
   resolution: "@inquirer/editor@workspace:packages/editor"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/external-editor": "npm:^3.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/external-editor": "npm:^4.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1035,12 +1063,27 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/expand@npm:^5.2.0, @inquirer/expand@npm:^5.2.2, @inquirer/expand@workspace:packages/expand":
+"@inquirer/expand@npm:^5.2.0":
+  version: 5.2.1
+  resolution: "@inquirer/expand@npm:5.2.1"
+  dependencies:
+    "@inquirer/core": "npm:^12.1.1"
+    "@inquirer/type": "npm:4.3.1"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10/214919f531d19212043403985e870e74f97f6a30218b3cf08dceb8e48387af1ac134fe34cc1ab90f4e8e43980ed055400af60a3b82def301c7c2194bbb10ad34
+  languageName: node
+  linkType: hard
+
+"@inquirer/expand@npm:^6.0.0, @inquirer/expand@workspace:packages/expand":
   version: 0.0.0-use.local
   resolution: "@inquirer/expand@workspace:packages/expand"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1051,7 +1094,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/external-editor@npm:^3.1.2, @inquirer/external-editor@workspace:packages/external-editor":
+"@inquirer/external-editor@npm:^4.0.0, @inquirer/external-editor@workspace:packages/external-editor":
   version: 0.0.0-use.local
   resolution: "@inquirer/external-editor@workspace:packages/external-editor"
   dependencies:
@@ -1069,7 +1112,14 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/figures@npm:^2.1.1, @inquirer/figures@workspace:*, @inquirer/figures@workspace:packages/figures":
+"@inquirer/figures@npm:^2.1.1":
+  version: 2.1.1
+  resolution: "@inquirer/figures@npm:2.1.1"
+  checksum: 10/20e56bc97edb0f32773d21069bbc3ed3d0890342e654d27238f91d117684584dab453e020016c866a51be6485d79a87e5157a43f3e682a5f82d682282c86c441
+  languageName: node
+  linkType: hard
+
+"@inquirer/figures@npm:^3.0.0, @inquirer/figures@workspace:*, @inquirer/figures@workspace:packages/figures":
   version: 0.0.0-use.local
   resolution: "@inquirer/figures@workspace:packages/figures"
   dependencies:
@@ -1083,8 +1133,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/i18n@workspace:packages/i18n"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/prompts": "npm:^8.8.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/prompts": "npm:^9.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1095,12 +1145,27 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/input@npm:^5.2.0, @inquirer/input@npm:^5.2.2, @inquirer/input@workspace:*, @inquirer/input@workspace:packages/input":
+"@inquirer/input@npm:^5.2.0":
+  version: 5.2.1
+  resolution: "@inquirer/input@npm:5.2.1"
+  dependencies:
+    "@inquirer/core": "npm:^12.1.1"
+    "@inquirer/type": "npm:4.3.1"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10/1d1a21c607ef520456a630626f7bef32991682de955c7c318415628b0814540c5cc4d28879aa371d752b2237c1272637657eb0aa576fff698159658be4a22acf
+  languageName: node
+  linkType: hard
+
+"@inquirer/input@npm:^6.0.0, @inquirer/input@workspace:*, @inquirer/input@workspace:packages/input":
   version: 0.0.0-use.local
   resolution: "@inquirer/input@workspace:packages/input"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1111,12 +1176,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/number@npm:^4.3.2, @inquirer/number@workspace:packages/number":
+"@inquirer/number@npm:^5.0.0, @inquirer/number@workspace:packages/number":
   version: 0.0.0-use.local
   resolution: "@inquirer/number@workspace:packages/number"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1127,13 +1192,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/password@npm:^5.3.2, @inquirer/password@workspace:packages/password":
+"@inquirer/password@npm:^6.0.0, @inquirer/password@workspace:packages/password":
   version: 0.0.0-use.local
   resolution: "@inquirer/password@workspace:packages/password"
   dependencies:
-    "@inquirer/ansi": "npm:^2.1.2"
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/ansi": "npm:^3.0.0"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1144,21 +1209,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/prompts@npm:^8.8.2, @inquirer/prompts@workspace:*, @inquirer/prompts@workspace:packages/prompts":
+"@inquirer/prompts@npm:^9.0.0, @inquirer/prompts@workspace:*, @inquirer/prompts@workspace:packages/prompts":
   version: 0.0.0-use.local
   resolution: "@inquirer/prompts@workspace:packages/prompts"
   dependencies:
-    "@inquirer/checkbox": "npm:^5.3.2"
-    "@inquirer/confirm": "npm:^6.4.2"
-    "@inquirer/editor": "npm:^5.5.1"
-    "@inquirer/expand": "npm:^5.2.2"
-    "@inquirer/input": "npm:^5.2.2"
-    "@inquirer/number": "npm:^4.3.2"
-    "@inquirer/password": "npm:^5.3.2"
-    "@inquirer/rawlist": "npm:^5.4.2"
-    "@inquirer/search": "npm:^4.4.2"
-    "@inquirer/select": "npm:^5.3.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/checkbox": "npm:^6.0.0"
+    "@inquirer/confirm": "npm:^7.0.0"
+    "@inquirer/editor": "npm:^6.0.0"
+    "@inquirer/expand": "npm:^6.0.0"
+    "@inquirer/input": "npm:^6.0.0"
+    "@inquirer/number": "npm:^5.0.0"
+    "@inquirer/password": "npm:^6.0.0"
+    "@inquirer/rawlist": "npm:^6.0.0"
+    "@inquirer/search": "npm:^5.0.0"
+    "@inquirer/select": "npm:^6.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1169,12 +1234,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/rawlist@npm:^5.4.2, @inquirer/rawlist@workspace:packages/rawlist":
+"@inquirer/rawlist@npm:^6.0.0, @inquirer/rawlist@workspace:packages/rawlist":
   version: 0.0.0-use.local
   resolution: "@inquirer/rawlist@workspace:packages/rawlist"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1225,13 +1290,13 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/search@npm:^4.4.2, @inquirer/search@workspace:packages/search":
+"@inquirer/search@npm:^5.0.0, @inquirer/search@workspace:packages/search":
   version: 0.0.0-use.local
   resolution: "@inquirer/search@workspace:packages/search"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/figures": "npm:^2.1.1"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/figures": "npm:^3.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1242,14 +1307,31 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/select@npm:^5.3.0, @inquirer/select@npm:^5.3.2, @inquirer/select@workspace:packages/select":
+"@inquirer/select@npm:^5.3.0":
+  version: 5.3.1
+  resolution: "@inquirer/select@npm:5.3.1"
+  dependencies:
+    "@inquirer/ansi": "npm:^2.1.1"
+    "@inquirer/core": "npm:^12.1.1"
+    "@inquirer/figures": "npm:^2.1.1"
+    "@inquirer/type": "npm:4.3.1"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10/286da53ec67a37678a1dc0ae125a47fb00fa82497c6d4ecbbbc26ceb50152459dd7b19c7ec7cf5d4a8ba99ff3ec1064fb5960572b50c203c51364f9664265ca2
+  languageName: node
+  linkType: hard
+
+"@inquirer/select@npm:^6.0.0, @inquirer/select@workspace:packages/select":
   version: 0.0.0-use.local
   resolution: "@inquirer/select@workspace:packages/select"
   dependencies:
-    "@inquirer/ansi": "npm:^2.1.2"
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/figures": "npm:^2.1.1"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/ansi": "npm:^3.0.0"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/figures": "npm:^3.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     typescript: "npm:^7.0.2"
   peerDependencies:
@@ -1264,8 +1346,8 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/testing@workspace:packages/testing"
   dependencies:
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     "@types/jest": "npm:^30.0.0"
     "@types/mute-stream": "npm:^0.0.4"
@@ -1328,7 +1410,19 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/type@npm:^4.3.2, @inquirer/type@workspace:packages/type":
+"@inquirer/type@npm:4.3.1":
+  version: 4.3.1
+  resolution: "@inquirer/type@npm:4.3.1"
+  peerDependencies:
+    "@types/node": ">=18"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10/719d270b3d8d90f83788f534b754f42ea10f566682947607b94cef278b567a79c5cc96d194326c67bb5095f9bea497197e414cfc0f0ca6654cdc428279ec25e0
+  languageName: node
+  linkType: hard
+
+"@inquirer/type@npm:^5.0.0, @inquirer/type@workspace:packages/type":
   version: 0.0.0-use.local
   resolution: "@inquirer/type@workspace:packages/type"
   dependencies:
@@ -6062,10 +6156,10 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "inquirer@workspace:packages/inquirer"
   dependencies:
-    "@inquirer/ansi": "npm:^2.1.2"
-    "@inquirer/core": "npm:^12.1.2"
-    "@inquirer/prompts": "npm:^8.8.2"
-    "@inquirer/type": "npm:^4.3.2"
+    "@inquirer/ansi": "npm:^3.0.0"
+    "@inquirer/core": "npm:^13.0.0"
+    "@inquirer/prompts": "npm:^9.0.0"
+    "@inquirer/type": "npm:^5.0.0"
     "@repo/tsconfig": "workspace:*"
     "@types/mute-stream": "npm:^0.0.4"
     mute-stream: "npm:^4.0.0"
@@ -7566,6 +7660,13 @@ __metadata:
   version: 2.1.3
   resolution: "ms@npm:2.1.3"
   checksum: 10/aa92de608021b242401676e35cfa5aa42dd70cbdc082b916da7fb925c542173e36bce97ea3e804923fe92c0ad991434e4a38327e15a1b5b5f945d66df615ae6d
+  languageName: node
+  linkType: hard
+
+"mute-stream@npm:^3.0.0":
+  version: 3.0.0
+  resolution: "mute-stream@npm:3.0.0"
+  checksum: 10/bee5db5c996a4585dbffc49e51fea10f3582d7f65441db9bc63126f16269541713c6ccb5a6fe37e08f627967b6eb28dd6b35e54a8dce53cf3837d7e010917b43
   languageName: node
   linkType: hard
 

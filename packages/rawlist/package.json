@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/rawlist",
-  "version": "5.4.2",
+  "version": "6.0.0",
   "description": "Inquirer rawlist prompt",
   "keywords": [
     "answer",
@@ -73,8 +73,8 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^12.1.2",
-    "@inquirer/type": "^4.3.2"
+    "@inquirer/core": "^13.0.0",
+    "@inquirer/type": "^5.0.0"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",

@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/core",
-  "version": "12.1.2",
+  "version": "13.0.0",
   "description": "Core Inquirer prompt API",
   "keywords": [
     "answer",
@@ -78,9 +78,9 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/ansi": "^2.1.2",
-    "@inquirer/figures": "^2.1.1",
-    "@inquirer/type": "^4.3.2",
+    "@inquirer/ansi": "^3.0.0",
+    "@inquirer/figures": "^3.0.0",
+    "@inquirer/type": "^5.0.0",
     "cli-width": "^4.1.0",
     "fast-string-width": "^3.0.2",
     "fast-wrap-ansi": "^0.2.0",

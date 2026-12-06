@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/search",
-  "version": "4.4.2",
+  "version": "5.0.0",
   "description": "Inquirer search prompt",
   "keywords": [
     "answer",
@@ -73,9 +73,9 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^12.1.2",
-    "@inquirer/figures": "^2.1.1",
-    "@inquirer/type": "^4.3.2"
+    "@inquirer/core": "^13.0.0",
+    "@inquirer/figures": "^3.0.0",
+    "@inquirer/type": "^5.0.0"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
