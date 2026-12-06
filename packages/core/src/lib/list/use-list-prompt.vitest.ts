@@ -223,7 +223,7 @@ describe('useListPrompt', () => {
     expect(result.liveNameAfterCopyMutation).toBe('apple');
   });
 
-  it('skips disabled choices when skipDisabled is true and renders all-disabled lists cleanly', async () => {
+  it('skips disabled choices and renders all-disabled lists cleanly', async () => {
     const prompt = createPrompt<
       string | undefined,
       { choices: ReadonlyArray<Choice<string> | Separator> }
@@ -232,7 +232,6 @@ describe('useListPrompt', () => {
         choices: config.choices,
         pageSize: 5,
         loop: true,
-        skipDisabled: true,
         renderItem({ item, isActive }) {
           if (Separator.isSeparator(item)) return `---`;
           return `${isActive ? '>' : '-'} ${item.name}`;

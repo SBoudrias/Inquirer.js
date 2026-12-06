@@ -66,10 +66,9 @@ export type RenderItemLayout<Value, Extra extends object = object> = {
 type BaseOptions<Value, Extra extends object> = {
   pageSize?: number;
   loop?: boolean;
-  skipDisabled?: boolean;
   /**
    * Pick the initial active choice on mount and whenever `choices` changes
-   * reference. Falls back to the first navigable choice if `undefined`.
+   * reference. Falls back to the first selectable choice if `undefined`.
    */
   initialActive?: (
     choices: ReadonlyArray<ListChoice<Value, Extra>>,
@@ -110,7 +109,6 @@ type ListContext<Value, Extra extends object> = {
   targetByKey: Map<symbol, ChoiceData<Value, Extra>>;
   proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
   loop: boolean;
-  skipDisabled: boolean;
   setActiveByKey: (key: symbol) => void;
   updateByKey: (key: symbol, patch: Partial<ChoiceData<Value, Extra>>) => void;
 };
@@ -162,24 +160,22 @@ function stepFrom<Value, Extra extends object>(
   id: symbol,
   direction: -1 | 1,
 ): ListChoice<Value, Extra> {
-  const { items, indexByKey, proxyByKey, loop, skipDisabled } = ctx;
+  const { items, indexByKey, proxyByKey, loop } = ctx;
   const current = indexByKey.get(id) ?? -1;
   const fallback = proxyByKey.get(id)!;
   const { length } = items;
   if (length === 0 || current === -1) return fallback;
 
-  const canLand = (
+  const isNavigable = (
     item: ListChoice<Value, Extra> | Separator | undefined,
   ): item is ListChoice<Value, Extra> =>
-    item != null &&
-    !Separator.isSeparator(item) &&
-    (!skipDisabled || item.isSelectable());
+    item != null && !Separator.isSeparator(item) && item.isSelectable();
 
   if (loop) {
     let next = (((current + direction) % length) + length) % length;
     for (let i = 0; i < length; i++) {
       const candidate = items[next];
-      if (canLand(candidate)) return candidate;
+      if (isNavigable(candidate)) return candidate;
       next = (((next + direction) % length) + length) % length;
     }
     return fallback;
@@ -187,7 +183,7 @@ function stepFrom<Value, Extra extends object>(
 
   for (let next = current + direction; next >= 0 && next < length; next += direction) {
     const candidate = items[next];
-    if (canLand(candidate)) return candidate;
+    if (isNavigable(candidate)) return candidate;
   }
 
   return fallback;
@@ -301,14 +297,7 @@ export function useListPrompt<
     proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
   };
 
-  const {
-    choices: rawChoices,
-    pageSize = 7,
-    loop = true,
-    skipDisabled = false,
-    extend,
-    renderItem,
-  } = options;
+  const { choices: rawChoices, pageSize = 7, loop = true, extend, renderItem } = options;
 
   const [, setRevision] = useState(0);
   const ctxRef = useRef<ListContext<Value, Extra>>({
@@ -317,7 +306,6 @@ export function useListPrompt<
     targetByKey: new Map(),
     proxyByKey: new Map(),
     loop,
-    skipDisabled,
     setActiveByKey: () => {},
     updateByKey: () => {},
   });
@@ -377,8 +365,7 @@ export function useListPrompt<
   const { items, choices, choiceIndexByItemIndex, indexByKey, targetByKey, proxyByKey } =
     storeRef.current!;
 
-  const canLand = (item: ListChoice<Value, Extra>): boolean =>
-    !skipDisabled || item.isSelectable();
+  const isSelectable = (item: ListChoice<Value, Extra>): boolean => item.isSelectable();
 
   ctxRef.current = {
     items,
@@ -386,7 +373,6 @@ export function useListPrompt<
     targetByKey,
     proxyByKey,
     loop,
-    skipDisabled,
     setActiveByKey: (key: symbol) => {
       if (activeKeyRef.current !== key) {
         activeKeyRef.current = key;
@@ -407,13 +393,13 @@ export function useListPrompt<
 
   if (sourceChanged) {
     const picked = options.initialActive?.(choices);
-    const initial = picked ?? choices.find(canLand);
+    const initial = picked ?? choices.find(isSelectable);
     activeKeyRef.current = initial ? getChoiceKey(initial) : undefined;
   }
 
   const activeKey = activeKeyRef.current;
   const active =
-    (activeKey ? proxyByKey.get(activeKey) : undefined) ?? choices.find(canLand);
+    (activeKey ? proxyByKey.get(activeKey) : undefined) ?? choices.find(isSelectable);
   const resolvedActiveKey = active ? getChoiceKey(active) : undefined;
   const activeIndex =
     resolvedActiveKey === undefined ? -1 : (indexByKey.get(resolvedActiveKey) ?? -1);

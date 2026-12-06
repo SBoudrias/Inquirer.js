@@ -234,9 +234,7 @@ export default createPrompt(
       [prefix, message].filter(Boolean).join(' '),
       page,
       ' ',
-      active.isSelectable() && active.description
-        ? theme.style.description(active.description)
-        : '',
+      active.description ? theme.style.description(active.description) : '',
       errorMsg ? theme.style.error(errorMsg) : '',
       helpLine,
     ]

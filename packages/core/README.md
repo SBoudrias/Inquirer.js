@@ -202,10 +202,10 @@ const input = createPrompt((config, done) => {
 
 When building a list-based prompt (like `select`, `checkbox`, or `search`), `useListPrompt` combines choice normalization, identity-based cursor navigation, in-place choice updates, and viewport pagination into a single hook.
 
-It accepts `{ choices, pageSize?, loop?, skipDisabled?, initialActive?, extend?, renderItem }` and returns `{ choices, active, page }`:
+It accepts `{ choices, pageSize?, loop?, initialActive?, extend?, renderItem }` and returns `{ choices, active, page }`:
 
 - `choices`: non-separator read-only choice Proxy handles supporting `.forEach()`, `.filter()`, `.find()`, and 0-based digit lookup.
-- `active`: the currently focused choice handle (or `undefined` when no navigable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()`), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped `NormalizedChoice` object for user callbacks such as `validate`).
+- `active`: the currently focused selectable choice handle (or `undefined` when no selectable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()` — automatically skipping separators and disabled choices), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped `NormalizedChoice` object for user callbacks such as `validate`).
 - `page`: the rendered paginated viewport string around `active`.
 
 `renderItem` receives `{ item, index, choiceIndex, isActive }` (where `item` is either a choice handle or a `Separator`, and `choiceIndex` is the 0-based index among non-separator choices or `-1` for separators). Note that `renderItem` runs synchronously inside `useListPrompt` while computing `page`, so any state (`useState`, `makeTheme`, etc.) referenced inside `renderItem` must be declared before calling `useListPrompt`.
@@ -246,7 +246,7 @@ export default createPrompt((config, done) => {
 
 `usePagination` has been removed from `@inquirer/core`'s public exports and replaced by `useListPrompt`.
 
-**Choice-list prompts:** replace your manual `active` index state, local `normalizeChoices`/`isSelectable` helpers, and `usePagination({ items, active, pageSize, loop, renderItem })` call with a single `useListPrompt({ choices, pageSize, loop, skipDisabled, initialActive, extend, renderItem })`:
+**Choice-list prompts:** replace your manual `active` index state, local `normalizeChoices`/`isSelectable` helpers, and `usePagination({ items, active, pageSize, loop, renderItem })` call with a single `useListPrompt({ choices, pageSize, loop, initialActive, extend, renderItem })`:
 
 - Move any `useState` / `makeTheme` values read inside `renderItem` **above** `useListPrompt` (`renderItem` runs synchronously while computing `page`).
 - Replace index stepping with `active?.next().setActive()` and `active?.prev().setActive()`.
@@ -320,7 +320,7 @@ You can paste the following instructions into a coding agent to migrate a prompt
 Migrate this prompt from `@inquirer/core`'s removed `usePagination` hook to `useListPrompt`.
 
 Target API from `@inquirer/core`:
-- `useListPrompt({ choices, pageSize?, loop?, skipDisabled?, initialActive?, extend?, renderItem })`
+- `useListPrompt({ choices, pageSize?, loop?, initialActive?, extend?, renderItem })`
   returns `{ choices, active, page }`.
 - `choices` is a read-only array of non-separator choice handles (supports `.forEach()`, `.filter()`, `.find()`, `.some()`, and 0-based indexing).
 - `active` is the focused choice handle (or `undefined`), exposing `isSelectable()`, `next()`, `prev()`, `setActive()`, `update(patch)`, and `toData()`.

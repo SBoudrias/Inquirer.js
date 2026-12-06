@@ -76,7 +76,6 @@ export default createPrompt(
       choices: searchResults,
       pageSize,
       loop: false,
-      skipDisabled: true,
       initialActive: (list) => {
         if (hasFetched.current && !defaultApplied.current && 'default' in config) {
           defaultApplied.current = true;
