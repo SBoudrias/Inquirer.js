@@ -79,19 +79,15 @@ export function createPrompt<Value, Config>(
     const cleanups = new Set<() => void>();
 
     // Add mute capabilities to the output
-    const dest = context.output ?? process.stdout;
     const output = new MuteStream();
-    output.pipe(dest);
-    const getColumns = () =>
-      'columns' in dest && typeof dest.columns === 'number' ? dest.columns : undefined;
+    output.pipe(context.output ?? process.stdout);
 
-    const rlInterface = readline.createInterface({
+    /* oxlint-disable typescript/no-unsafe-type-assertion */
+    const rl = readline.createInterface({
       terminal: true,
       input,
       output,
-    });
-    /* oxlint-disable typescript/no-unsafe-type-assertion */
-    const rl = rlInterface as unknown as InquirerReadline;
+    }) as unknown as InquirerReadline;
     /* oxlint-enable typescript/no-unsafe-type-assertion */
 
     // Mute the output after readline has initialized so readline can perform
@@ -179,9 +175,6 @@ export function createPrompt<Value, Config>(
 
       const startCycle = () => {
         let pendingDone: { value: Value } | null = null;
-        let lastLine = '';
-        let lastCursor = 0;
-        let lastColumns: number | undefined;
 
         cycle(() => {
           let effectsSettled = false;
@@ -215,9 +208,6 @@ export function createPrompt<Value, Config>(
             } else {
               screen.render(nextView[0], nextView[1]);
             }
-            lastLine = rlInterface.line;
-            lastCursor = rlInterface.cursor;
-            lastColumns = getColumns();
 
             effectScheduler.run();
           } catch (error: unknown) {
@@ -235,23 +225,8 @@ export function createPrompt<Value, Config>(
         // Re-renders only happen when state changes, but readline's cursor can
         // still move on keys like Left/Right and needs a manual update because
         // output is muted. Register this after the initial cycle so useKeypress
-        // runs first, and only query readline when cursor inputs changed since
-        // the last render or cursor check.
-        cleanups.add(
-          listenTo(rl.input, 'keypress', () => {
-            const columns = getColumns();
-            if (
-              rlInterface.cursor !== lastCursor ||
-              rlInterface.line !== lastLine ||
-              columns !== lastColumns
-            ) {
-              lastCursor = rlInterface.cursor;
-              lastLine = rlInterface.line;
-              lastColumns = columns;
-              screen.checkCursorPos();
-            }
-          }),
-        );
+        // runs first and any state-driven render syncs the cursor before the check.
+        cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
       };
 
       // Proper Readable streams (like process.stdin) may have OS-level buffered
