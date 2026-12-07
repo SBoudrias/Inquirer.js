@@ -1,7 +1,7 @@
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { Prettify } from '@inquirer/type';
-import { getDefaultKeybindings, type Keybinding } from './key.ts';
+import type { Keybinding } from './key.ts';
 
 /**
  * Union type representing the possible statuses of a prompt.
@@ -220,10 +220,3 @@ export const defaultTheme: DefaultTheme = {
         .join(styleText('dim', ' • ')),
   },
 };
-
-export function getDefaultTheme(): DefaultTheme {
-  return {
-    ...defaultTheme,
-    keybindings: getDefaultKeybindings(),
-  };
-}

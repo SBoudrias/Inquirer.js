@@ -201,19 +201,19 @@ function stepFrom<Value, Extra extends object>(
 function createChoiceProxy<Value, Extra extends object>(
   id: symbol,
   target: ChoiceData<Value, Extra>,
-  ctxRef: { current: ListContext<Value, Extra> },
+  ctxRef: { current: ListContext<Value, Extra> | undefined },
 ): ListChoice<Value, Extra> {
   const liveTarget = (): ChoiceData<Value, Extra> =>
-    ctxRef.current.targetByKey.get(id) ?? target;
+    ctxRef.current?.targetByKey.get(id) ?? target;
 
   const isSelectable = (): boolean => !liveTarget().disabled;
-  const next = (): ListChoice<Value, Extra> => stepFrom(ctxRef.current, id, 1);
-  const prev = (): ListChoice<Value, Extra> => stepFrom(ctxRef.current, id, -1);
+  const next = (): ListChoice<Value, Extra> => stepFrom(ctxRef.current!, id, 1);
+  const prev = (): ListChoice<Value, Extra> => stepFrom(ctxRef.current!, id, -1);
   const setActive = (): void => {
-    ctxRef.current.setActiveByKey(id);
+    ctxRef.current!.setActiveByKey(id);
   };
   const update = (patch: Partial<ChoiceData<Value, Extra>>): void => {
-    ctxRef.current.updateByKey(id, patch);
+    ctxRef.current!.updateByKey(id, patch);
   };
   const toData = (): ChoiceData<Value, Extra> => ({ ...liveTarget() });
 
@@ -253,6 +253,75 @@ function createChoiceProxy<Value, Extra extends object>(
   }) as unknown as ListChoice<Value, Extra>;
 }
 
+type ListStore<InputChoice extends Choice<unknown>, Extra extends object> = {
+  source: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>;
+  items: Array<ListChoice<InputChoice['value'], Extra> | Separator>;
+  choices: Array<ListChoice<InputChoice['value'], Extra>>;
+  choiceIndexByItemIndex: number[];
+  indexByKey: Map<symbol, number>;
+  targetByKey: Map<symbol, ChoiceData<InputChoice['value'], Extra>>;
+  proxyByKey: Map<symbol, ListChoice<InputChoice['value'], Extra>>;
+};
+
+function isSelectableChoice<Value, Extra extends object>(
+  item: ListChoice<Value, Extra>,
+): boolean {
+  return item.isSelectable();
+}
+
+function buildListStore<InputChoice extends Choice<unknown>, Extra extends object>(
+  input: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>,
+  ctxRef: { current: ListContext<InputChoice['value'], Extra> | undefined },
+  extend?: (
+    choice: NormalizedChoice<InputChoice['value']>,
+    raw: InputChoice | undefined,
+    index: number,
+  ) => Extra,
+): ListStore<InputChoice, Extra> {
+  type Value = InputChoice['value'];
+  type Data = ChoiceData<Value, Extra>;
+
+  const items: Array<ListChoice<Value, Extra> | Separator> = [];
+  const choices: Array<ListChoice<Value, Extra>> = [];
+  const choiceIndexByItemIndex: number[] = [];
+  const indexByKey = new Map<symbol, number>();
+  const targetByKey = new Map<symbol, Data>();
+  const proxyByKey = new Map<symbol, ListChoice<Value, Extra>>();
+
+  for (let i = 0; i < input.length; i++) {
+    const rawItem = input[i]!;
+    if (Separator.isSeparator(rawItem)) {
+      items.push(rawItem);
+      choiceIndexByItemIndex.push(-1);
+    } else {
+      const { data: base, raw } = toBaseData<Value, InputChoice>(rawItem);
+      const choiceIndex = choices.length;
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const data = (
+        extend ? { ...base, ...extend(base, raw, choiceIndex) } : base
+      ) as Data;
+      const id = Symbol('choice');
+      const proxy = createChoiceProxy(id, data, ctxRef);
+      items.push(proxy);
+      choiceIndexByItemIndex.push(choiceIndex);
+      choices.push(proxy);
+      indexByKey.set(id, i);
+      targetByKey.set(id, data);
+      proxyByKey.set(id, proxy);
+    }
+  }
+
+  return {
+    source: input,
+    items,
+    choices,
+    choiceIndexByItemIndex,
+    indexByKey,
+    targetByKey,
+    proxyByKey,
+  };
+}
+
 /**
  * Unified list-prompt hook combining choice normalization, identity-based
  * navigation, read-only Proxy handles, and viewport pagination.
@@ -287,119 +356,67 @@ export function useListPrompt<
 ): ListPromptHandle<InputChoice['value'], Extra> {
   type Value = InputChoice['value'];
   type Data = ChoiceData<Value, Extra>;
-  type ListStore = {
-    source: ReadonlyArray<Value | InputChoice | Separator>;
-    items: Array<ListChoice<Value, Extra> | Separator>;
-    choices: Array<ListChoice<Value, Extra>>;
-    choiceIndexByItemIndex: number[];
-    indexByKey: Map<symbol, number>;
-    targetByKey: Map<symbol, Data>;
-    proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
-  };
 
   const { choices: rawChoices, pageSize = 7, loop = true, extend, renderItem } = options;
 
   const [, setRevision] = useState(0);
-  const ctxRef = useRef<ListContext<Value, Extra>>({
-    items: [],
-    indexByKey: new Map(),
-    targetByKey: new Map(),
-    proxyByKey: new Map(),
-    loop,
-    setActiveByKey: () => {},
-    updateByKey: () => {},
-  });
-
-  const buildStore = (
-    input: ReadonlyArray<Value | InputChoice | Separator>,
-  ): ListStore => {
-    const items: Array<ListChoice<Value, Extra> | Separator> = [];
-    const choices: Array<ListChoice<Value, Extra>> = [];
-    const choiceIndexByItemIndex: number[] = [];
-    const indexByKey = new Map<symbol, number>();
-    const targetByKey = new Map<symbol, Data>();
-    const proxyByKey = new Map<symbol, ListChoice<Value, Extra>>();
-
-    for (let i = 0; i < input.length; i++) {
-      const rawItem = input[i]!;
-      if (Separator.isSeparator(rawItem)) {
-        items.push(rawItem);
-        choiceIndexByItemIndex.push(-1);
-      } else {
-        const { data: base, raw } = toBaseData<Value, InputChoice>(rawItem);
-        const choiceIndex = choices.length;
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        const data = (
-          extend ? { ...base, ...extend(base, raw, choiceIndex) } : base
-        ) as Data;
-        const id = Symbol('choice');
-        const proxy = createChoiceProxy(id, data, ctxRef);
-        items.push(proxy);
-        choiceIndexByItemIndex.push(choiceIndex);
-        choices.push(proxy);
-        indexByKey.set(id, i);
-        targetByKey.set(id, data);
-        proxyByKey.set(id, proxy);
-      }
-    }
-
-    return {
-      source: input,
-      items,
-      choices,
-      choiceIndexByItemIndex,
-      indexByKey,
-      targetByKey,
-      proxyByKey,
-    };
-  };
-
-  const storeRef = useRef<ListStore>();
+  const storeRef = useRef<ListStore<InputChoice, Extra>>();
   const activeKeyRef = useRef<symbol | undefined>();
+  const ctxRef = useRef<ListContext<Value, Extra>>();
 
   const sourceChanged = !storeRef.current || storeRef.current.source !== rawChoices;
   if (sourceChanged) {
-    storeRef.current = buildStore(rawChoices);
+    storeRef.current = buildListStore(rawChoices, ctxRef, extend);
   }
 
   const { items, choices, choiceIndexByItemIndex, indexByKey, targetByKey, proxyByKey } =
     storeRef.current!;
 
-  const isSelectable = (item: ListChoice<Value, Extra>): boolean => item.isSelectable();
+  if (ctxRef.current === undefined) {
+    ctxRef.current = {
+      items,
+      indexByKey,
+      targetByKey,
+      proxyByKey,
+      loop,
+      setActiveByKey: (key: symbol) => {
+        if (activeKeyRef.current !== key) {
+          activeKeyRef.current = key;
+          setRevision((r) => r + 1);
+        }
+      },
+      updateByKey: (key: symbol, patch: Partial<Data>) => {
+        const currentTargetMap = storeRef.current?.targetByKey;
+        const currentData = currentTargetMap?.get(key);
+        if (!currentData) return;
 
-  ctxRef.current = {
-    items,
-    indexByKey,
-    targetByKey,
-    proxyByKey,
-    loop,
-    setActiveByKey: (key: symbol) => {
-      if (activeKeyRef.current !== key) {
-        activeKeyRef.current = key;
+        // Update the live target map in O(1); the Proxy's traps delegate to
+        // `targetByKey`, so bulk `choices.forEach(...)` updates allocate zero
+        // new Proxies or arrays and observe the latest state synchronously.
+        currentTargetMap!.set(key, { ...currentData, ...patch });
         setRevision((r) => r + 1);
-      }
-    },
-    updateByKey: (key: symbol, patch: Partial<Data>) => {
-      const currentData = targetByKey.get(key);
-      if (!currentData) return;
-
-      // Update the live target map in O(1); the Proxy's traps delegate to
-      // `targetByKey`, so bulk `choices.forEach(...)` updates allocate zero
-      // new Proxies or arrays and observe the latest state synchronously.
-      targetByKey.set(key, { ...currentData, ...patch });
-      setRevision((r) => r + 1);
-    },
-  };
+      },
+    };
+  } else {
+    if (sourceChanged) {
+      ctxRef.current.items = items;
+      ctxRef.current.indexByKey = indexByKey;
+      ctxRef.current.targetByKey = targetByKey;
+      ctxRef.current.proxyByKey = proxyByKey;
+    }
+    ctxRef.current.loop = loop;
+  }
 
   if (sourceChanged) {
     const picked = options.initialActive?.(choices);
-    const initial = picked ?? choices.find(isSelectable);
+    const initial = picked ?? choices.find(isSelectableChoice);
     activeKeyRef.current = initial ? getChoiceKey(initial) : undefined;
   }
 
   const activeKey = activeKeyRef.current;
   const active =
-    (activeKey ? proxyByKey.get(activeKey) : undefined) ?? choices.find(isSelectable);
+    (activeKey ? proxyByKey.get(activeKey) : undefined) ??
+    choices.find(isSelectableChoice);
   const resolvedActiveKey = active ? getChoiceKey(active) : undefined;
   const activeIndex =
     resolvedActiveKey === undefined ? -1 : (indexByKey.get(resolvedActiveKey) ?? -1);

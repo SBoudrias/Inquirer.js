@@ -1,5 +1,20 @@
 import { useRef } from '../use-ref.ts';
-import { readlineWidth, breakLines } from '../utils.ts';
+import { readlineWidth, wrapLines } from '../utils.ts';
+
+function hasAtLeastNonNullItems(
+  items: ReadonlyArray<unknown>,
+  start: number,
+  end: number,
+  needed: number,
+): boolean {
+  if (needed <= 0) return true;
+  if (end - start < needed) return false;
+  let count = 0;
+  for (let i = start; i < end; i++) {
+    if (items[i] != null && ++count >= needed) return true;
+  }
+  return false;
+}
 
 function sumLinesUpTo(
   getItemLines: (index: number) => string[],
@@ -16,19 +31,20 @@ function sumLinesUpTo(
 
 function usePointerPosition({
   active,
-  itemCount,
+  items,
   getItemLines,
   exceedsPageSize,
   pageSize,
   loop,
 }: {
   active: number;
-  itemCount: number;
+  items: ReadonlyArray<unknown>;
   getItemLines: (index: number) => string[];
   exceedsPageSize: boolean;
   pageSize: number;
   loop: boolean;
 }) {
+  const itemCount = items.length;
   const state = useRef<{
     lastPointer: number | undefined;
     lastActive: number | undefined;
@@ -71,20 +87,28 @@ function usePointerPosition({
       // Check user didn't move up across page boundary.
       active - lastActive < pageSize
     ) {
-      pointer = Math.min(
-        // Furthest allowed position for the pointer is the middle of the list
-        middle,
-        Math.abs(active - lastActive) === 1
-          ? Math.min(
-              // Move the pointer at most the height of the last active item.
-              lastPointer + getItemLines(lastActive).length,
-              // If the user moved by one item, move the pointer to the natural position of the active item as
-              // long as it doesn't move the cursor up.
-              Math.max(sumLinesUpTo(getItemLines, 0, active, middle), lastPointer),
-            )
-          : // Otherwise, move the pointer down by the difference between the active and last active item.
-            lastPointer + active - lastActive,
-      );
+      if (lastPointer >= middle) {
+        // Already at or past the middle; clamping to `middle` doesn't need item heights.
+        pointer = middle;
+      } else if (Math.abs(active - lastActive) === 1) {
+        // Every non-null item renders at least one line, so `middle` non-null
+        // items before `active` guarantee the natural offset is at least `middle`.
+        const linesBeforeActive = hasAtLeastNonNullItems(items, 0, active, middle)
+          ? middle
+          : sumLinesUpTo(getItemLines, 0, active, middle);
+        pointer = Math.min(
+          // Furthest allowed position for the pointer is the middle of the list
+          middle,
+          // Move the pointer at most the height of the last active item.
+          lastPointer + getItemLines(lastActive).length,
+          // If the user moved by one item, move the pointer to the natural position of the active item as
+          // long as it doesn't move the cursor up.
+          Math.max(linesBeforeActive, lastPointer),
+        );
+      } else {
+        // Otherwise, move the pointer down by the difference between the active and last active item.
+        pointer = Math.min(middle, lastPointer + active - lastActive);
+      }
     }
   } else {
     /**
@@ -95,19 +119,19 @@ function usePointerPosition({
      * we reach the bounds of the list (top or bottom). In which case, the cursor moves progressively
      * to the bottom or top of the list.
      */
-    const spaceUnderActive = sumLinesUpTo(
-      getItemLines,
-      active,
-      itemCount,
-      pageSize - middle,
-    );
+    const neededUnder = pageSize - middle;
+    const spaceUnderActive = hasAtLeastNonNullItems(items, active, itemCount, neededUnder)
+      ? neededUnder
+      : sumLinesUpTo(getItemLines, active, itemCount, neededUnder);
 
     pointer =
-      spaceUnderActive < pageSize - middle
+      spaceUnderActive < neededUnder
         ? // If the active item is near the end of the list, progressively move the cursor towards the end.
           pageSize - spaceUnderActive
         : // Otherwise, progressively move the pointer to the middle of the list.
-          Math.min(sumLinesUpTo(getItemLines, 0, active, middle), middle);
+          hasAtLeastNonNullItems(items, 0, active, middle)
+          ? middle
+          : Math.min(sumLinesUpTo(getItemLines, 0, active, middle), middle);
   }
 
   // Save state for the next render
@@ -148,20 +172,21 @@ export function usePagination<T>({
     const lines =
       item == null
         ? []
-        : breakLines(
-            renderItem({ item, index, isActive: index === active }),
-            width,
-          ).split('\n');
+        : wrapLines(renderItem({ item, index, isActive: index === active }), width);
     lineCache.set(index, lines);
     return lines;
   };
 
+  // Every non-null item yields at least one line, so more than `pageSize`
+  // non-null items always exceed the viewport without rendering off-screen items.
   const exceedsPageSize =
-    !isEmpty && sumLinesUpTo(renderItemAtIndex, 0, items.length, pageSize + 1) > pageSize;
+    !isEmpty &&
+    (hasAtLeastNonNullItems(items, 0, items.length, pageSize + 1) ||
+      sumLinesUpTo(renderItemAtIndex, 0, items.length, pageSize + 1) > pageSize);
 
   const pointer = usePointerPosition({
     active: active < 0 ? 0 : active,
-    itemCount: items.length,
+    items,
     getItemLines: renderItemAtIndex,
     exceedsPageSize,
     pageSize,
@@ -175,56 +200,61 @@ export function usePagination<T>({
   // Render the active item to decide the position.
   // If the active item fits under the pointer, we render it there.
   // Otherwise, we need to render it to fit at the bottom of the page; moving the pointer up.
-  const activeItem = renderItemAtIndex(active).slice(0, pageSize);
+  const activeLines = renderItemAtIndex(active);
+  const activeCount = Math.min(activeLines.length, pageSize);
   const activeItemPosition =
-    pointer + activeItem.length <= pageSize ? pointer : pageSize - activeItem.length;
+    pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
 
-  // Create an array of lines for the page, and add the lines of the active item into the page
+  // Fill a contiguous slice [topStart, bottomEnd) of the page buffer
   const pageBuffer: string[] = Array.from({ length: pageSize });
-  pageBuffer.splice(activeItemPosition, activeItem.length, ...activeItem);
+  for (let i = 0; i < activeCount; i++) {
+    pageBuffer[activeItemPosition + i] = activeLines[i]!;
+  }
+  let topStart = activeItemPosition;
+  let bottomEnd = activeItemPosition + activeCount;
 
   // Store to prevent rendering the same item twice
   const itemVisited = new Set<number>([active]);
 
   // Fill the page under the active item
-  let bufferPointer = activeItemPosition + activeItem.length;
   let itemPointer = bound(active + 1);
   while (
-    bufferPointer < pageSize &&
+    bottomEnd < pageSize &&
     !itemVisited.has(itemPointer) &&
     (loop && exceedsPageSize ? itemPointer !== active : itemPointer > active)
   ) {
     const lines = renderItemAtIndex(itemPointer);
-    const linesToAdd = lines.slice(0, pageSize - bufferPointer);
-    pageBuffer.splice(bufferPointer, linesToAdd.length, ...linesToAdd);
+    const count = Math.min(lines.length, pageSize - bottomEnd);
+    for (let i = 0; i < count; i++) {
+      pageBuffer[bottomEnd + i] = lines[i]!;
+    }
 
-    // Move pointers for next iteration
     itemVisited.add(itemPointer);
-    bufferPointer += linesToAdd.length;
+    bottomEnd += count;
     itemPointer = bound(itemPointer + 1);
   }
 
   // Fill the page over the active item
-  bufferPointer = activeItemPosition - 1;
   itemPointer = bound(active - 1);
   while (
-    bufferPointer >= 0 &&
+    topStart > 0 &&
     !itemVisited.has(itemPointer) &&
     (loop && exceedsPageSize ? itemPointer !== active : itemPointer < active)
   ) {
     const lines = renderItemAtIndex(itemPointer);
-    const linesToAdd = lines.slice(Math.max(0, lines.length - bufferPointer - 1));
-    pageBuffer.splice(
-      bufferPointer - linesToAdd.length + 1,
-      linesToAdd.length,
-      ...linesToAdd,
-    );
+    const startOffset = Math.max(0, lines.length - topStart);
+    const count = lines.length - startOffset;
+    const writeAt = topStart - count;
+    for (let i = 0; i < count; i++) {
+      pageBuffer[writeAt + i] = lines[startOffset + i]!;
+    }
 
-    // Move pointers for next iteration
     itemVisited.add(itemPointer);
-    bufferPointer -= linesToAdd.length;
+    topStart = writeAt;
     itemPointer = bound(itemPointer - 1);
   }
 
-  return pageBuffer.filter((line) => typeof line === 'string').join('\n');
+  return topStart === 0 && bottomEnd === pageSize
+    ? pageBuffer.join('\n')
+    : pageBuffer.slice(topStart, bottomEnd).join('\n');
 }

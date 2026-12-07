@@ -58,7 +58,7 @@ export function withHooks<T>(
 }
 
 // Safe getStore utility that'll return the store or throw if undefined.
-function getStore() {
+export function getHookStore(): HookStore {
   const store = hookStorage.getStore();
   if (!store) {
     throw new HookError(
@@ -69,65 +69,65 @@ function getStore() {
 }
 
 export function readline(): InquirerReadline {
-  return getStore().rl;
+  return getHookStore().rl;
+}
+
+function runWithUpdates<R>(store: HookStore, fn: () => R): R {
+  let shouldUpdate = false as boolean;
+  const oldHandleChange = store.handleChange;
+  store.handleChange = () => {
+    shouldUpdate = true;
+  };
+
+  const returnValue = fn();
+
+  if (shouldUpdate) {
+    // Flush the merged render, recording any change made while it flushes
+    // into a fresh flag. A `withUpdates` wrapper started by the render
+    // itself (the effect runner a re-render triggers) captures the current
+    // recorder as its own `oldHandleChange`, so its flush records into
+    // `flushedUpdate` instead of rendering inside ours — nested renders
+    // never re-enter this flush.
+    let flushedUpdate = false as boolean;
+    store.handleChange = () => {
+      flushedUpdate = true;
+    };
+    oldHandleChange();
+    store.handleChange = oldHandleChange;
+
+    if (flushedUpdate) {
+      // State changed while the render was flushing: effects triggered by
+      // the render set state (e.g. a search prompt flipping to `loading`
+      // when its term changes), and those updates were recorded after the
+      // single flush above already ran — nothing painted them. The
+      // canonical symptom is a spinner-less "idle" screen while an async
+      // fetch started by the last keystroke is still pending.
+      //
+      // The paint cannot run here either. Restoring `handleChange` early
+      // and letting the nested flush render synchronously paints
+      // effect-set state before the current synchronous batch of input
+      // events is done: a same-tick keypress then reads it (e.g. the
+      // `loading` status right after Tab autocompletes) and behaves as if
+      // the batch had been interleaved — search's tab autocomplete stops
+      // submitting. Defer one paint to a microtask instead: it runs after
+      // the current synchronous batch of updates (same-tick keypresses
+      // keep reading their pre-paint state) but before any next input
+      // event, timer or I/O. A newer render supersedes the pending paint,
+      // and settlement cancels it (see `effectScheduler.clearAll`).
+      scheduleDeferredPaint(store, oldHandleChange);
+    }
+  } else {
+    store.handleChange = oldHandleChange;
+  }
+
+  return returnValue;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
 export function withUpdates<Args extends unknown[], R>(
   fn: (...args: Args) => R,
 ): (...args: Args) => R {
-  const wrapped = (...args: Args): R => {
-    const store = getStore();
-    let shouldUpdate = false as boolean;
-    const oldHandleChange = store.handleChange;
-    const recordChange = () => {
-      shouldUpdate = true;
-    };
-    store.handleChange = recordChange;
-
-    const returnValue = fn(...args);
-
-    if (shouldUpdate) {
-      // Flush the merged render, recording any change made while it flushes
-      // into a fresh flag. A `withUpdates` wrapper started by the render
-      // itself (the effect runner a re-render triggers) captures the current
-      // recorder as its own `oldHandleChange`, so its flush records into
-      // `flushedUpdate` instead of rendering inside ours — nested renders
-      // never re-enter this flush.
-      let flushedUpdate = false as boolean;
-      store.handleChange = () => {
-        flushedUpdate = true;
-      };
-      oldHandleChange();
-      store.handleChange = oldHandleChange;
-
-      if (flushedUpdate) {
-        // State changed while the render was flushing: effects triggered by
-        // the render set state (e.g. a search prompt flipping to `loading`
-        // when its term changes), and those updates were recorded after the
-        // single flush above already ran — nothing painted them. The
-        // canonical symptom is a spinner-less "idle" screen while an async
-        // fetch started by the last keystroke is still pending.
-        //
-        // The paint cannot run here either. Restoring `handleChange` early
-        // and letting the nested flush render synchronously paints
-        // effect-set state before the current synchronous batch of input
-        // events is done: a same-tick keypress then reads it (e.g. the
-        // `loading` status right after Tab autocompletes) and behaves as if
-        // the batch had been interleaved — search's tab autocomplete stops
-        // submitting. Defer one paint to a microtask instead: it runs after
-        // the current synchronous batch of updates (same-tick keypresses
-        // keep reading their pre-paint state) but before any next input
-        // event, timer or I/O. A newer render supersedes the pending paint,
-        // and settlement cancels it (see `effectScheduler.clearAll`).
-        scheduleDeferredPaint(store, oldHandleChange);
-      }
-    } else {
-      store.handleChange = oldHandleChange;
-    }
-
-    return returnValue;
-  };
+  const wrapped = (...args: Args): R => runWithUpdates(getHookStore(), () => fn(...args));
 
   return AsyncResource.bind(wrapped);
 }
@@ -146,47 +146,19 @@ function scheduleDeferredPaint(store: HookStore, paint: () => void): void {
   });
 }
 
-type Pointer<Value> = {
-  get(): Value;
-  set(value: Value): void;
-  initialized: boolean;
-};
-export function withPointer<Value, ReturnValue>(
-  cb: (pointer: Pointer<Value>) => ReturnValue,
-): ReturnValue {
-  const store = getStore();
-
-  const { index } = store;
-  const pointer: Pointer<Value> = {
-    get(): Value {
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      return store.hooks[index] as Value;
-    },
-    set(value: Value) {
-      store.hooks[index] = value;
-    },
-    initialized: index in store.hooks,
-  };
-
-  const returnValue = cb(pointer);
-
-  store.index++;
-  return returnValue;
-}
-
 export function handleChange(): void {
-  getStore().handleChange();
+  getHookStore().handleChange();
 }
 
 export const effectScheduler = {
   queue(cb: (readline: InquirerReadline) => void | (() => void)): void {
-    const store = getStore();
+    const store = getHookStore();
     const { index } = store;
 
     store.hooksEffect.push(() => {
       store.hooksCleanup[index]?.();
 
-      const cleanFn = cb(readline());
+      const cleanFn = cb(store.rl);
       if (cleanFn != null && typeof cleanFn !== 'function') {
         throw new ValidationError(
           'useEffect return value must be a cleanup function or nothing.',
@@ -196,21 +168,25 @@ export const effectScheduler = {
     });
   },
   run(): void {
-    const store = getStore();
-    withUpdates(() => {
-      store.hooksEffect.forEach((effect) => {
-        effect();
-      });
-      // Warning: Clean the hooks before exiting the `withUpdates` block.
-      // Failure to do so means an updates would hit the same effects again.
-      store.hooksEffect.length = 0;
-    })();
+    const store = getHookStore();
+    if (store.hooksEffect.length === 0) return;
+
+    runWithUpdates(store, () => {
+      const effects = store.hooksEffect;
+      for (let i = 0; i < effects.length; i++) {
+        effects[i]!();
+      }
+      // Warning: Clean the hooks before exiting the `runWithUpdates` block.
+      // Failure to do so means an update would hit the same effects again.
+      effects.length = 0;
+    });
   },
   clearAll(): void {
-    const store = getStore();
-    store.hooksCleanup.forEach((cleanFn) => {
-      cleanFn?.();
-    });
+    const store = getHookStore();
+    const cleanups = store.hooksCleanup;
+    for (let i = 0; i < cleanups.length; i++) {
+      cleanups[i]?.();
+    }
 
     store.hooksEffect.length = 0;
     store.hooksCleanup.length = 0;

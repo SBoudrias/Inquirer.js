@@ -25,7 +25,10 @@ export function useKeypress(
     const handler = withUpdates((_input: string, event: KeypressEvent) => {
       if (ignore) return;
       try {
-        Promise.resolve(signal.current(event, rl)).catch(fail);
+        const result = signal.current(event, rl);
+        if (result != null && typeof result.then === 'function') {
+          Promise.resolve(result).catch(fail);
+        }
       } catch (error: unknown) {
         fail(error);
       }

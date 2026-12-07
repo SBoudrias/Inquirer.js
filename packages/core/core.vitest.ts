@@ -365,6 +365,34 @@ describe('createPrompt()', () => {
     await expect(answer).resolves.toEqual('updated');
   });
 
+  it('useState: preserves setter identity across re-renders', async () => {
+    const setters = new Set<unknown>();
+    const Prompt = (_config: Record<string, never>, done: (value: number) => void) => {
+      const [count, setCount] = useState(0);
+      setters.add(setCount);
+
+      useKeypress((key: KeypressEvent) => {
+        if (isEnterKey(key)) {
+          done(count);
+        } else {
+          setCount((n) => n + 1);
+        }
+      });
+
+      return `Count: ${count}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events } = await render(prompt, {});
+
+    events.keypress('a');
+    events.keypress('b');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toBe(2);
+    expect(setters.size).toBe(1);
+  });
+
   it('useKeypress: calls the handler once per keypress', async () => {
     const handler = vi.fn();
     const prompt = createPrompt(() => {
@@ -817,6 +845,34 @@ describe('createPrompt()', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('');
+  });
+
+  it('usePrefix() supports unmerged custom theme objects', async () => {
+    const customTheme: Theme = {
+      ...makeTheme(),
+      prefix: { idle: '>', done: '✔' },
+    };
+    const Prompt = (config: { message: string }, done: (value: string) => void) => {
+      const prefix = usePrefix({
+        status: 'idle',
+        theme: customTheme,
+      });
+
+      useKeypress((event: KeypressEvent) => {
+        if (isEnterKey(event)) {
+          done('ok');
+        }
+      });
+
+      return `${prefix} ${config.message}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events, getScreen } = await render(prompt, { message: 'Question' });
+    expect(getScreen()).toBe('> Question');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('ok');
   });
 
   it('allow cleaning the prompt after completion', async () => {
