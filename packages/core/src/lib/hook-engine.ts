@@ -13,7 +13,7 @@ export type Pointer<Value> = {
   readonly index: number;
   readonly initialized: boolean;
   get(): Value;
-  set(value: Value): void;
+  set(value: Value): Value;
 };
 
 class HookPointer<Value = unknown> implements Pointer<Value> {
@@ -30,9 +30,10 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
     return this.value as Value;
   }
 
-  set(value: Value): void {
+  set(value: Value): Value {
     this.value = value;
     this.initialized = true;
+    return value;
   }
 }
 
