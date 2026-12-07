@@ -174,13 +174,6 @@ export function createPrompt<Value, Config>(
       cleanups.add(listenTo(rl, 'close', onReadlineClose));
 
       const startCycle = () => {
-        // Re-renders only happen when the state change; but the readline cursor could
-        // change position and that also requires a re-render (and a manual one because
-        // we mute the streams). We set the listener after the initial workLoop to avoid
-        // a double render if render triggered by a state change sets the cursor to the
-        // right position.
-        cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
-
         let pendingDone: { value: Value } | null = null;
 
         cycle(() => {
@@ -210,9 +203,11 @@ export function createPrompt<Value, Config>(
               );
             }
 
-            const [content, bottomContent] =
-              typeof nextView === 'string' ? [nextView] : nextView;
-            screen.render(content, bottomContent);
+            if (typeof nextView === 'string') {
+              screen.render(nextView);
+            } else {
+              screen.render(nextView[0], nextView[1]);
+            }
 
             effectScheduler.run();
           } catch (error: unknown) {
@@ -226,6 +221,12 @@ export function createPrompt<Value, Config>(
             resolvePrompt(value);
           }
         });
+
+        // Re-renders only happen when state changes, but readline's cursor can
+        // still move on keys like Left/Right and needs a manual update because
+        // output is muted. Register this after the initial cycle so useKeypress
+        // runs first and any state-driven render syncs the cursor before the check.
+        cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
       };
 
       // Proper Readable streams (like process.stdin) may have OS-level buffered

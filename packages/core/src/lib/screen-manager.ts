@@ -23,11 +23,33 @@ export default class ScreenManager {
     rows: number;
     cols: number;
   };
+  private lastLine = '';
+  private lastCursor: number | undefined;
+  private lastColumns: number | undefined;
   private readonly rl: InquirerReadline;
 
   constructor(rl: InquirerReadline) {
     this.rl = rl;
     this.cursorPos = rl.getCursorPos();
+    this.syncCursorSnapshot();
+  }
+
+  private getCursor(): number | undefined {
+    return 'cursor' in this.rl && typeof this.rl.cursor === 'number'
+      ? this.rl.cursor
+      : undefined;
+  }
+
+  private getColumns(): number | undefined {
+    return 'columns' in this.rl.output && typeof this.rl.output.columns === 'number'
+      ? this.rl.output.columns
+      : undefined;
+  }
+
+  private syncCursorSnapshot(): void {
+    this.lastLine = this.rl.line;
+    this.lastCursor = this.getCursor();
+    this.lastColumns = this.getColumns();
   }
 
   write(content: string): void {
@@ -53,6 +75,7 @@ export default class ScreenManager {
 
     // SetPrompt will change cursor position, now we can get correct value
     this.cursorPos = this.rl.getCursorPos();
+    this.syncCursorSnapshot();
 
     const width = readlineWidth();
     const wrapped = wrapContent(content, width);
@@ -110,6 +133,21 @@ export default class ScreenManager {
   }
 
   checkCursorPos(): void {
+    const cursor = this.getCursor();
+    const columns = this.getColumns();
+    if (
+      cursor !== undefined &&
+      cursor === this.lastCursor &&
+      this.rl.line === this.lastLine &&
+      columns === this.lastColumns
+    ) {
+      return;
+    }
+
+    this.lastLine = this.rl.line;
+    this.lastCursor = cursor;
+    this.lastColumns = columns;
+
     const cursorPos = this.rl.getCursorPos();
     if (cursorPos.cols !== this.cursorPos.cols) {
       this.write(cursorTo(cursorPos.cols));
