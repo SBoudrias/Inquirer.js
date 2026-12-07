@@ -365,6 +365,34 @@ describe('createPrompt()', () => {
     await expect(answer).resolves.toEqual('updated');
   });
 
+  it('useState: preserves setter identity across re-renders', async () => {
+    const setters = new Set<unknown>();
+    const Prompt = (_config: Record<string, never>, done: (value: number) => void) => {
+      const [count, setCount] = useState(0);
+      setters.add(setCount);
+
+      useKeypress((key: KeypressEvent) => {
+        if (isEnterKey(key)) {
+          done(count);
+        } else {
+          setCount((n) => n + 1);
+        }
+      });
+
+      return `Count: ${count}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events } = await render(prompt, {});
+
+    events.keypress('a');
+    events.keypress('b');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toBe(2);
+    expect(setters.size).toBe(1);
+  });
+
   it('useKeypress: calls the handler once per keypress', async () => {
     const handler = vi.fn();
     const prompt = createPrompt(() => {

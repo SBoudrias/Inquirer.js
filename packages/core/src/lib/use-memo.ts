@@ -1,6 +1,6 @@
-import { withPointer } from './hook-engine.ts';
+import { getHookStore } from './hook-engine.ts';
 
-type PointerValue<Value> = {
+type MemoSlot<Value> = {
   value: Value;
   dependencies: ReadonlyArray<unknown>;
 };
@@ -9,18 +9,29 @@ export function useMemo<Value>(
   fn: () => Value,
   dependencies: ReadonlyArray<unknown>,
 ): Value {
-  return withPointer<PointerValue<Value>, Value>((pointer) => {
-    const prev = pointer.get();
-    if (
-      !pointer.initialized ||
-      prev.dependencies.length !== dependencies.length ||
-      prev.dependencies.some((dep, i) => dep !== dependencies[i])
-    ) {
-      const value = fn();
-      pointer.set({ value, dependencies });
-      return value;
-    }
+  const store = getHookStore();
+  const { index } = store;
 
-    return prev.value;
-  });
+  if (index < store.hooks.length) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const prev = store.hooks[index] as MemoSlot<Value>;
+    if (prev.dependencies.length === dependencies.length) {
+      let unchanged = true;
+      for (let i = 0; i < dependencies.length; i++) {
+        if (prev.dependencies[i] !== dependencies[i]) {
+          unchanged = false;
+          break;
+        }
+      }
+      if (unchanged) {
+        store.index++;
+        return prev.value;
+      }
+    }
+  }
+
+  const value = fn();
+  store.hooks[index] = { value, dependencies };
+  store.index++;
+  return value;
 }

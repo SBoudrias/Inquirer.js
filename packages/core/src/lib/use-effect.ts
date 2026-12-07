@@ -1,18 +1,27 @@
-import { withPointer, effectScheduler } from './hook-engine.ts';
+import { getHookStore, effectScheduler } from './hook-engine.ts';
 import type { InquirerReadline } from '@inquirer/type';
 
 export function useEffect(
   cb: (rl: InquirerReadline) => void | (() => void),
   depArray: ReadonlyArray<unknown>,
 ): void {
-  withPointer((pointer) => {
-    const oldDeps = pointer.get();
-    const hasChanged =
-      !Array.isArray(oldDeps) || depArray.some((dep, i) => !Object.is(dep, oldDeps[i]));
+  const store = getHookStore();
+  const { index } = store;
 
-    if (hasChanged) {
-      effectScheduler.queue(cb);
+  const oldDeps = index < store.hooks.length ? store.hooks[index] : undefined;
+  let hasChanged = !Array.isArray(oldDeps);
+  if (Array.isArray(oldDeps)) {
+    for (let i = 0; i < depArray.length; i++) {
+      if (!Object.is(depArray[i], oldDeps[i])) {
+        hasChanged = true;
+        break;
+      }
     }
-    pointer.set(depArray);
-  });
+  }
+
+  if (hasChanged) {
+    effectScheduler.queue(cb);
+  }
+  store.hooks[index] = depArray;
+  store.index++;
 }
