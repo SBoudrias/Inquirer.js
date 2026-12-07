@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -71,7 +72,7 @@ export default createPrompt(
       step = 1,
       required = false,
     } = config;
-    const theme = makeTheme(config.theme);
+    const theme = useMemo(() => makeTheme(config.theme), [config.theme]);
     const [status, setStatus] = useState<Status>('idle');
     const [value, setValue] = useState<string>(''); // store the input value as string and convert to number on "Enter"
 

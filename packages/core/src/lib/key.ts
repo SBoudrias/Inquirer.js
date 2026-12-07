@@ -13,17 +13,11 @@ function isKeybinding(value: string): value is Keybinding {
   return keybindingLookup.has(value);
 }
 
-const emptyKeybindings: ReadonlyArray<Keybinding> = [];
-let cachedEnv: string | undefined;
-let cachedKeybindings: ReadonlyArray<Keybinding> = emptyKeybindings;
-
 export function getDefaultKeybindings(): ReadonlyArray<Keybinding> {
   const env = process.env['INQUIRER_KEYBINDINGS'];
-  if (!env) return emptyKeybindings;
-  if (env === cachedEnv) return cachedKeybindings;
+  if (!env) return [];
 
-  cachedEnv = env;
-  cachedKeybindings = Array.from(
+  return Array.from(
     new Set(
       env
         .toLowerCase()
@@ -31,7 +25,6 @@ export function getDefaultKeybindings(): ReadonlyArray<Keybinding> {
         .filter(isKeybinding),
     ),
   );
-  return cachedKeybindings;
 }
 
 export const isUpKey = (

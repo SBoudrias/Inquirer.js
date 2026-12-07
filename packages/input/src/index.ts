@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   useEffect,
@@ -35,7 +36,10 @@ type InputConfig = {
 
 export default createPrompt<string, InputConfig>((config, done) => {
   const { prefill = 'tab' } = config;
-  const theme = makeTheme<InputTheme>(inputTheme, config.theme);
+  const theme = useMemo(
+    () => makeTheme<InputTheme>(inputTheme, config.theme),
+    [config.theme],
+  );
   const [status, setStatus] = useState<Status>('idle');
   // Coerce to string to handle runtime values that may be numbers despite TypeScript types
   // oxlint-disable-next-line typescript/no-unnecessary-type-conversion

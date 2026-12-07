@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -33,7 +34,10 @@ type PasswordConfig = {
 
 export default createPrompt<string, PasswordConfig>((config, done) => {
   const { toggleMask = true, validate = () => true } = config;
-  const theme = makeTheme<PasswordTheme>(passwordTheme, config.theme);
+  const theme = useMemo(
+    () => makeTheme<PasswordTheme>(passwordTheme, config.theme),
+    [config.theme],
+  );
 
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setError] = useState<string>();

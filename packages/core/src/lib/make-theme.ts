@@ -2,12 +2,6 @@ import type { Prettify, PartialDeep } from '@inquirer/type';
 import { getDefaultKeybindings } from './key.ts';
 import { defaultTheme, type Theme } from './theme.ts';
 
-const resolvedThemes = new WeakSet<object>();
-
-export function isResolvedTheme(theme: object): boolean {
-  return resolvedThemes.has(theme);
-}
-
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
 
@@ -54,7 +48,6 @@ export function makeTheme<SpecificTheme extends object>(
     }
   }
 
-  resolvedThemes.add(output);
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return output as Prettify<Theme<SpecificTheme>>;
 }

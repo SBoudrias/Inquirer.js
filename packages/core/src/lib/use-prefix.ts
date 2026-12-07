@@ -1,6 +1,7 @@
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
-import { isResolvedTheme, makeTheme } from './make-theme.ts';
+import { useMemo } from './use-memo.ts';
+import { makeTheme } from './make-theme.ts';
 import { defaultTheme, type Theme, type Status } from './theme.ts';
 
 export function usePrefix({
@@ -12,12 +13,10 @@ export function usePrefix({
 }): string {
   const [showLoader, setShowLoader] = useState(false);
   const [tick, setTick] = useState(0);
-  const { prefix, spinner } =
-    theme === undefined
-      ? defaultTheme
-      : isResolvedTheme(theme)
-        ? theme
-        : makeTheme(theme);
+  const { prefix, spinner } = useMemo(
+    () => (theme === undefined ? defaultTheme : makeTheme(theme)),
+    [theme],
+  );
 
   useEffect((): void | (() => unknown) => {
     if (status === 'loading') {

@@ -2,6 +2,7 @@ import { editAsync, type FileOptions } from '@inquirer/external-editor';
 import {
   createPrompt,
   useEffect,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -46,7 +47,10 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     file: { postfix = config.postfix ?? '.txt', ...fileProps } = {},
     validate = () => true,
   } = config;
-  const theme = makeTheme<EditorTheme>(editorTheme, config.theme);
+  const theme = useMemo(
+    () => makeTheme<EditorTheme>(editorTheme, config.theme),
+    [config.theme],
+  );
 
   const [status, setStatus] = useState<Status>('idle');
   const [value = '', setValue] = useState<string | undefined>(config.default);

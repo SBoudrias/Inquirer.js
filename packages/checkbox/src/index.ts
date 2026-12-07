@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -95,7 +96,10 @@ export default createPrompt(
   <const Value>(config: CheckboxConfig<Value>, done: (value: Array<Value>) => void) => {
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
     const shortcuts = { all: 'a', invert: 'i', ...config.shortcuts };
-    const theme = makeTheme<CheckboxTheme>(checkboxTheme, config.theme);
+    const theme = useMemo(
+      () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
+      [config.theme],
+    );
     const { keybindings } = theme;
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
