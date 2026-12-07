@@ -271,15 +271,19 @@ describe('useListPrompt', () => {
     await expect(mixed.answer).resolves.toBe('b');
   });
 
-  it('renders only viewport items lazily regardless of total choice count', async () => {
-    let renderCalls = 0;
+  it.each([true, false])(
+    'renders only viewport items lazily regardless of total choice count (loop=%s)',
+    async (loop) => {
+      let renderCalls = 0;
 
-    const largePrompt = createPrompt<string, { choices: ReadonlyArray<string> }>(
-      (config, done) => {
+      const largePrompt = createPrompt<
+        string,
+        { choices: ReadonlyArray<string>; loop: boolean }
+      >((config, done) => {
         const { active, page } = useListPrompt({
           choices: config.choices,
           pageSize: 5,
-          loop: true,
+          loop: config.loop,
           renderItem({ item, isActive }) {
             renderCalls += 1;
             if (Separator.isSeparator(item)) return item.separator;
@@ -295,18 +299,23 @@ describe('useListPrompt', () => {
         });
 
         return page;
-      },
-    );
+      });
 
-    const choices = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
-    const { answer, events } = await render(largePrompt, { choices });
+      const choices = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
+      const { answer, events } = await render(largePrompt, { choices, loop });
 
-    renderCalls = 0;
-    events.keypress('down');
-    // Only viewport + pointer-measurement items are rendered, not all 1000.
-    expect(renderCalls).toBeLessThan(20);
+      // Move well past the top page into the middle of the list.
+      for (let i = 0; i < 20; i++) {
+        events.keypress('down');
+      }
 
-    events.keypress('enter');
-    await expect(answer).resolves.toBe('item-1');
-  });
+      renderCalls = 0;
+      events.keypress('down');
+      // Only the 5 viewport items are rendered—no off-screen items.
+      expect(renderCalls).toBe(5);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('item-21');
+    },
+  );
 });
