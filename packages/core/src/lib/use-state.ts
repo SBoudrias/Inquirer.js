@@ -1,5 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
-import { getHookStore, handleChange } from './hook-engine.ts';
+import { getPointer, handleChange } from './hook-engine.ts';
 
 type NotFunction<T> = T extends (...args: never) => unknown ? never : T;
 
@@ -31,12 +31,10 @@ export function useState<Value>(
   defaultValue?: NotFunction<Value> | (() => Value),
 ): [Value | undefined, OptionalSetState<Value | undefined>];
 export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)) {
-  const store = getHookStore();
-  const index = store.nextIndex();
+  const pointer = getPointer<StateSlot<Value>>();
 
-  if (index < store.hooks.length) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const slot = store.hooks[index] as StateSlot<Value>;
+  if (pointer.initialized) {
+    const slot = pointer.get();
     return [slot.value, slot.setState];
   }
 
@@ -59,6 +57,6 @@ export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)
     }),
   };
 
-  store.hooks[index] = slot;
+  pointer.set(slot);
   return [slot.value, slot.setState];
 }

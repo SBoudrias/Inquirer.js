@@ -1,17 +1,15 @@
-import { getHookStore } from './hook-engine.ts';
+import { getPointer } from './hook-engine.ts';
 
 export function useRef<Value>(val: Value): { current: Value };
 export function useRef<Value>(val?: Value): { current: Value | undefined };
 export function useRef<Value>(val: Value): { current: Value } {
-  const store = getHookStore();
-  const index = store.nextIndex();
+  const pointer = getPointer<{ current: Value }>();
 
-  if (index < store.hooks.length) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return store.hooks[index] as { current: Value };
+  if (pointer.initialized) {
+    return pointer.get();
   }
 
   const ref = { current: val };
-  store.hooks[index] = ref;
+  pointer.set(ref);
   return ref;
 }

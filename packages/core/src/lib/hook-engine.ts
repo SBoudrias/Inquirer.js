@@ -9,16 +9,39 @@ import { HookError, ValidationError } from './errors.ts';
 // must never be held hostage by a mocked clock.
 const nativeQueueMicrotask = globalThis.queueMicrotask;
 
-export type HookStore = {
-  rl: InquirerReadline;
-  hooks: unknown[];
-  nextIndex: () => number;
+export type Pointer<Value> = {
+  readonly index: number;
+  readonly initialized: boolean;
+  get(): Value;
+  set(value: Value): void;
 };
 
-type InternalHookStore = HookStore & {
+class HookPointer<Value = unknown> implements Pointer<Value> {
+  readonly index: number;
+  initialized = false;
+  private value: Value | undefined;
+
+  constructor(index: number) {
+    this.index = index;
+  }
+
+  get(): Value {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return this.value as Value;
+  }
+
+  set(value: Value): void {
+    this.value = value;
+    this.initialized = true;
+  }
+}
+
+type HookStore = {
+  rl: InquirerReadline;
+  hooks: Array<HookPointer>;
   hooksCleanup: Array<void | (() => void)>;
   hooksEffect: Array<() => void>;
-  resetIndex: () => void;
+  index: number;
   handleChange: () => void;
   // A paint deferred because it couldn't run inside the flush that wanted it
   // (see `withUpdates`). `null` when none is pending. Cleared when the prompt
@@ -27,19 +50,15 @@ type InternalHookStore = HookStore & {
   deferredPaint: (() => void) | null;
 };
 
-const hookStorage = new AsyncLocalStorage<InternalHookStore>();
+const hookStorage = new AsyncLocalStorage<HookStore>();
 
-function createStore(rl: InquirerReadline): InternalHookStore {
-  let index = 0;
+function createStore(rl: InquirerReadline): HookStore {
   return {
     rl,
     hooks: [],
     hooksCleanup: [],
     hooksEffect: [],
-    nextIndex: () => index++,
-    resetIndex: () => {
-      index = 0;
-    },
+    index: 0,
     handleChange() {},
     deferredPaint: null,
   };
@@ -54,7 +73,7 @@ export function withHooks<T>(
 
   function cycle(render: () => void) {
     store.handleChange = () => {
-      store.resetIndex();
+      store.index = 0;
       render();
     };
 
@@ -65,7 +84,7 @@ export function withHooks<T>(
 }
 
 // Safe getStore utility that'll return the store or throw if undefined.
-function getInternalStore(): InternalHookStore {
+function getStore(): HookStore {
   const store = hookStorage.getStore();
   if (!store) {
     throw new HookError(
@@ -75,8 +94,16 @@ function getInternalStore(): InternalHookStore {
   return store;
 }
 
-export function getHookStore(): HookStore {
-  return getInternalStore();
+export function getPointer<Value>(): Pointer<Value> {
+  const store = getStore();
+  const index = store.index++;
+  let pointer = store.hooks[index];
+  if (pointer === undefined) {
+    pointer = new HookPointer(index);
+    store.hooks[index] = pointer;
+  }
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return pointer as Pointer<Value>;
 }
 
 export function depsEqual(
@@ -91,10 +118,10 @@ export function depsEqual(
 }
 
 export function readline(): InquirerReadline {
-  return getInternalStore().rl;
+  return getStore().rl;
 }
 
-function runWithUpdates<R>(store: InternalHookStore, fn: () => R): R {
+function runWithUpdates<R>(store: HookStore, fn: () => R): R {
   let shouldUpdate = false as boolean;
   const oldHandleChange = store.handleChange;
   store.handleChange = () => {
@@ -149,8 +176,7 @@ function runWithUpdates<R>(store: InternalHookStore, fn: () => R): R {
 export function withUpdates<Args extends unknown[], R>(
   fn: (...args: Args) => R,
 ): (...args: Args) => R {
-  const wrapped = (...args: Args): R =>
-    runWithUpdates(getInternalStore(), () => fn(...args));
+  const wrapped = (...args: Args): R => runWithUpdates(getStore(), () => fn(...args));
 
   return AsyncResource.bind(wrapped);
 }
@@ -158,7 +184,7 @@ export function withUpdates<Args extends unknown[], R>(
 // Schedule the single pending deferred paint of a store. Only one is ever
 // needed: the paint renders the current state, so a newer request never has
 // to queue a second one — keeping the slot filled is enough.
-function scheduleDeferredPaint(store: InternalHookStore, paint: () => void): void {
+function scheduleDeferredPaint(store: HookStore, paint: () => void): void {
   if (store.deferredPaint !== null) return;
   store.deferredPaint = AsyncResource.bind(paint);
   nativeQueueMicrotask(() => {
@@ -170,12 +196,12 @@ function scheduleDeferredPaint(store: InternalHookStore, paint: () => void): voi
 }
 
 export function handleChange(): void {
-  getInternalStore().handleChange();
+  getStore().handleChange();
 }
 
 export const effectScheduler = {
   queue(index: number, cb: (readline: InquirerReadline) => void | (() => void)): void {
-    const store = getInternalStore();
+    const store = getStore();
 
     store.hooksEffect.push(() => {
       store.hooksCleanup[index]?.();
@@ -190,7 +216,7 @@ export const effectScheduler = {
     });
   },
   run(): void {
-    const store = getInternalStore();
+    const store = getStore();
     if (store.hooksEffect.length === 0) return;
 
     runWithUpdates(store, () => {
@@ -204,7 +230,7 @@ export const effectScheduler = {
     });
   },
   clearAll(): void {
-    const store = getInternalStore();
+    const store = getStore();
     const cleanups = store.hooksCleanup;
     for (let i = 0; i < cleanups.length; i++) {
       cleanups[i]?.();

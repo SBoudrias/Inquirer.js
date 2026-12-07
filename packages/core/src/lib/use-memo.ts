@@ -1,4 +1,4 @@
-import { depsEqual, getHookStore } from './hook-engine.ts';
+import { depsEqual, getPointer } from './hook-engine.ts';
 
 type MemoSlot<Value> = {
   value: Value;
@@ -9,18 +9,16 @@ export function useMemo<Value>(
   fn: () => Value,
   dependencies: ReadonlyArray<unknown>,
 ): Value {
-  const store = getHookStore();
-  const index = store.nextIndex();
+  const pointer = getPointer<MemoSlot<Value>>();
 
-  if (index < store.hooks.length) {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    const prev = store.hooks[index] as MemoSlot<Value>;
+  if (pointer.initialized) {
+    const prev = pointer.get();
     if (depsEqual(prev.dependencies, dependencies)) {
       return prev.value;
     }
   }
 
   const value = fn();
-  store.hooks[index] = { value, dependencies };
+  pointer.set({ value, dependencies });
   return value;
 }
