@@ -9,10 +9,7 @@ type SetState<Value> = (newValue: NotFunction<Value> | Reducer<Value>) => void;
 
 type OptionalSetState<Value> = (newValue?: NotFunction<Value> | Reducer<Value>) => void;
 
-type StateSlot<Value> = {
-  value: Value;
-  setState: SetState<Value>;
-};
+type StateSlot<Value> = [Value, SetState<Value>];
 
 function isFactory<V>(value: NotFunction<V> | (() => V)): value is () => V {
   return typeof value === 'function';
@@ -34,29 +31,25 @@ export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)
   const pointer = getPointer<StateSlot<Value>>();
 
   if (pointer.initialized) {
-    const slot = pointer.get();
-    return [slot.value, slot.setState];
+    return pointer.get();
   }
 
   const value = isFactory(defaultValue) ? defaultValue() : defaultValue;
-  const slot: StateSlot<Value> = {
+  const slot: StateSlot<Value> = [
     value,
-    setState: AsyncResource.bind(function setState(
-      newValue: NotFunction<Value> | Reducer<Value>,
-    ) {
-      const currentValue = slot.value;
+    AsyncResource.bind(function setState(newValue: NotFunction<Value> | Reducer<Value>) {
+      const currentValue = slot[0];
       const nextValue = isReducer(newValue) ? newValue(currentValue) : newValue;
 
       // Noop if the value is still the same.
       if (!Object.is(currentValue, nextValue)) {
-        slot.value = nextValue;
+        slot[0] = nextValue;
 
         // Trigger re-render
         handleChange();
       }
     }),
-  };
+  ];
 
-  pointer.set(slot);
-  return [slot.value, slot.setState];
+  return pointer.set(slot);
 }

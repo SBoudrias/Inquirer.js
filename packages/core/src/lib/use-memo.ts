@@ -12,10 +12,14 @@ export function useMemo<Value>(
   const pointer = getPointer<MemoSlot<Value>>();
 
   if (pointer.initialized) {
-    const prev = pointer.get();
-    if (depsEqual(prev.dependencies, dependencies)) {
-      return prev.value;
+    const slot = pointer.get();
+    if (depsEqual(slot.dependencies, dependencies)) {
+      return slot.value;
     }
+    const value = fn();
+    slot.value = value;
+    slot.dependencies = dependencies;
+    return value;
   }
 
   const value = fn();

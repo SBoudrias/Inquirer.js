@@ -221,20 +221,18 @@ export const effectScheduler = {
     if (store.hooksEffect.length === 0) return;
 
     runWithUpdates(store, () => {
-      const effects = store.hooksEffect;
-      for (let i = 0; i < effects.length; i++) {
-        effects[i]!();
+      for (const effect of store.hooksEffect) {
+        effect();
       }
       // Warning: Clean the hooks before exiting the `runWithUpdates` block.
       // Failure to do so means an update would hit the same effects again.
-      effects.length = 0;
+      store.hooksEffect.length = 0;
     });
   },
   clearAll(): void {
     const store = getStore();
-    const cleanups = store.hooksCleanup;
-    for (let i = 0; i < cleanups.length; i++) {
-      cleanups[i]?.();
+    for (const cleanFn of store.hooksCleanup) {
+      cleanFn?.();
     }
 
     store.hooksEffect.length = 0;
