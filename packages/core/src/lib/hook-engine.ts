@@ -9,6 +9,8 @@ import { HookError, ValidationError } from './errors.ts';
 // must never be held hostage by a mocked clock.
 const nativeQueueMicrotask = globalThis.queueMicrotask;
 
+const UNINITIALIZED = Symbol('uninitialized');
+
 export type Pointer<Value> = {
   readonly index: number;
   readonly initialized: boolean;
@@ -18,21 +20,25 @@ export type Pointer<Value> = {
 
 class HookPointer<Value = unknown> implements Pointer<Value> {
   readonly index: number;
-  initialized = false;
-  private value: Value | undefined;
+  private value: Value | typeof UNINITIALIZED = UNINITIALIZED;
 
   constructor(index: number) {
     this.index = index;
   }
 
+  get initialized(): boolean {
+    return this.value !== UNINITIALIZED;
+  }
+
   get(): Value {
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    return this.value as Value;
+    if (this.value === UNINITIALIZED) {
+      throw new HookError('[Inquirer] Hook pointer accessed before initialization');
+    }
+    return this.value;
   }
 
   set(value: Value): Value {
     this.value = value;
-    this.initialized = true;
     return value;
   }
 }
