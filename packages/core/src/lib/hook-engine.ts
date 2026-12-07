@@ -9,12 +9,16 @@ import { HookError, ValidationError } from './errors.ts';
 // must never be held hostage by a mocked clock.
 const nativeQueueMicrotask = globalThis.queueMicrotask;
 
-type HookStore = {
+export type HookStore = {
   rl: InquirerReadline;
   hooks: unknown[];
+  nextIndex: () => number;
+};
+
+type InternalHookStore = HookStore & {
   hooksCleanup: Array<void | (() => void)>;
   hooksEffect: Array<() => void>;
-  index: number;
+  resetIndex: () => void;
   handleChange: () => void;
   // A paint deferred because it couldn't run inside the flush that wanted it
   // (see `withUpdates`). `null` when none is pending. Cleared when the prompt
@@ -23,19 +27,22 @@ type HookStore = {
   deferredPaint: (() => void) | null;
 };
 
-const hookStorage = new AsyncLocalStorage<HookStore>();
+const hookStorage = new AsyncLocalStorage<InternalHookStore>();
 
-function createStore(rl: InquirerReadline) {
-  const store: HookStore = {
+function createStore(rl: InquirerReadline): InternalHookStore {
+  let index = 0;
+  return {
     rl,
     hooks: [],
     hooksCleanup: [],
     hooksEffect: [],
-    index: 0,
+    nextIndex: () => index++,
+    resetIndex: () => {
+      index = 0;
+    },
     handleChange() {},
     deferredPaint: null,
   };
-  return store;
 }
 
 // Run callback in with the hook engine setup.
@@ -47,7 +54,7 @@ export function withHooks<T>(
 
   function cycle(render: () => void) {
     store.handleChange = () => {
-      store.index = 0;
+      store.resetIndex();
       render();
     };
 
@@ -58,7 +65,7 @@ export function withHooks<T>(
 }
 
 // Safe getStore utility that'll return the store or throw if undefined.
-export function getHookStore(): HookStore {
+function getInternalStore(): InternalHookStore {
   const store = hookStorage.getStore();
   if (!store) {
     throw new HookError(
@@ -68,11 +75,26 @@ export function getHookStore(): HookStore {
   return store;
 }
 
-export function readline(): InquirerReadline {
-  return getHookStore().rl;
+export function getHookStore(): HookStore {
+  return getInternalStore();
 }
 
-function runWithUpdates<R>(store: HookStore, fn: () => R): R {
+export function depsEqual(
+  prev: ReadonlyArray<unknown>,
+  next: ReadonlyArray<unknown>,
+): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    if (!Object.is(prev[i], next[i])) return false;
+  }
+  return true;
+}
+
+export function readline(): InquirerReadline {
+  return getInternalStore().rl;
+}
+
+function runWithUpdates<R>(store: InternalHookStore, fn: () => R): R {
   let shouldUpdate = false as boolean;
   const oldHandleChange = store.handleChange;
   store.handleChange = () => {
@@ -127,7 +149,8 @@ function runWithUpdates<R>(store: HookStore, fn: () => R): R {
 export function withUpdates<Args extends unknown[], R>(
   fn: (...args: Args) => R,
 ): (...args: Args) => R {
-  const wrapped = (...args: Args): R => runWithUpdates(getHookStore(), () => fn(...args));
+  const wrapped = (...args: Args): R =>
+    runWithUpdates(getInternalStore(), () => fn(...args));
 
   return AsyncResource.bind(wrapped);
 }
@@ -135,7 +158,7 @@ export function withUpdates<Args extends unknown[], R>(
 // Schedule the single pending deferred paint of a store. Only one is ever
 // needed: the paint renders the current state, so a newer request never has
 // to queue a second one — keeping the slot filled is enough.
-function scheduleDeferredPaint(store: HookStore, paint: () => void): void {
+function scheduleDeferredPaint(store: InternalHookStore, paint: () => void): void {
   if (store.deferredPaint !== null) return;
   store.deferredPaint = AsyncResource.bind(paint);
   nativeQueueMicrotask(() => {
@@ -147,13 +170,12 @@ function scheduleDeferredPaint(store: HookStore, paint: () => void): void {
 }
 
 export function handleChange(): void {
-  getHookStore().handleChange();
+  getInternalStore().handleChange();
 }
 
 export const effectScheduler = {
-  queue(cb: (readline: InquirerReadline) => void | (() => void)): void {
-    const store = getHookStore();
-    const { index } = store;
+  queue(index: number, cb: (readline: InquirerReadline) => void | (() => void)): void {
+    const store = getInternalStore();
 
     store.hooksEffect.push(() => {
       store.hooksCleanup[index]?.();
@@ -168,7 +190,7 @@ export const effectScheduler = {
     });
   },
   run(): void {
-    const store = getHookStore();
+    const store = getInternalStore();
     if (store.hooksEffect.length === 0) return;
 
     runWithUpdates(store, () => {
@@ -182,7 +204,7 @@ export const effectScheduler = {
     });
   },
   clearAll(): void {
-    const store = getHookStore();
+    const store = getInternalStore();
     const cleanups = store.hooksCleanup;
     for (let i = 0; i < cleanups.length; i++) {
       cleanups[i]?.();

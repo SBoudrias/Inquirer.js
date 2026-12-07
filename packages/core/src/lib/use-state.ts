@@ -32,12 +32,11 @@ export function useState<Value>(
 ): [Value | undefined, OptionalSetState<Value | undefined>];
 export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)) {
   const store = getHookStore();
-  const { index } = store;
+  const index = store.nextIndex();
 
   if (index < store.hooks.length) {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion
     const slot = store.hooks[index] as StateSlot<Value>;
-    store.index++;
     return [slot.value, slot.setState];
   }
 
@@ -61,6 +60,5 @@ export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)
   };
 
   store.hooks[index] = slot;
-  store.index++;
   return [slot.value, slot.setState];
 }
