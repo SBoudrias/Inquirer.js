@@ -576,6 +576,21 @@ describe('rawlist prompt', () => {
       await expect(answer).resolves.toEqual('bacon');
     });
 
+    it('throws if all choices are disabled', async () => {
+      const { answer } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: [
+          { name: 'Ham', value: 'ham', disabled: true },
+          new Separator(),
+          { name: 'Pineapple', value: 'pineapple', disabled: 'Sold out' },
+        ],
+      });
+
+      await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+        `[ValidationError: [rawlist prompt] No selectable choices. All choices are disabled.]`,
+      );
+    });
+
     it('ignores a default value pointing at a disabled choice', async () => {
       const { answer, events, getScreen } = await render(rawlist, {
         message: 'Select a topping',
