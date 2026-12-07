@@ -1,9 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
-// Measures wide characters for the right-edge check below; it is the same
-// package fast-wrap-ansi measures with internally, and both must stay on the
-// same major so a wrapped row is never judged one column off by one side.
-import stringWidth from 'fast-string-width';
-import { breakLines, readlineWidth, wrapContent } from './utils.ts';
+import { readlineWidth, wrapContent } from './utils.ts';
 import {
   cursorDown,
   cursorLeft,
@@ -14,8 +10,10 @@ import {
 } from '@inquirer/ansi';
 import type { InquirerReadline } from '@inquirer/type';
 
-const height = (content: string): number => content.split('\n').length;
-const lastLine = (content: string): string => content.split('\n').pop() ?? '';
+const lastLine = (content: string): string => {
+  const idx = content.lastIndexOf('\n');
+  return idx === -1 ? content : content.slice(idx + 1);
+};
 
 export default class ScreenManager {
   // These variables are keeping information to allow correct prompt re-rendering
@@ -59,11 +57,19 @@ export default class ScreenManager {
     const width = readlineWidth();
     const wrapped = wrapContent(content, width);
     content = wrapped.text;
-    bottomContent = breakLines(bottomContent, width);
-    const lastRowWidth = stringWidth(stripVTControlCharacters(wrapped.lastRow));
+
+    let bottomRows = 0;
+    if (bottomContent) {
+      const wrappedBottom = wrapContent(bottomContent, width);
+      bottomContent = wrappedBottom.text;
+      if (bottomContent) {
+        bottomRows = wrappedBottom.totalRows;
+      }
+    }
+
     // `>=` rather than `===` so a degenerate 1-column terminal (where every
     // row is the full width) still inserts the extra line.
-    const atRightEdge = lastRowWidth >= width;
+    const atRightEdge = wrapped.lastRowWidth >= width;
 
     // Manually insert an extra line if we're at the end of the line.
     // This prevent the cursor from appearing at the beginning of the
@@ -71,7 +77,8 @@ export default class ScreenManager {
     // `0 % width === 0` behavior for an empty or ANSI-only prompt line,
     // where `atRightEdge` alone would be false but a line break is still
     // needed before the bottom content.
-    if (atRightEdge || rawPromptLine.length === 0) {
+    const addedTrailingNewline = atRightEdge || rawPromptLine.length === 0;
+    if (addedTrailingNewline) {
       content += '\n';
     }
 
@@ -85,8 +92,7 @@ export default class ScreenManager {
     // content in order to correctly cleanup and re-render.
     const promptLineUpDiff =
       wrapped.finalLineRows - 1 + Number(atRightEdge) - this.cursorPos.rows;
-    const bottomContentHeight =
-      promptLineUpDiff + (bottomContent ? height(bottomContent) : 0);
+    const bottomContentHeight = promptLineUpDiff + bottomRows;
 
     // Return cursor to the input position (on top of the bottomContent)
     if (bottomContentHeight > 0) output += cursorUp(bottomContentHeight);
@@ -100,7 +106,7 @@ export default class ScreenManager {
     this.write(cursorDown(this.extraLinesUnderPrompt) + eraseLines(this.height) + output);
 
     this.extraLinesUnderPrompt = bottomContentHeight;
-    this.height = height(output);
+    this.height = wrapped.totalRows + Number(addedTrailingNewline) + bottomRows;
   }
 
   checkCursorPos(): void {
