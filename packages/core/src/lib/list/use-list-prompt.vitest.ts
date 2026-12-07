@@ -3,6 +3,7 @@ import { render } from '@inquirer/testing';
 import {
   createPrompt,
   useKeypress,
+  useRef,
   useState,
   isDownKey,
   isEnterKey,
@@ -318,4 +319,87 @@ describe('useListPrompt', () => {
       await expect(answer).resolves.toBe('item-21');
     },
   );
+
+  it('supports `in` checks, stable unbound methods, and ignores stale handles after source replacement', async () => {
+    const resultPrompt = createPrompt<
+      {
+        hasName: boolean;
+        hasDescBefore: boolean;
+        hasDescAfter: boolean;
+        sameMethodRef: boolean;
+        isPlainProto: boolean;
+        staleNextIsSelf: boolean;
+        finalValue: string | undefined;
+      },
+      Record<string, never>
+    >((_config, done) => {
+      const [batch, setBatch] = useState<ReadonlyArray<string>>(['a', 'b']);
+      const { choices, active, page } = useListPrompt({
+        choices: batch,
+        pageSize: 5,
+        renderItem({ item }) {
+          return Separator.isSeparator(item) ? item.separator : item.name;
+        },
+      });
+      const staleRef = useRef<typeof active>();
+
+      const [first] = choices;
+      if (first && batch[0] === 'a') {
+        staleRef.current = first;
+      }
+
+      useKeypress((key) => {
+        if (key.name === 'r') {
+          setBatch(['x', 'y']);
+        } else if (isEnterKey(key) && active) {
+          const hasName = 'name' in active;
+          const hasDescBefore = 'description' in active;
+          active.update({ description: 'added' });
+          const hasDescAfter = 'description' in active;
+          const { setActive: detachedSetActive, next: detachedNext } = active;
+          const sameMethodRef = active.setActive === detachedSetActive;
+          const isPlainProto = Object.getPrototypeOf(active) === Object.prototype;
+
+          // Detached method calls work without `this` binding
+          detachedNext().setActive();
+          detachedSetActive();
+
+          // Stale handle from the previous choices array is ignored
+          const stale = staleRef.current;
+          let staleNextIsSelf = false;
+          if (stale) {
+            stale.update({ name: 'mutated' });
+            stale.setActive();
+            staleNextIsSelf = stale.next() === stale;
+          }
+
+          done({
+            hasName,
+            hasDescBefore,
+            hasDescAfter,
+            sameMethodRef,
+            isPlainProto,
+            staleNextIsSelf,
+            finalValue: active.value,
+          });
+        }
+      });
+
+      return page;
+    });
+
+    const { answer, events } = await render(resultPrompt, {});
+    events.keypress('r');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual({
+      hasName: true,
+      hasDescBefore: false,
+      hasDescAfter: true,
+      sameMethodRef: true,
+      isPlainProto: true,
+      staleNextIsSelf: true,
+      finalValue: 'x',
+    });
+  });
 });

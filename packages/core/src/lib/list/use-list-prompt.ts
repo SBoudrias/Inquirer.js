@@ -4,7 +4,7 @@ import { useRef } from '../use-ref.ts';
 import { useState } from '../use-state.ts';
 import { usePagination } from './use-pagination.ts';
 
-const choiceKey = Symbol('inquirer.choiceKey');
+const choiceSlotKey = Symbol('inquirer.choiceSlot');
 
 export type Choice<Value> = {
   value: Value;
@@ -105,13 +105,42 @@ type ListPromptHandle<Value, Extra extends object> = {
 };
 
 type ListContext<Value, Extra extends object> = {
-  items: ReadonlyArray<ListChoice<Value, Extra> | Separator>;
-  indexByKey: Map<symbol, number>;
-  targetByKey: Map<symbol, ChoiceData<Value, Extra>>;
-  proxyByKey: Map<symbol, ListChoice<Value, Extra>>;
+  store: ListStoreBase<Value, Extra> | undefined;
   loop: boolean;
-  setActiveByKey: (key: symbol) => void;
-  updateByKey: (key: symbol, patch: Partial<ChoiceData<Value, Extra>>) => void;
+  setActiveSlot: (slot: ChoiceSlot<Value, Extra>) => void;
+  updateSlot: (
+    slot: ChoiceSlot<Value, Extra>,
+    patch: Partial<ChoiceData<Value, Extra>>,
+  ) => void;
+};
+
+type ListStoreBase<Value, Extra extends object> = {
+  ctx: ListContext<Value, Extra>;
+  items: Array<ListChoice<Value, Extra> | Separator>;
+  slots: Array<ChoiceSlot<Value, Extra> | undefined>;
+  choices: Array<ListChoice<Value, Extra>>;
+  choiceIndexByItemIndex: number[];
+};
+
+type ChoiceMethods<Value, Extra extends object> = {
+  isSelectable: () => boolean;
+  next: () => ListChoice<Value, Extra>;
+  prev: () => ListChoice<Value, Extra>;
+  setActive: () => void;
+  update: (patch: Partial<ChoiceData<Value, Extra>>) => void;
+  toData: () => ChoiceData<Value, Extra>;
+};
+
+type ChoiceSlot<Value, Extra extends object> = {
+  store: ListStoreBase<Value, Extra>;
+  index: number;
+  data: ChoiceData<Value, Extra>;
+  proxy: ListChoice<Value, Extra> | undefined;
+  methods: ChoiceMethods<Value, Extra> | undefined;
+};
+
+type ChoiceProxyTarget = {
+  [choiceSlotKey]: ChoiceSlot<unknown, object>;
 };
 
 function isChoiceObject<Value, C extends { value: Value }>(
@@ -120,19 +149,14 @@ function isChoiceObject<Value, C extends { value: Value }>(
   return typeof choice === 'object' && choice !== null && 'value' in choice;
 }
 
-function toBaseData<Value, C extends Choice<Value>>(
-  input: Value | C,
-): { data: NormalizedChoice<Value>; raw: C | undefined } {
-  if (!isChoiceObject<Value, C>(input)) {
+function toBaseData<Value>(input: Value | Choice<Value>): NormalizedChoice<Value> {
+  if (!isChoiceObject<Value, Choice<Value>>(input)) {
     const name = String(input);
     return {
-      data: {
-        value: input,
-        name,
-        short: name,
-        disabled: false,
-      },
-      raw: undefined,
+      value: input,
+      name,
+      short: name,
+      disabled: false,
     };
   }
 
@@ -148,126 +172,173 @@ function toBaseData<Value, C extends Choice<Value>>(
     data.description = input.description;
   }
 
-  return { data, raw: input };
+  return data;
 }
 
-function getChoiceKey(item: object): symbol | undefined {
-  const value: unknown = Reflect.get(item, choiceKey);
-  return typeof value === 'symbol' ? value : undefined;
+function getChoiceSlot<Value, Extra extends object>(
+  item: ListChoice<Value, Extra>,
+): ChoiceSlot<Value, Extra> | undefined {
+  const value: unknown = Reflect.get(item, choiceSlotKey);
+  if (typeof value === 'object' && value !== null) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    return value as ChoiceSlot<Value, Extra>;
+  }
+  return undefined;
+}
+
+function findFirstSelectableSlot<Value, Extra extends object>(
+  slots: ReadonlyArray<ChoiceSlot<Value, Extra> | undefined>,
+): ChoiceSlot<Value, Extra> | undefined {
+  for (const slot of slots) {
+    if (slot !== undefined && !slot.data.disabled) {
+      return slot;
+    }
+  }
+  return undefined;
 }
 
 function stepFrom<Value, Extra extends object>(
-  ctx: ListContext<Value, Extra>,
-  id: symbol,
+  slot: ChoiceSlot<Value, Extra>,
   direction: -1 | 1,
 ): ListChoice<Value, Extra> {
-  const { items, indexByKey, proxyByKey, loop } = ctx;
-  const current = indexByKey.get(id) ?? -1;
-  const fallback = proxyByKey.get(id)!;
-  const { length } = items;
-  if (length === 0 || current === -1) return fallback;
+  const { store, index: current } = slot;
+  const fallback = slot.proxy!;
+  const { slots, ctx } = store;
+  if (ctx.store !== store) return fallback;
 
-  const isNavigable = (
-    item: ListChoice<Value, Extra> | Separator | undefined,
-  ): item is ListChoice<Value, Extra> =>
-    item != null && !Separator.isSeparator(item) && item.isSelectable();
+  const { length } = slots;
+  if (length === 0) return fallback;
 
-  if (loop) {
-    let next = (((current + direction) % length) + length) % length;
+  if (ctx.loop) {
+    let next = current + direction;
+    if (next < 0) next = length - 1;
+    else if (next >= length) next = 0;
+
     for (let i = 0; i < length; i++) {
-      const candidate = items[next];
-      if (isNavigable(candidate)) return candidate;
-      next = (((next + direction) % length) + length) % length;
+      const candidate = slots[next];
+      if (candidate !== undefined && !candidate.data.disabled) {
+        return candidate.proxy!;
+      }
+      next += direction;
+      if (next < 0) next = length - 1;
+      else if (next >= length) next = 0;
     }
     return fallback;
   }
 
   for (let next = current + direction; next >= 0 && next < length; next += direction) {
-    const candidate = items[next];
-    if (isNavigable(candidate)) return candidate;
+    const candidate = slots[next];
+    if (candidate !== undefined && !candidate.data.disabled) {
+      return candidate.proxy!;
+    }
   }
 
   return fallback;
 }
 
+function getChoiceMethods<Value, Extra extends object>(
+  slot: ChoiceSlot<Value, Extra>,
+): ChoiceMethods<Value, Extra> {
+  let { methods } = slot;
+  if (methods === undefined) {
+    methods = {
+      isSelectable: () => !slot.data.disabled,
+      next: () => stepFrom(slot, 1),
+      prev: () => stepFrom(slot, -1),
+      setActive: () => {
+        slot.store.ctx.setActiveSlot(slot);
+      },
+      update: (patch) => {
+        slot.store.ctx.updateSlot(slot, patch);
+      },
+      toData: () => ({ ...slot.data }),
+    };
+    slot.methods = methods;
+  }
+  return methods;
+}
+
+const READONLY_ERROR =
+  'Choices are read-only; use choice.update(patch) to modify a choice.';
+
 /**
- * Wrap a plain normalized choice data object in a read-only Proxy.
+ * Shared read-only Proxy handler for all choice handles.
  *
  * - `Object.keys`, `Object.getOwnPropertySymbols`, `JSON.stringify`, and
- *   Vitest `toEqual` see only the plain underlying data target.
+ *   Vitest `toEqual` see only the plain underlying `slot.data`.
  * - `get` serves virtual members (`isSelectable`, `next`, `prev`,
- *   `setActive`, `update`, `toData`) and reads live data from the registry.
+ *   `setActive`, `update`, `toData`) lazily and reads live data from `slot.data`.
  * - `set`, `defineProperty`, and `deleteProperty` reject direct mutation.
  */
-function createChoiceProxy<Value, Extra extends object>(
-  id: symbol,
-  target: ChoiceData<Value, Extra>,
-  ctx: ListContext<Value, Extra>,
-): ListChoice<Value, Extra> {
-  const liveTarget = (): ChoiceData<Value, Extra> => ctx.targetByKey.get(id) ?? target;
-
-  const isSelectable = (): boolean => !liveTarget().disabled;
-  const next = (): ListChoice<Value, Extra> => stepFrom(ctx, id, 1);
-  const prev = (): ListChoice<Value, Extra> => stepFrom(ctx, id, -1);
-  const setActive = (): void => {
-    ctx.setActiveByKey(id);
-  };
-  const update = (patch: Partial<ChoiceData<Value, Extra>>): void => {
-    ctx.updateByKey(id, patch);
-  };
-  const toData = (): ChoiceData<Value, Extra> => ({ ...liveTarget() });
-
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return new Proxy(target, {
-    get(_t, prop, receiver) {
-      if (prop === choiceKey) return id;
-      if (prop === 'isSelectable') return isSelectable;
-      if (prop === 'next') return next;
-      if (prop === 'prev') return prev;
-      if (prop === 'setActive') return setActive;
-      if (prop === 'update') return update;
-      if (prop === 'toData') return toData;
-      return Reflect.get(liveTarget(), prop, receiver);
-    },
-    ownKeys() {
-      return Reflect.ownKeys(liveTarget());
-    },
-    getOwnPropertyDescriptor(_t, prop) {
-      return Reflect.getOwnPropertyDescriptor(liveTarget(), prop);
-    },
-    set() {
-      throw new TypeError(
-        'Choices are read-only; use choice.update(patch) to modify a choice.',
-      );
-    },
-    defineProperty() {
-      throw new TypeError(
-        'Choices are read-only; use choice.update(patch) to modify a choice.',
-      );
-    },
-    deleteProperty() {
-      throw new TypeError(
-        'Choices are read-only; use choice.update(patch) to modify a choice.',
-      );
-    },
-  }) as unknown as ListChoice<Value, Extra>;
-}
-
-type ListStore<InputChoice extends Choice<unknown>, Extra extends object> = {
-  source: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>;
-  items: Array<ListChoice<InputChoice['value'], Extra> | Separator>;
-  choices: Array<ListChoice<InputChoice['value'], Extra>>;
-  choiceIndexByItemIndex: number[];
-  indexByKey: Map<symbol, number>;
-  targetByKey: Map<symbol, ChoiceData<InputChoice['value'], Extra>>;
-  proxyByKey: Map<symbol, ListChoice<InputChoice['value'], Extra>>;
+const choiceProxyHandler: ProxyHandler<ChoiceProxyTarget> = {
+  get(target, prop, receiver): unknown {
+    const slot = target[choiceSlotKey];
+    if (prop === choiceSlotKey) return slot;
+    if (
+      prop === 'isSelectable' ||
+      prop === 'next' ||
+      prop === 'prev' ||
+      prop === 'setActive' ||
+      prop === 'update' ||
+      prop === 'toData'
+    ) {
+      return getChoiceMethods(slot)[prop];
+    }
+    const value: unknown = Reflect.get(slot.data, prop, receiver);
+    return value;
+  },
+  has(target, prop) {
+    return prop in target[choiceSlotKey].data;
+  },
+  ownKeys(target) {
+    return Reflect.ownKeys(target[choiceSlotKey].data);
+  },
+  getOwnPropertyDescriptor(target, prop) {
+    return Reflect.getOwnPropertyDescriptor(target[choiceSlotKey].data, prop);
+  },
+  set() {
+    throw new TypeError(READONLY_ERROR);
+  },
+  defineProperty() {
+    throw new TypeError(READONLY_ERROR);
+  },
+  deleteProperty() {
+    throw new TypeError(READONLY_ERROR);
+  },
 };
 
-function isSelectableChoice<Value, Extra extends object>(
-  item: ListChoice<Value, Extra>,
-): boolean {
-  return item.isSelectable();
+function createChoiceProxy<Value, Extra extends object>(
+  store: ListStoreBase<Value, Extra>,
+  index: number,
+  data: ChoiceData<Value, Extra>,
+): ChoiceSlot<Value, Extra> {
+  const slot: ChoiceSlot<Value, Extra> = {
+    store,
+    index,
+    data,
+    proxy: undefined,
+    methods: undefined,
+  };
+  // Plain object literal keeps `Object.getPrototypeOf(proxy) === Object.prototype`,
+  // while storing internal metadata under a non-colliding configurable symbol.
+  const target: ChoiceProxyTarget = {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    [choiceSlotKey]: slot as unknown as ChoiceSlot<unknown, object>,
+  };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  slot.proxy = new Proxy(target, choiceProxyHandler) as unknown as ListChoice<
+    Value,
+    Extra
+  >;
+  return slot;
 }
+
+type ListStore<InputChoice extends Choice<unknown>, Extra extends object> = ListStoreBase<
+  InputChoice['value'],
+  Extra
+> & {
+  source: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>;
+};
 
 type BuildChoiceData<InputChoice extends Choice<unknown>, Extra extends object> = (
   base: NormalizedChoice<InputChoice['value']>,
@@ -285,45 +356,42 @@ function buildListStore<InputChoice extends Choice<unknown>, Extra extends objec
   buildData: BuildChoiceData<InputChoice, Extra>,
 ): ListStore<InputChoice, Extra> {
   type Value = InputChoice['value'];
-  type Data = ChoiceData<Value, Extra>;
 
   const items: Array<ListChoice<Value, Extra> | Separator> = [];
+  const slots: Array<ChoiceSlot<Value, Extra> | undefined> = [];
   const choices: Array<ListChoice<Value, Extra>> = [];
   const choiceIndexByItemIndex: number[] = [];
-  const indexByKey = new Map<symbol, number>();
-  const targetByKey = new Map<symbol, Data>();
-  const proxyByKey = new Map<symbol, ListChoice<Value, Extra>>();
 
-  let i = 0;
-  for (const rawItem of input) {
-    if (Separator.isSeparator(rawItem)) {
-      items.push(rawItem);
-      choiceIndexByItemIndex.push(-1);
-    } else {
-      const { data: base, raw } = toBaseData<Value, InputChoice>(rawItem);
-      const choiceIndex = choices.length;
-      const data = buildData(base, raw, choiceIndex);
-      const id = Symbol('choice');
-      const proxy = createChoiceProxy(id, data, ctx);
-      items.push(proxy);
-      choiceIndexByItemIndex.push(choiceIndex);
-      choices.push(proxy);
-      indexByKey.set(id, i);
-      targetByKey.set(id, data);
-      proxyByKey.set(id, proxy);
-    }
-    i++;
-  }
-
-  return {
+  const store: ListStore<InputChoice, Extra> = {
     source: input,
+    ctx,
     items,
+    slots,
     choices,
     choiceIndexByItemIndex,
-    indexByKey,
-    targetByKey,
-    proxyByKey,
   };
+
+  for (let i = 0; i < input.length; i++) {
+    const rawItem = input[i]!;
+    if (Separator.isSeparator(rawItem)) {
+      items.push(rawItem);
+      slots.push(undefined);
+      choiceIndexByItemIndex.push(-1);
+    } else {
+      const base = toBaseData<Value>(rawItem);
+      const raw = isChoiceObject<Value, InputChoice>(rawItem) ? rawItem : undefined;
+      const choiceIndex = choices.length;
+      const data = buildData(base, raw, choiceIndex);
+      const slot = createChoiceProxy(store, i, data);
+      const proxy = slot.proxy!;
+      items.push(proxy);
+      slots.push(slot);
+      choiceIndexByItemIndex.push(choiceIndex);
+      choices.push(proxy);
+    }
+  }
+
+  return store;
 }
 
 function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extends object>(
@@ -339,28 +407,25 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
 
   const [, setRevision] = useState(0);
   const storeRef = useRef<ListStore<InputChoice, Extra>>();
-  const activeKeyRef = useRef<symbol | undefined>();
+  const activeSlotRef = useRef<ChoiceSlot<Value, Extra> | undefined>();
   const ctx = useMemo<ListContext<Value, Extra>>(() => {
     const context: ListContext<Value, Extra> = {
-      items: [],
-      indexByKey: new Map(),
-      targetByKey: new Map(),
-      proxyByKey: new Map(),
+      store: undefined,
       loop,
-      setActiveByKey: (key: symbol) => {
-        if (activeKeyRef.current !== key) {
-          activeKeyRef.current = key;
+      setActiveSlot: (slot) => {
+        if (slot.store !== context.store) return;
+        if (activeSlotRef.current !== slot) {
+          activeSlotRef.current = slot;
           setRevision((r) => r + 1);
         }
       },
-      updateByKey: (key: symbol, patch: Partial<Data>) => {
-        const currentData = context.targetByKey.get(key);
-        if (!currentData) return;
+      updateSlot: (slot, patch: Partial<Data>) => {
+        if (slot.store !== context.store) return;
 
-        // Update the live target map in O(1); the Proxy's traps delegate to
-        // `targetByKey`, so bulk `choices.forEach(...)` updates allocate zero
+        // Replace `slot.data` in O(1); the shared Proxy traps read live state
+        // from `slot.data`, so bulk `choices.forEach(...)` updates allocate zero
         // new Proxies or arrays and observe the latest state synchronously.
-        context.targetByKey.set(key, { ...currentData, ...patch });
+        slot.data = { ...slot.data, ...patch };
         setRevision((r) => r + 1);
       },
     };
@@ -373,28 +438,24 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
     sourceChanged = true;
     store = buildListStore(rawChoices, ctx, buildData);
     storeRef.current = store;
-    ctx.items = store.items;
-    ctx.indexByKey = store.indexByKey;
-    ctx.targetByKey = store.targetByKey;
-    ctx.proxyByKey = store.proxyByKey;
+    ctx.store = store;
   }
   ctx.loop = loop;
 
-  const { items, choices, choiceIndexByItemIndex, indexByKey, proxyByKey } = store;
+  const { items, slots, choices, choiceIndexByItemIndex } = store;
 
   if (sourceChanged) {
     const picked = options.initialActive?.(choices);
-    const initial = picked ?? choices.find(isSelectableChoice);
-    activeKeyRef.current = initial ? getChoiceKey(initial) : undefined;
+    activeSlotRef.current = picked
+      ? getChoiceSlot(picked)
+      : findFirstSelectableSlot(slots);
   }
 
-  const activeKey = activeKeyRef.current;
-  const active =
-    (activeKey ? proxyByKey.get(activeKey) : undefined) ??
-    choices.find(isSelectableChoice);
-  const resolvedActiveKey = active ? getChoiceKey(active) : undefined;
-  const activeIndex =
-    resolvedActiveKey === undefined ? -1 : (indexByKey.get(resolvedActiveKey) ?? -1);
+  const currentSlot = activeSlotRef.current;
+  const resolvedSlot =
+    currentSlot?.store === store ? currentSlot : findFirstSelectableSlot(slots);
+  const active = resolvedSlot?.proxy;
+  const activeIndex = resolvedSlot ? resolvedSlot.index : -1;
 
   const page = usePagination({
     items,
