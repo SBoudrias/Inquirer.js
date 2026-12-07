@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
 import type { KeypressEvent } from './key.ts';
 import { useRef } from './use-ref.ts';
@@ -22,13 +23,18 @@ export function useKeypress(
     const fail = (error: unknown) => {
       if (!ignore) setFailure({ error });
     };
-    const handler = withUpdates((_input: string, event: KeypressEvent) => {
+    const handler = AsyncResource.bind((_input: string, event: KeypressEvent) => {
       if (ignore) return;
-      try {
-        Promise.resolve(signal.current(event, rl)).catch(fail);
-      } catch (error: unknown) {
-        fail(error);
-      }
+      withUpdates(() => {
+        try {
+          const result = signal.current(event, rl);
+          if (result != null && typeof result.then === 'function') {
+            Promise.resolve(result).catch(fail);
+          }
+        } catch (error: unknown) {
+          fail(error);
+        }
+      });
     });
 
     rl.input.on('keypress', handler);
