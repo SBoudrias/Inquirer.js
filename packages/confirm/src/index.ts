@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   isEnterKey,
@@ -72,7 +73,10 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
   const [status, setStatus] = useState<Status>('idle');
   const [value, setValue] = useState('');
   const [errorMsg, setError] = useState<string>();
-  const theme = makeTheme<ConfirmTheme>(confirmTheme, config.theme);
+  const theme = useMemo(
+    () => makeTheme<ConfirmTheme>(confirmTheme, config.theme),
+    [config.theme],
+  );
   const prefix = usePrefix({ status, theme });
 
   const { yes, no } = theme.keywords;

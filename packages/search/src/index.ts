@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -55,7 +56,10 @@ type SearchConfig<Value = string> = {
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
     const { pageSize = 7, validate = () => true } = config;
-    const theme = makeTheme<SearchTheme>(searchTheme, config.theme);
+    const theme = useMemo(
+      () => makeTheme<SearchTheme>(searchTheme, config.theme),
+      [config.theme],
+    );
     const [status, setStatus] = useState<Status>('loading');
 
     const [searchTerm, setSearchTerm] = useState<string>(config.initialValue ?? '');

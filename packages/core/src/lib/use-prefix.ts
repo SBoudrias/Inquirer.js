@@ -1,7 +1,8 @@
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
+import { useMemo } from './use-memo.ts';
 import { makeTheme } from './make-theme.ts';
-import type { Theme, Status } from './theme.ts';
+import { defaultTheme, type Theme, type Status } from './theme.ts';
 
 export function usePrefix({
   status = 'idle',
@@ -12,7 +13,10 @@ export function usePrefix({
 }): string {
   const [showLoader, setShowLoader] = useState(false);
   const [tick, setTick] = useState(0);
-  const { prefix, spinner } = makeTheme(theme);
+  const { prefix, spinner } = useMemo(
+    () => (theme === undefined ? defaultTheme : makeTheme(theme)),
+    [theme],
+  );
 
   useEffect((): void | (() => unknown) => {
     if (status === 'loading') {

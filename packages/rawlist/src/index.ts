@@ -149,7 +149,7 @@ export default createPrompt(
       return defaultChoice?.key ?? '';
     });
     const [errorMsg, setError] = useState<string>();
-    const theme = makeTheme(rawlistTheme, config.theme);
+    const theme = useMemo(() => makeTheme(rawlistTheme, config.theme), [config.theme]);
     const { keybindings } = theme;
     const prefix = usePrefix({ status, theme });
 

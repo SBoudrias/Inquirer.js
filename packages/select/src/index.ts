@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -59,7 +60,10 @@ type SelectConfig<Value> = {
 export default createPrompt(
   <const Value>(config: SelectConfig<Value>, done: (value: Value) => void) => {
     const { loop = true, pageSize = 7 } = config;
-    const theme = makeTheme<SelectTheme>(selectTheme, config.theme);
+    const theme = useMemo(
+      () => makeTheme<SelectTheme>(selectTheme, config.theme),
+      [config.theme],
+    );
     const { keybindings } = theme;
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });

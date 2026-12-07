@@ -819,6 +819,34 @@ describe('createPrompt()', () => {
     await expect(answer).resolves.toEqual('');
   });
 
+  it('usePrefix() supports unmerged custom theme objects', async () => {
+    const customTheme: Theme = {
+      ...makeTheme(),
+      prefix: { idle: '>', done: '✔' },
+    };
+    const Prompt = (config: { message: string }, done: (value: string) => void) => {
+      const prefix = usePrefix({
+        status: 'idle',
+        theme: customTheme,
+      });
+
+      useKeypress((event: KeypressEvent) => {
+        if (isEnterKey(event)) {
+          done('ok');
+        }
+      });
+
+      return `${prefix} ${config.message}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events, getScreen } = await render(prompt, { message: 'Question' });
+    expect(getScreen()).toBe('> Question');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('ok');
+  });
+
   it('allow cleaning the prompt after completion', async () => {
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
