@@ -157,7 +157,7 @@ export default createPrompt(
       const first = choices.findIndex(isNavigableChoice);
       const last = choices.findLastIndex(isNavigableChoice);
 
-      if (first === -1) {
+      if (!choices.some(isSelectableChoice)) {
         throw new ValidationError(
           '[rawlist prompt] No selectable choices. All choices are disabled.',
         );
