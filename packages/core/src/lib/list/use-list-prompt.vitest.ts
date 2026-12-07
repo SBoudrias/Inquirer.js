@@ -274,39 +274,47 @@ describe('useListPrompt', () => {
   it('renders only viewport items lazily regardless of total choice count', async () => {
     let renderCalls = 0;
 
-    const largePrompt = createPrompt<string, { choices: ReadonlyArray<string> }>(
-      (config, done) => {
-        const { active, page } = useListPrompt({
-          choices: config.choices,
-          pageSize: 5,
-          loop: true,
-          renderItem({ item, isActive }) {
-            renderCalls += 1;
-            if (Separator.isSeparator(item)) return item.separator;
-            return `${isActive ? '>' : ' '} ${item.name}`;
-          },
-        });
+    const largePrompt = createPrompt<
+      string,
+      { choices: ReadonlyArray<string>; loop?: boolean }
+    >((config, done) => {
+      const { active, page } = useListPrompt({
+        choices: config.choices,
+        pageSize: 5,
+        loop: config.loop ?? true,
+        renderItem({ item, isActive }) {
+          renderCalls += 1;
+          if (Separator.isSeparator(item)) return item.separator;
+          return `${isActive ? '>' : ' '} ${item.name}`;
+        },
+      });
 
-        if (!active) throw new Error('no choices');
+      if (!active) throw new Error('no choices');
 
-        useKeypress((key) => {
-          if (isDownKey(key)) active.next().setActive();
-          else if (isEnterKey(key)) done(active.value);
-        });
+      useKeypress((key) => {
+        if (isDownKey(key)) active.next().setActive();
+        else if (isEnterKey(key)) done(active.value);
+      });
 
-        return page;
-      },
-    );
+      return page;
+    });
 
     const choices = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
-    const { answer, events } = await render(largePrompt, { choices });
+    for (const loop of [true, false]) {
+      const { answer, events } = await render(largePrompt, { choices, loop });
 
-    renderCalls = 0;
-    events.keypress('down');
-    // Only viewport + pointer-measurement items are rendered, not all 1000.
-    expect(renderCalls).toBeLessThan(20);
+      // Move well past the top page into the middle of the list.
+      for (let i = 0; i < 20; i++) {
+        events.keypress('down');
+      }
 
-    events.keypress('enter');
-    await expect(answer).resolves.toBe('item-1');
+      renderCalls = 0;
+      events.keypress('down');
+      // Only the 5 viewport items are rendered—no off-screen items.
+      expect(renderCalls).toBe(5);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('item-21');
+    }
   });
 });
