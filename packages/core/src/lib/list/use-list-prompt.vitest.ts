@@ -271,36 +271,37 @@ describe('useListPrompt', () => {
     await expect(mixed.answer).resolves.toBe('b');
   });
 
-  it('renders only viewport items lazily regardless of total choice count', async () => {
-    let renderCalls = 0;
+  it.each([true, false])(
+    'renders only viewport items lazily regardless of total choice count (loop=%s)',
+    async (loop) => {
+      let renderCalls = 0;
 
-    const largePrompt = createPrompt<
-      string,
-      { choices: ReadonlyArray<string>; loop?: boolean }
-    >((config, done) => {
-      const { active, page } = useListPrompt({
-        choices: config.choices,
-        pageSize: 5,
-        loop: config.loop ?? true,
-        renderItem({ item, isActive }) {
-          renderCalls += 1;
-          if (Separator.isSeparator(item)) return item.separator;
-          return `${isActive ? '>' : ' '} ${item.name}`;
-        },
+      const largePrompt = createPrompt<
+        string,
+        { choices: ReadonlyArray<string>; loop: boolean }
+      >((config, done) => {
+        const { active, page } = useListPrompt({
+          choices: config.choices,
+          pageSize: 5,
+          loop: config.loop,
+          renderItem({ item, isActive }) {
+            renderCalls += 1;
+            if (Separator.isSeparator(item)) return item.separator;
+            return `${isActive ? '>' : ' '} ${item.name}`;
+          },
+        });
+
+        if (!active) throw new Error('no choices');
+
+        useKeypress((key) => {
+          if (isDownKey(key)) active.next().setActive();
+          else if (isEnterKey(key)) done(active.value);
+        });
+
+        return page;
       });
 
-      if (!active) throw new Error('no choices');
-
-      useKeypress((key) => {
-        if (isDownKey(key)) active.next().setActive();
-        else if (isEnterKey(key)) done(active.value);
-      });
-
-      return page;
-    });
-
-    const choices = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
-    for (const loop of [true, false]) {
+      const choices = Array.from({ length: 1000 }, (_, i) => `item-${i}`);
       const { answer, events } = await render(largePrompt, { choices, loop });
 
       // Move well past the top page into the middle of the list.
@@ -315,6 +316,6 @@ describe('useListPrompt', () => {
 
       events.keypress('enter');
       await expect(answer).resolves.toBe('item-21');
-    }
-  });
+    },
+  );
 });
