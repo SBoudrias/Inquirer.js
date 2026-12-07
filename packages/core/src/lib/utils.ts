@@ -7,10 +7,43 @@ import stringWidth from 'fast-string-width';
 import { wrapAnsi } from 'fast-wrap-ansi';
 import { readline } from './hook-engine.ts';
 
-function isPrintableAscii(str: string): boolean {
+/**
+ * Checks whether every UTF-16 code unit in `str` is a single-column,
+ * already-NFC, non-combining, non-emoji-presentation character.
+ *
+ * Covers printable ASCII, printable Latin-1 (excluding soft hyphen), and the
+ * single-width UI symbol ranges used across prompts (bullets, arrows, return
+ * symbol, box drawing, block elements, geometric check/cursor glyphs, and
+ * Braille spinner frames). Any other code unit—including combining marks,
+ * variation selectors (VS16), surrogates, CJK/wide glyphs, or control
+ * characters—returns `false` and falls back to `normalize()` + `stringWidth()`.
+ */
+function isSingleWidthNfc(str: string): boolean {
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i);
-    if (code < 0x20 || code > 0x7e) return false;
+    if (code >= 0x20 && code <= 0x7e) continue;
+    if (
+      (code >= 0xa0 && code <= 0xff && code !== 0xad) ||
+      (code >= 0x2500 && code <= 0x259f) ||
+      (code >= 0x2800 && code <= 0x28ff) ||
+      (code >= 0x2190 && code <= 0x2193) ||
+      code === 0x2022 ||
+      code === 0x2026 ||
+      code === 0x2013 ||
+      code === 0x2014 ||
+      code === 0x203a ||
+      code === 0x23ce ||
+      code === 0x25c9 ||
+      code === 0x25ce ||
+      code === 0x25cf ||
+      code === 0x25ef ||
+      code === 0x276f ||
+      code === 0x2714 ||
+      code === 0x2716
+    ) {
+      continue;
+    }
+    return false;
   }
   return true;
 }
@@ -18,27 +51,29 @@ function isPrintableAscii(str: string): boolean {
 /**
  * Measure a single logical line (containing no `\n`) when it fits within `width`
  * columns without wrapping. Returns the normalized line and its visible width
- * when it fits, or `null` when `wrapAnsi` must wrap it.
+ * when it fits, or `null` when wrapping is required.
  *
- * Pure ASCII lines are already in NFC, so they skip both `.normalize()` and
- * `stringWidth()`. Non-ASCII lines are NFC-normalized to match `wrapAnsi`.
+ * Lines made entirely of single-width NFC characters skip both `.normalize()`
+ * and `stringWidth()`. Other non-ASCII lines are NFC-normalized to match
+ * `wrapAnsi`.
  */
 function fitSingleRow(
   line: string,
   width: number,
+  preStripped?: string,
 ): { line: string; width: number } | null {
   if (width <= 0) return null;
   if (line.length === 0) return { line, width: 0 };
 
-  if (line.length <= width && isPrintableAscii(line)) {
-    return { line, width: line.length };
+  if (preStripped === undefined && isSingleWidthNfc(line)) {
+    return line.length <= width ? { line, width: line.length } : null;
   }
 
   if (line.includes('\r')) return null;
 
-  const stripped = stripVTControlCharacters(line);
-  if (stripped.length <= width && isPrintableAscii(stripped)) {
-    return { line, width: stripped.length };
+  const stripped = preStripped ?? stripVTControlCharacters(line);
+  if (isSingleWidthNfc(stripped)) {
+    return stripped.length <= width ? { line, width: stripped.length } : null;
   }
 
   const normalized = line.normalize();
@@ -46,6 +81,30 @@ function fitSingleRow(
     normalized === line ? stripped : stripVTControlCharacters(normalized);
   const visibleWidth = stringWidth(normalizedStripped);
   return visibleWidth <= width ? { line: normalized, width: visibleWidth } : null;
+}
+
+/**
+ * Push all physical rows of a single-width NFC line (containing no ANSI escape
+ * sequences, `\r`, or `\n`) by slicing directly on column `width`, returning
+ * the untrimmed final row width and row count.
+ */
+function pushSingleWidthWrappedRows(
+  out: string[],
+  line: string,
+  width: number,
+): { lastRowWidth: number; rows: number } {
+  let rows = 0;
+  let lastRowWidth = 0;
+
+  for (let offset = 0; offset < line.length; offset += width) {
+    const end = offset + width;
+    const row = end >= line.length ? line.slice(offset) : line.slice(offset, end);
+    out.push(row.trimEnd());
+    rows++;
+    lastRowWidth = row.length;
+  }
+
+  return { lastRowWidth, rows };
 }
 
 /**
@@ -97,13 +156,33 @@ export function breakLines(content: string, width: number): string {
 export function wrapContent(
   content: string,
   width: number,
+  lastLineStripped?: string,
 ): { text: string; lastRowWidth: number; finalLineRows: number; totalRows: number } {
   if (content.length === 0) {
     return { text: '', lastRowWidth: 0, finalLineRows: 1, totalRows: 1 };
   }
 
   if (!content.includes('\n')) {
-    const fit = fitSingleRow(content, width);
+    if (width > 0 && isSingleWidthNfc(content)) {
+      if (content.length <= width) {
+        return {
+          text: content.trimEnd(),
+          lastRowWidth: content.length,
+          finalLineRows: 1,
+          totalRows: 1,
+        };
+      }
+      const out: string[] = [];
+      const { lastRowWidth, rows } = pushSingleWidthWrappedRows(out, content, width);
+      return {
+        text: out.join('\n'),
+        lastRowWidth,
+        finalLineRows: rows,
+        totalRows: rows,
+      };
+    }
+
+    const fit = fitSingleRow(content, width, lastLineStripped);
     if (fit !== null) {
       return {
         text: fit.line.trimEnd(),
@@ -123,21 +202,37 @@ export function wrapContent(
     const isLastLine = end === -1;
     const line = isLastLine ? content.slice(start) : content.slice(start, end);
 
-    const fit = fitSingleRow(line, width);
-    if (fit !== null) {
-      out.push(fit.line.trimEnd());
-      if (isLastLine) {
-        lastRowWidth = fit.width;
-        finalLineRows = 1;
+    if (width > 0 && isSingleWidthNfc(line)) {
+      if (line.length <= width) {
+        out.push(line.trimEnd());
+        if (isLastLine) {
+          lastRowWidth = line.length;
+          finalLineRows = 1;
+        }
+      } else {
+        const wrappedLine = pushSingleWidthWrappedRows(out, line, width);
+        if (isLastLine) {
+          lastRowWidth = wrappedLine.lastRowWidth;
+          finalLineRows = wrappedLine.rows;
+        }
       }
     } else {
-      const { lastRow, rows } = pushWrappedRows(
-        out,
-        wrapAnsi(line, width, { trim: false, wordWrap: false }),
-      );
-      if (isLastLine) {
-        lastRowWidth = stringWidth(stripVTControlCharacters(lastRow));
-        finalLineRows = rows;
+      const fit = fitSingleRow(line, width, isLastLine ? lastLineStripped : undefined);
+      if (fit !== null) {
+        out.push(fit.line.trimEnd());
+        if (isLastLine) {
+          lastRowWidth = fit.width;
+          finalLineRows = 1;
+        }
+      } else {
+        const { lastRow, rows } = pushWrappedRows(
+          out,
+          wrapAnsi(line, width, { trim: false, wordWrap: false }),
+        );
+        if (isLastLine) {
+          lastRowWidth = stringWidth(stripVTControlCharacters(lastRow));
+          finalLineRows = rows;
+        }
       }
     }
 

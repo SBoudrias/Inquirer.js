@@ -23,6 +23,7 @@ export default class ScreenManager {
     rows: number;
     cols: number;
   };
+  private lastPrompt: string | undefined;
   private lastLine = '';
   private lastCursor: number | undefined;
   private lastColumns: number | undefined;
@@ -73,12 +74,27 @@ export default class ScreenManager {
 
     this.rl.setPrompt(prompt);
 
-    // SetPrompt will change cursor position, now we can get correct value
-    this.cursorPos = this.rl.getCursorPos();
-    this.syncCursorSnapshot();
+    // Recompute cursor position only when an input to readline's getCursorPos()
+    // (prompt, line, cursor, columns) has changed.
+    const cursor = this.getCursor();
+    const columns = this.getColumns();
+    if (
+      cursor === undefined ||
+      columns === undefined ||
+      prompt !== this.lastPrompt ||
+      this.rl.line !== this.lastLine ||
+      cursor !== this.lastCursor ||
+      columns !== this.lastColumns
+    ) {
+      this.cursorPos = this.rl.getCursorPos();
+      this.lastPrompt = prompt;
+      this.lastLine = this.rl.line;
+      this.lastCursor = cursor;
+      this.lastColumns = columns;
+    }
 
     const width = readlineWidth();
-    const wrapped = wrapContent(content, width);
+    const wrapped = wrapContent(content, width, rawPromptLine);
     content = wrapped.text;
 
     let bottomRows = 0;
@@ -157,6 +173,7 @@ export default class ScreenManager {
 
   done({ clearContent }: { clearContent: boolean }): void {
     this.rl.setPrompt('');
+    this.lastPrompt = undefined;
 
     let output = cursorDown(this.extraLinesUnderPrompt);
     output += clearContent ? eraseLines(this.height) : '\n';
