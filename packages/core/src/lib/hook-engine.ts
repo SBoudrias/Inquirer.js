@@ -12,19 +12,13 @@ const nativeQueueMicrotask = globalThis.queueMicrotask;
 const UNINITIALIZED = Symbol('uninitialized');
 
 export type Pointer<Value> = {
-  readonly index: number;
   readonly initialized: boolean;
   get(): Value;
   set(value: Value): Value;
 };
 
 class HookPointer<Value = unknown> implements Pointer<Value> {
-  readonly index: number;
   private value: Value | typeof UNINITIALIZED = UNINITIALIZED;
-
-  constructor(index: number) {
-    this.index = index;
-  }
 
   get initialized(): boolean {
     return this.value !== UNINITIALIZED;
@@ -46,7 +40,7 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 type HookStore = {
   rl: InquirerReadline;
   hooks: Array<HookPointer>;
-  hooksCleanup: Array<void | (() => void)>;
+  hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
   index: number;
   handleChange: () => void;
@@ -63,7 +57,7 @@ function createStore(rl: InquirerReadline): HookStore {
   return {
     rl,
     hooks: [],
-    hooksCleanup: [],
+    hooksCleanup: new Map(),
     hooksEffect: [],
     index: 0,
     handleChange() {},
@@ -106,7 +100,7 @@ export function getPointer<Value>(): Pointer<Value> {
   const index = store.index++;
   let pointer = store.hooks[index];
   if (pointer === undefined) {
-    pointer = new HookPointer(index);
+    pointer = new HookPointer();
     store.hooks[index] = pointer;
   }
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -128,7 +122,9 @@ export function readline(): InquirerReadline {
   return getStore().rl;
 }
 
-function runWithUpdates<R>(store: HookStore, fn: () => R): R {
+// Merge state updates happening within the callback function to avoid multiple renders.
+export function withUpdates<R>(fn: () => R): R {
+  const store = getStore();
   let shouldUpdate = false as boolean;
   const oldHandleChange = store.handleChange;
   store.handleChange = () => {
@@ -139,7 +135,7 @@ function runWithUpdates<R>(store: HookStore, fn: () => R): R {
 
   if (shouldUpdate) {
     // Flush the merged render, recording any change made while it flushes
-    // into a fresh flag. A `withUpdates` wrapper started by the render
+    // into a fresh flag. A `withUpdates` call started by the render
     // itself (the effect runner a re-render triggers) captures the current
     // recorder as its own `oldHandleChange`, so its flush records into
     // `flushedUpdate` instead of rendering inside ours — nested renders
@@ -179,15 +175,6 @@ function runWithUpdates<R>(store: HookStore, fn: () => R): R {
   return returnValue;
 }
 
-// Merge state updates happening within the callback function to avoid multiple renders.
-export function withUpdates<Args extends unknown[], R>(
-  fn: (...args: Args) => R,
-): (...args: Args) => R {
-  const wrapped = (...args: Args): R => runWithUpdates(getStore(), () => fn(...args));
-
-  return AsyncResource.bind(wrapped);
-}
-
 // Schedule the single pending deferred paint of a store. Only one is ever
 // needed: the paint renders the current state, so a newer request never has
 // to queue a second one — keeping the slot filled is enough.
@@ -207,11 +194,14 @@ export function handleChange(): void {
 }
 
 export const effectScheduler = {
-  queue(index: number, cb: (readline: InquirerReadline) => void | (() => void)): void {
+  queue(
+    pointer: Pointer<unknown>,
+    cb: (readline: InquirerReadline) => void | (() => void),
+  ): void {
     const store = getStore();
 
     store.hooksEffect.push(() => {
-      store.hooksCleanup[index]?.();
+      store.hooksCleanup.get(pointer)?.();
 
       const cleanFn = cb(store.rl);
       if (cleanFn != null && typeof cleanFn !== 'function') {
@@ -219,30 +209,30 @@ export const effectScheduler = {
           'useEffect return value must be a cleanup function or nothing.',
         );
       }
-      store.hooksCleanup[index] = cleanFn;
+      store.hooksCleanup.set(pointer, cleanFn);
     });
   },
   run(): void {
     const store = getStore();
     if (store.hooksEffect.length === 0) return;
 
-    runWithUpdates(store, () => {
+    withUpdates(() => {
       for (const effect of store.hooksEffect) {
         effect();
       }
-      // Warning: Clean the hooks before exiting the `runWithUpdates` block.
+      // Warning: Clean the hooks before exiting the `withUpdates` block.
       // Failure to do so means an update would hit the same effects again.
       store.hooksEffect.length = 0;
     });
   },
   clearAll(): void {
     const store = getStore();
-    for (const cleanFn of store.hooksCleanup) {
+    for (const cleanFn of store.hooksCleanup.values()) {
       cleanFn?.();
     }
 
     store.hooksEffect.length = 0;
-    store.hooksCleanup.length = 0;
+    store.hooksCleanup.clear();
     // The prompt is settling: any deferred paint scheduled by `withUpdates`
     // must not run anymore, or the settled prompt would render once more
     // after its screen was torn down.

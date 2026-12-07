@@ -8,7 +8,7 @@ export function useEffect(
   const pointer = getPointer<ReadonlyArray<unknown>>();
 
   if (!pointer.initialized || !depsEqual(pointer.get(), depArray)) {
-    effectScheduler.queue(pointer.index, cb);
+    effectScheduler.queue(pointer, cb);
   }
   pointer.set(depArray);
 }
