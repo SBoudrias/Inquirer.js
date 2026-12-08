@@ -1788,6 +1788,34 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual([]);
     });
   });
+
+  it('clears readline line buffer across repeated toggles', async () => {
+    const cursorColumn = (raw: string) =>
+      raw
+        .split('\u001B[')
+        .findLast((part) => /^\d+G/.test(part))
+        ?.match(/^(\d+)G/)?.[1];
+
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['One', 'Two'],
+    });
+
+    const initialCursorCol = cursorColumn(getScreen({ raw: true }));
+    expect(initialCursorCol).toBeDefined();
+
+    for (let i = 0; i < 100; i++) {
+      events.keypress('space');
+      events.keypress('a');
+      events.keypress('i');
+    }
+
+    const afterCursorCol = cursorColumn(getScreen({ raw: true }));
+    expect(afterCursorCol).toBe(initialCursorCol);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
+  });
 });
 
 describe('checkbox types', () => {
