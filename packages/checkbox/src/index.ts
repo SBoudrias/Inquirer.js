@@ -156,7 +156,14 @@ export default createPrompt(
 
     const [errorMsg, setError] = useState<string>();
 
-    useKeypress(async (key) => {
+    useKeypress(async (key, rl) => {
+      // Checkbox handles keys directly rather than editing a line buffer;
+      // clearing readline's line prevents spaces and shortcut keys from
+      // accumulating in rl.line and Node readline's _undoStack.
+      if (rl.line.length > 0) {
+        rl.clearLine(0);
+      }
+
       if (status !== 'idle') return;
 
       if (isEnterKey(key)) {
