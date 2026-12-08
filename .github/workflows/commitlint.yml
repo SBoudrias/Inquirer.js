@@ -32,8 +32,12 @@ jobs:
       - uses: SBoudrias/fast-setup-node@4d209a1da790e72079015f71c547eff79331b630 # v1
       # Pulls the subjects to lint out of the GitHub event payload the
       # runner exposes at $GITHUB_EVENT_PATH: the PR title on pull_request
-      # runs (the repo squash-merges, so titles become the subjects on
-      # main), or the subjects of the commits a push introduced — capped at
+      # runs, suffixed with " (#N)" to match the subject the squash merge
+      # will actually write to main — a title that only passes the limit
+      # before GitHub appends the PR number would fail on main, where it
+      # can no longer be fixed (the repo squash-merges, so titles become
+      # the subjects on main); or the subjects of the commits a push
+      # introduced — capped at
       # 20 by GitHub; a push that rewrote history omits `before` and is
       # skipped so a force-push cannot fail on pre-existing history.
       # Dependabot is excluded on both paths: its generated subjects
@@ -50,7 +54,7 @@ jobs:
           jq -r 'if .pull_request
                  then if .pull_request.user.login == "dependabot[bot]"
                       then empty
-                      else .pull_request.title end
+                      else .pull_request.title + " (#" + (.pull_request.number | tostring) + ")" end
                  elif .before and (.before != "0000000000000000000000000000000000000000")
                  then .commits[]?
                    | select((.author.username // .author.email // "") | test("dependabot") | not)
