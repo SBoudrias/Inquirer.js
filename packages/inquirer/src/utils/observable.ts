@@ -304,10 +304,19 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
     [Symbol.asyncIterator](): AsyncIterator<T> {
       const values: Array<QueueItem<T>> = [];
       const pending: Array<PendingIterator<T>> = [];
-      let completed = false;
-      let errored = false;
+      let completed = false as boolean;
+      let errored = false as boolean;
       let thrownError: Error | undefined;
       let subscription: SubscriptionLike | undefined;
+
+      const unsubscribe = () => {
+        if (!subscription) {
+          return;
+        }
+        const sub = subscription;
+        subscription = undefined;
+        sub.unsubscribe();
+      };
 
       const resolvePending = (result: IteratorResult<T>) => {
         while (pending.length > 0) {
@@ -343,7 +352,7 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
         return() {
           completed = true;
           values.length = 0;
-          subscription?.unsubscribe();
+          unsubscribe();
           resolvePending({ done: true, value: undefined });
           return Promise.resolve({ done: true, value: undefined });
         },
@@ -373,7 +382,7 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
             errored = true;
             thrownError = toError(error);
             rejectPending(thrownError);
-            subscription?.unsubscribe();
+            unsubscribe();
           },
           complete() {
             if (completed || errored) {
@@ -382,8 +391,14 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
 
             completed = true;
             resolvePending({ done: true, value: undefined });
+            unsubscribe();
           },
         });
+        // If `source.subscribe()` completed or errored synchronously before
+        // returning its subscription, run teardown now that we hold it.
+        if (completed || errored) {
+          unsubscribe();
+        }
       } catch (error: unknown) {
         values.length = 0;
         errored = true;
