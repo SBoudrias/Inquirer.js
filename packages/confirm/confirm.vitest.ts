@@ -309,6 +309,35 @@ describe('confirm prompt', () => {
     await expect(answer).resolves.toBe(value);
   });
 
+  it('does not construct Intl.Segmenter for printable ASCII or Latin-1 keywords', async () => {
+    vi.resetModules();
+    const segmenterSpy = vi.spyOn(Intl, 'Segmenter');
+    try {
+      const { default: freshConfirm } = await import('./src/index.ts');
+      expect(segmenterSpy).not.toHaveBeenCalled();
+
+      for (const [yes, no, expectedHint] of [
+        ['Yes', 'No', '(Y/n)'],
+        ['Oui', 'Non', '(O/n)'],
+        ['Sí', 'No', '(S/n)'],
+        ['Sim', 'Não', '(S/n)'],
+      ] as const) {
+        const { answer, events, getScreen } = await render(freshConfirm, {
+          message: 'Continue?',
+          theme: { keywords: { yes, no } },
+        });
+        expect(getScreen()).toContain(expectedHint);
+        events.keypress('enter');
+        await expect(answer).resolves.toBe(true);
+      }
+
+      expect(segmenterSpy).not.toHaveBeenCalled();
+    } finally {
+      segmenterSpy.mockRestore();
+      vi.resetModules();
+    }
+  });
+
   it('toggle between values with the tab key', async () => {
     const { answer, events, getScreen } = await render(confirm, {
       message: 'Do you want to proceed?',

@@ -305,4 +305,16 @@ describe('charsets', () => {
     const result = editor.run();
     expect(result).toBe(testData);
   });
+
+  it('runAsync decodes empty and non-UTF-8 files lazily', async () => {
+    const emptyEditor = new ExternalEditor('XXX');
+    emptyEditor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, ''] };
+    await expect(emptyEditor.runAsync()).resolves.toBe('');
+
+    const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
+    const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
+    const utf16Editor = new ExternalEditor('XXX');
+    utf16Editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    await expect(utf16Editor.runAsync()).resolves.toBe(testData);
+  });
 });

@@ -55,6 +55,11 @@ function detectLocale(): string {
     if (lang && lang in localeMap) return lang;
   }
 
+  // When a POSIX locale env var is explicitly set to an unsupported locale,
+  // fall back to English directly instead of consulting Intl.DateTimeFormat()
+  // (which bootstraps ICU and can take seconds on Windows Node 22).
+  if (posixLocale) return 'en';
+
   // 5. Intl API (cross-platform / primary Windows path)
   try {
     const lang = normalize(Intl.DateTimeFormat().resolvedOptions().locale);
