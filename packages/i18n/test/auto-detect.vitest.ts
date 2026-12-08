@@ -100,23 +100,16 @@ describe('auto locale detection', () => {
     await answer;
   });
 
-  it('falls back to English for unsupported locale', async () => {
+  it('falls back to English for unsupported locale without calling Intl.DateTimeFormat', async () => {
     vi.stubEnv('LANG', 'de_DE.UTF-8');
-    // Mock the Intl API so the test is deterministic across platforms. On
-    // Windows + Node 22 the real Intl.DateTimeFormat() locale resolution is
-    // pathologically slow (seconds) when an unsupported LANG is set, which
-    // made this test flaky (timing out at the 5s default).
-    /* oxlint-disable typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-assertion */
-    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((() => ({
-      resolvedOptions: () => ({ locale: 'en-US' }) as Intl.ResolvedDateTimeFormatOptions,
-    })) as typeof Intl.DateTimeFormat);
-    /* oxlint-enable typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-assertion */
+    const intlSpy = vi.spyOn(Intl, 'DateTimeFormat');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: 'Continue?' });
     expect(screen.getScreen()).toMatchInlineSnapshot(`"? Continue? (Y/n)"`);
     screen.keypress('enter');
     await answer;
+    expect(intlSpy).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 

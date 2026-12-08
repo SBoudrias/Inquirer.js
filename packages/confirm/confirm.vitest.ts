@@ -292,6 +292,10 @@ describe('confirm prompt', () => {
   });
 
   it.each([
+    ['Sí', 'Não', true, '(S/n)'],
+    ['\u00c9videmment', 'Non', true, '(\u00c9/n)'],
+    ['Y', 'N', false, '(y/N)'],
+    ['', 'No', false, '(/N)'],
     ['👍', '👎', true, '(👍/👎)'],
     ['𐐨', '𐐩', false, '(𐐨/𐐁)'],
     // The screen renderer NFC-normalizes its output, so the decomposed

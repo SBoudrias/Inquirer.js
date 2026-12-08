@@ -47,9 +47,30 @@ type ConfirmTheme = {
   };
 };
 
-const segmenter = new Intl.Segmenter();
+// Lazily initialized on first non-ASCII/combining keyword so importing confirm
+// (or @inquirer/prompts / inquirer / @inquirer/i18n) does not pay ICU startup.
+let segmenter: Intl.Segmenter | undefined;
+
+function isSingleCharAsciiOrLatin1(code: number): boolean {
+  return (code >= 0x20 && code <= 0x7e) || (code >= 0xa0 && code <= 0xff);
+}
 
 function keywordInitial(keyword: string): string {
+  const firstChar = keyword[0];
+  if (firstChar === undefined) return '';
+
+  // Printable ASCII/Latin-1 followed by printable ASCII/Latin-1 (or end of
+  // string) is always a single grapheme cluster under UAX #29, avoiding ICU
+  // Segmenter initialization for the common Latin-script keywords (Yes/No,
+  // Oui/Non, Sí/No, Sim/Não).
+  if (
+    isSingleCharAsciiOrLatin1(firstChar.charCodeAt(0)) &&
+    (keyword.length === 1 || isSingleCharAsciiOrLatin1(keyword.charCodeAt(1)))
+  ) {
+    return firstChar.toLowerCase();
+  }
+
+  segmenter ??= new Intl.Segmenter();
   return segmenter.segment(keyword).containing(0)?.segment.toLowerCase() ?? '';
 }
 
