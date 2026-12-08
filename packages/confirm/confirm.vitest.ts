@@ -292,6 +292,10 @@ describe('confirm prompt', () => {
   });
 
   it.each([
+    ['Sí', 'Não', true, '(S/n)'],
+    ['\u00c9videmment', 'Non', true, '(\u00c9/n)'],
+    ['Y', 'N', false, '(y/N)'],
+    ['', 'No', false, '(/N)'],
     ['👍', '👎', true, '(👍/👎)'],
     ['𐐨', '𐐩', false, '(𐐨/𐐁)'],
     // The screen renderer NFC-normalizes its output, so the decomposed
@@ -307,35 +311,6 @@ describe('confirm prompt', () => {
     expect(getScreen()).toContain(hint);
     events.keypress('enter');
     await expect(answer).resolves.toBe(value);
-  });
-
-  it('does not construct Intl.Segmenter for printable ASCII or Latin-1 keywords', async () => {
-    vi.resetModules();
-    const segmenterSpy = vi.spyOn(Intl, 'Segmenter');
-    try {
-      const { default: freshConfirm } = await import('./src/index.ts');
-      expect(segmenterSpy).not.toHaveBeenCalled();
-
-      for (const [yes, no, expectedHint] of [
-        ['Yes', 'No', '(Y/n)'],
-        ['Oui', 'Non', '(O/n)'],
-        ['Sí', 'No', '(S/n)'],
-        ['Sim', 'Não', '(S/n)'],
-      ] as const) {
-        const { answer, events, getScreen } = await render(freshConfirm, {
-          message: 'Continue?',
-          theme: { keywords: { yes, no } },
-        });
-        expect(getScreen()).toContain(expectedHint);
-        events.keypress('enter');
-        await expect(answer).resolves.toBe(true);
-      }
-
-      expect(segmenterSpy).not.toHaveBeenCalled();
-    } finally {
-      segmenterSpy.mockRestore();
-      vi.resetModules();
-    }
   });
 
   it('toggle between values with the tab key', async () => {

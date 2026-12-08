@@ -56,18 +56,18 @@ function isSingleCharAsciiOrLatin1(code: number): boolean {
 }
 
 function keywordInitial(keyword: string): string {
-  if (keyword.length === 0) return '';
+  const firstChar = keyword[0];
+  if (firstChar === undefined) return '';
 
   // Printable ASCII/Latin-1 followed by printable ASCII/Latin-1 (or end of
   // string) is always a single grapheme cluster under UAX #29, avoiding ICU
   // Segmenter initialization for the common Latin-script keywords (Yes/No,
   // Oui/Non, Sí/No, Sim/Não).
-  const first = keyword.charCodeAt(0);
   if (
-    isSingleCharAsciiOrLatin1(first) &&
+    isSingleCharAsciiOrLatin1(firstChar.charCodeAt(0)) &&
     (keyword.length === 1 || isSingleCharAsciiOrLatin1(keyword.charCodeAt(1)))
   ) {
-    return keyword[0]!.toLowerCase();
+    return firstChar.toLowerCase();
   }
 
   segmenter ??= new Intl.Segmenter();
