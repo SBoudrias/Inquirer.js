@@ -53,6 +53,36 @@ type SearchConfig<Value = string> = {
   theme?: PartialDeep<Theme<SearchTheme>>;
 };
 
+type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
+
+type FetchState<Value> = {
+  status: Status;
+  results: SearchResults<Value>;
+  error: string | undefined;
+};
+
+// Capture the real queueMicrotask at module load time so initial sync fetches
+// still settle under mocked clocks (e.g. vi.useFakeTimers()).
+const nativeQueueMicrotask = globalThis.queueMicrotask;
+const EMPTY_RESULTS: ReadonlyArray<never> = [];
+
+function isThenable<T>(value: unknown): value is PromiseLike<T> {
+  return (
+    (typeof value === 'object' || typeof value === 'function') &&
+    value !== null &&
+    'then' in value &&
+    typeof value.then === 'function'
+  );
+}
+
+function sameElements<T>(a: ReadonlyArray<T>, b: ReadonlyArray<T>): boolean {
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (!Object.is(a[i], b[i])) return false;
+  }
+  return true;
+}
+
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
     const { pageSize = 7, validate = () => true } = config;
@@ -60,13 +90,13 @@ export default createPrompt(
       () => makeTheme<SearchTheme>(searchTheme, config.theme),
       [config.theme],
     );
-    const [status, setStatus] = useState<Status>('loading');
-
     const [searchTerm, setSearchTerm] = useState<string>(config.initialValue ?? '');
-    const [searchResults, setSearchResults] = useState<
-      ReadonlyArray<Value | Choice<Value> | Separator>
-    >([]);
-    const [searchError, setSearchError] = useState<string>();
+    const [{ status, results: searchResults, error: searchError }, setFetchState] =
+      useState<FetchState<Value>>({
+        status: 'loading',
+        results: EMPTY_RESULTS,
+        error: undefined,
+      });
     const hasFetched = useRef(false);
     const defaultApplied = useRef(false);
 
@@ -75,16 +105,14 @@ export default createPrompt(
       theme,
     });
 
-    const { active, page } = useListPrompt({
+    const { choices, active, page } = useListPrompt({
       choices: searchResults,
       pageSize,
       loop: false,
       initialActive: (list) => {
         if (hasFetched.current && !defaultApplied.current && 'default' in config) {
           defaultApplied.current = true;
-          return list.find(
-            (item) => item.isSelectable() && item.value === config.default,
-          );
+          return list.find((item) => item.value === config.default && !item.disabled);
         }
         return undefined;
       },
@@ -99,9 +127,9 @@ export default createPrompt(
           return theme.style.disabled(`${item.name} ${disabledLabel}`);
         }
 
-        const color = isActive ? theme.style.highlight : (x: string) => x;
-        const cursor = isActive ? theme.icon.cursor : ` `;
-        return color(`${cursor} ${item.name}`);
+        return isActive
+          ? theme.style.highlight(`${theme.icon.cursor} ${item.name}`)
+          : `  ${item.name}`;
       },
     });
 
@@ -112,41 +140,92 @@ export default createPrompt(
     }, []);
 
     useEffect(() => {
-      const controller = new AbortController();
-
-      setStatus('loading');
-      setSearchError(undefined);
-
-      const fetchResults = async () => {
-        try {
-          const results = await config.source(searchTerm || undefined, {
-            signal: controller.signal,
-          });
-
-          if (!controller.signal.aborted) {
-            hasFetched.current = true;
-            setSearchError(undefined);
-            // Shallow-copy so even a constant array returned by `source` triggers
-            // re-normalization and resets the active cursor for the new batch.
-            setSearchResults([...results]);
-            setStatus('idle');
+      let aborted = false;
+      let controller: AbortController | undefined;
+      const opt = {
+        get signal() {
+          if (!controller) {
+            controller = new AbortController();
+            if (aborted) controller.abort();
           }
-        } catch (error: unknown) {
-          if (!controller.signal.aborted) {
-            const message =
-              error instanceof Error && error.message ? error.message : 'Search failed';
-            setSearchError(message);
-            setSearchResults([]);
-            setStatus('idle');
-          }
+          return controller.signal;
+        },
+      };
+      const abort = () => {
+        aborted = true;
+        controller?.abort();
+      };
+
+      const isFirstFetch = !hasFetched.current;
+
+      const applyResults = (results: SearchResults<Value>) => {
+        hasFetched.current = true;
+        if (isFirstFetch && results.length === 0 && 'default' in config) {
+          defaultApplied.current = true;
+        }
+
+        const unchanged = !isFirstFetch && sameElements(results, searchResults);
+        // Shallow-copy changed batches so mutations to a reused array from `source`
+        // are detected next time; keep `searchResults` by reference when unchanged
+        // so `useListPrompt` skips re-normalizing the list.
+        const nextResults = unchanged
+          ? searchResults
+          : results.length === 0
+            ? EMPTY_RESULTS
+            : results.slice();
+
+        // Always emit a new state object so the post-fetch render still fires
+        // (keeping async render hooks like `screen.next()` consistent).
+        setFetchState({ status: 'idle', results: nextResults, error: undefined });
+        if (unchanged) {
+          choices.find((c) => !c.disabled)?.setActive();
         }
       };
 
-      void fetchResults();
-
-      return () => {
-        controller.abort();
+      const applyError = (error: unknown) => {
+        const message =
+          error instanceof Error && error.message ? error.message : 'Search failed';
+        setFetchState({ status: 'idle', results: EMPTY_RESULTS, error: message });
       };
+
+      // On initial mount `useEffect` runs outside a keypress batch; defer sync
+      // settlement by one microtask so callers awaiting the first post-fetch
+      // render (e.g. `screen.next()`) still observe settled choices asynchronously.
+      const settle = (fn: () => void) => {
+        if (isFirstFetch) {
+          nativeQueueMicrotask(() => {
+            if (!aborted) fn();
+          });
+        } else {
+          fn();
+        }
+      };
+
+      try {
+        const raw = config.source(searchTerm || undefined, opt);
+        if (!isThenable<SearchResults<Value>>(raw)) {
+          settle(() => applyResults(raw));
+          return abort;
+        }
+
+        setFetchState((prev) =>
+          prev.status === 'loading' && prev.error === undefined
+            ? prev
+            : { ...prev, status: 'loading', error: undefined },
+        );
+        raw.then(
+          (results) => {
+            if (!aborted) applyResults(results);
+          },
+          (error: unknown) => {
+            if (!aborted) applyError(error);
+          },
+        );
+      } catch (error: unknown) {
+        settle(() => applyError(error));
+      }
+
+      return abort;
     }, [searchTerm]);
 
     useKeypress(async (key, rl) => {
@@ -157,22 +236,26 @@ export default createPrompt(
       }
       if (isEnterKey(key)) {
         if (active && status === 'idle') {
-          setStatus('validating');
+          setFetchState((prev) => ({ ...prev, status: 'validating' }));
           const isValid = await validate(active.value);
-          setStatus('idle');
 
           if (isValid === true) {
-            setStatus('done');
+            setFetchState((prev) => ({ ...prev, status: 'done' }));
             done(active.value);
           } else if (active.name === searchTerm) {
             // The line event cleared readline's line; restore the rejected
             // term so the user can fix it instead of retyping it.
             rl.write(searchTerm);
-            setSearchError(isValid || 'You must provide a valid value');
+            setFetchState((prev) => ({
+              ...prev,
+              status: 'idle',
+              error: isValid || 'You must provide a valid value',
+            }));
           } else {
             // Reset line with new search term
             rl.clearLine(0);
             rl.write(active.name);
+            setFetchState((prev) => ({ ...prev, status: 'idle' }));
             setSearchTerm(active.name);
           }
         } else {
@@ -185,8 +268,10 @@ export default createPrompt(
         rl.write(active.name);
         setSearchTerm(active.name);
       } else if (status !== 'loading' && (isUpKey(key) || isDownKey(key))) {
-        rl.clearLine(0);
-        rl.write(searchTerm);
+        if (rl.line !== searchTerm) {
+          rl.clearLine(0);
+          rl.write(searchTerm);
+        }
         if (isUpKey(key)) {
           active?.prev().setActive();
         } else {
