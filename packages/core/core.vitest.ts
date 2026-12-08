@@ -680,6 +680,69 @@ describe('createPrompt()', () => {
     await expect(answer).rejects.toThrow('cleanup failed');
   });
 
+  it('useEffect: a throwing cleanup still runs subsequent cleanups and removes keypress listeners', async () => {
+    const secondCleanup = vi.fn();
+    const Prompt = (config: { message: string }, done: (value: string) => void) => {
+      useEffect(() => {
+        return () => {
+          throw new Error('first cleanup failed');
+        };
+      }, []);
+
+      useEffect(() => secondCleanup, []);
+
+      useKeypress((key: KeypressEvent) => {
+        if (isEnterKey(key)) {
+          done('done');
+        }
+      });
+
+      return config.message;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events, input } = await render(prompt, { message: 'Question' });
+
+    events.keypress('enter');
+
+    await expect(answer).rejects.toThrow('first cleanup failed');
+    expect(secondCleanup).toHaveBeenCalledTimes(1);
+    expect(input.listenerCount('keypress')).toBe(0);
+  });
+
+  it('settlement: ignores late state updates after abort and does not spawn spinner timers', async () => {
+    vi.useFakeTimers();
+
+    const renderSpy = vi.fn();
+    let triggerLoading: (() => void) | undefined;
+
+    const Prompt = (config: { message: string }) => {
+      renderSpy();
+      const [status, setStatus] = useState<'idle' | 'loading'>('idle');
+      const prefix = usePrefix({ status });
+      triggerLoading = () => setStatus('loading');
+      return `${prefix} ${config.message}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const abortController = new AbortController();
+    const { answer } = await render(
+      prompt,
+      { message: 'Question' },
+      { signal: abortController.signal },
+    );
+
+    abortController.abort();
+    await expect(answer).rejects.toThrow(AbortPromptError);
+
+    const rendersBefore = renderSpy.mock.calls.length;
+    triggerLoading?.();
+    vi.advanceTimersByTime(1000);
+
+    expect(renderSpy).toHaveBeenCalledTimes(rendersBefore);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('useEffect: only re-render once on state changes', async () => {
     const renderSpy = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
