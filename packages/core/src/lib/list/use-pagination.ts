@@ -141,6 +141,33 @@ function usePointerPosition({
   return pointer;
 }
 
+function writeLinesDown(
+  buffer: string[],
+  pos: number,
+  limit: number,
+  lines: ReadonlyArray<string>,
+): number {
+  const count = Math.min(lines.length, limit - pos);
+  for (let i = 0; i < count; i++) {
+    buffer[pos + i] = lines[i]!;
+  }
+  return pos + count;
+}
+
+function writeLinesUp(
+  buffer: string[],
+  topStart: number,
+  lines: ReadonlyArray<string>,
+): number {
+  const startOffset = Math.max(0, lines.length - topStart);
+  const count = lines.length - startOffset;
+  const writeAt = topStart - count;
+  for (let i = 0; i < count; i++) {
+    buffer[writeAt + i] = lines[startOffset + i]!;
+  }
+  return writeAt;
+}
+
 export function usePagination<T>({
   items,
   active,
@@ -159,23 +186,23 @@ export function usePagination<T>({
   loop?: boolean;
 }): string {
   const width = readlineWidth();
-  const isEmpty = items.length === 0;
-  const bound = (num: number) => ((num % items.length) + items.length) % items.length;
+  const itemCount = items.length;
+  const isEmpty = itemCount === 0;
 
-  // Render items lazily on demand so per-frame cost scales with `pageSize`
-  // rather than the total item count.
-  const lineCache = new Map<number, string[]>();
-  const renderItemAtIndex = (index: number): string[] => {
-    const cached = lineCache.get(index);
-    if (cached !== undefined) return cached;
+  // Populated lazily only when `exceedsPageSize` or `usePointerPosition`
+  // needs to measure an item before the viewport fill loops run.
+  let lineCache: Map<number, string[]> | undefined;
+  const renderItemText = (index: number): string | undefined => {
     const item = items[index];
-    const lines =
-      item == null
-        ? []
-        : breakLines(
-            renderItem({ item, index, isActive: index === active }),
-            width,
-          ).split('\n');
+    if (item == null) return undefined;
+    return breakLines(renderItem({ item, index, isActive: index === active }), width);
+  };
+  const getCachedItemLines = (index: number): string[] => {
+    const cached = lineCache?.get(index);
+    if (cached !== undefined) return cached;
+    const text = renderItemText(index);
+    const lines = text === undefined ? [] : text.split('\n');
+    lineCache ??= new Map();
     lineCache.set(index, lines);
     return lines;
   };
@@ -184,13 +211,13 @@ export function usePagination<T>({
   // non-null items always exceed the viewport without rendering off-screen items.
   const exceedsPageSize =
     !isEmpty &&
-    (hasAtLeastNonNullItems(items, 0, items.length, pageSize + 1) ||
-      sumLinesUpTo(renderItemAtIndex, 0, items.length, pageSize + 1) > pageSize);
+    (hasAtLeastNonNullItems(items, 0, itemCount, pageSize + 1) ||
+      sumLinesUpTo(getCachedItemLines, 0, itemCount, pageSize + 1) > pageSize);
 
   const pointer = usePointerPosition({
     active: active < 0 ? 0 : active,
     items,
-    getItemLines: renderItemAtIndex,
+    getItemLines: getCachedItemLines,
     exceedsPageSize,
     pageSize,
     loop,
@@ -200,61 +227,99 @@ export function usePagination<T>({
     return '';
   }
 
-  // Render the active item to decide the position.
-  // If the active item fits under the pointer, we render it there.
-  // Otherwise, we need to render it to fit at the bottom of the page; moving the pointer up.
-  const activeLines = renderItemAtIndex(active);
-  const activeCount = Math.min(activeLines.length, pageSize);
-  const activeItemPosition =
-    pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
-
-  // Fill a contiguous slice [topStart, bottomEnd) of the page buffer
+  // Fill a contiguous slice [topStart, bottomEnd) of the page buffer.
   const pageBuffer: string[] = Array.from({ length: pageSize });
-  for (let i = 0; i < activeCount; i++) {
-    pageBuffer[activeItemPosition + i] = activeLines[i]!;
-  }
-  let topStart = activeItemPosition;
-  let bottomEnd = activeItemPosition + activeCount;
+  let topStart: number;
+  let bottomEnd: number;
 
-  // Store to prevent rendering the same item twice
-  const itemVisited = new Set<number>([active]);
+  // Render the active item to decide its position: place it at `pointer` when
+  // it fits, otherwise shift it up so it fits at the bottom of the page.
+  const cachedActive = lineCache?.get(active);
+  if (cachedActive !== undefined) {
+    const activeCount = Math.min(cachedActive.length, pageSize);
+    topStart = pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
+    bottomEnd = writeLinesDown(pageBuffer, topStart, pageSize, cachedActive);
+  } else {
+    const activeText = renderItemText(active);
+    if (activeText === undefined) {
+      topStart = Math.min(pointer, pageSize);
+      bottomEnd = topStart;
+    } else if (!activeText.includes('\n')) {
+      const activeCount = Math.min(1, pageSize);
+      topStart = pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
+      if (activeCount === 1) {
+        pageBuffer[topStart] = activeText;
+      }
+      bottomEnd = topStart + activeCount;
+    } else {
+      const activeLines = activeText.split('\n');
+      const activeCount = Math.min(activeLines.length, pageSize);
+      topStart = pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
+      bottomEnd = writeLinesDown(pageBuffer, topStart, pageSize, activeLines);
+    }
+  }
+
+  const canLoop = loop && exceedsPageSize;
+  const bound = (num: number) => ((num % itemCount) + itemCount) % itemCount;
+  const maxRemaining = active >= 0 && active < itemCount ? itemCount - 1 : itemCount;
 
   // Fill the page under the active item
+  let downCount = 0;
+  let lastDown = -1;
   let itemPointer = bound(active + 1);
   while (
     bottomEnd < pageSize &&
-    !itemVisited.has(itemPointer) &&
-    (loop && exceedsPageSize ? itemPointer !== active : itemPointer > active)
+    downCount < maxRemaining &&
+    (canLoop ? itemPointer !== active : itemPointer > active)
   ) {
-    const lines = renderItemAtIndex(itemPointer);
-    const count = Math.min(lines.length, pageSize - bottomEnd);
-    for (let i = 0; i < count; i++) {
-      pageBuffer[bottomEnd + i] = lines[i]!;
+    const cached = lineCache?.get(itemPointer);
+    if (cached !== undefined) {
+      bottomEnd = writeLinesDown(pageBuffer, bottomEnd, pageSize, cached);
+    } else {
+      const text = renderItemText(itemPointer);
+      if (text !== undefined) {
+        if (text.includes('\n')) {
+          bottomEnd = writeLinesDown(pageBuffer, bottomEnd, pageSize, text.split('\n'));
+        } else {
+          pageBuffer[bottomEnd++] = text;
+        }
+      }
     }
 
-    itemVisited.add(itemPointer);
-    bottomEnd += count;
-    itemPointer = bound(itemPointer + 1);
+    lastDown = itemPointer;
+    downCount++;
+    itemPointer = itemPointer + 1 === itemCount ? 0 : itemPointer + 1;
   }
 
-  // Fill the page over the active item
-  itemPointer = bound(active - 1);
-  while (
-    topStart > 0 &&
-    !itemVisited.has(itemPointer) &&
-    (loop && exceedsPageSize ? itemPointer !== active : itemPointer < active)
-  ) {
-    const lines = renderItemAtIndex(itemPointer);
-    const startOffset = Math.max(0, lines.length - topStart);
-    const count = lines.length - startOffset;
-    const writeAt = topStart - count;
-    for (let i = 0; i < count; i++) {
-      pageBuffer[writeAt + i] = lines[startOffset + i]!;
-    }
+  // Fill the page over the active item. Walking backward from `bound(active - 1)`
+  // cannot overlap the forward walk until it reaches `lastDown` (or exhausts
+  // all remaining items).
+  if (downCount < itemCount) {
+    let upCount = 0;
+    itemPointer = bound(active - 1);
+    while (
+      topStart > 0 &&
+      upCount < maxRemaining &&
+      itemPointer !== lastDown &&
+      (canLoop ? itemPointer !== active : itemPointer < active)
+    ) {
+      const cached = lineCache?.get(itemPointer);
+      if (cached !== undefined) {
+        topStart = writeLinesUp(pageBuffer, topStart, cached);
+      } else {
+        const text = renderItemText(itemPointer);
+        if (text !== undefined) {
+          if (text.includes('\n')) {
+            topStart = writeLinesUp(pageBuffer, topStart, text.split('\n'));
+          } else {
+            pageBuffer[--topStart] = text;
+          }
+        }
+      }
 
-    itemVisited.add(itemPointer);
-    topStart = writeAt;
-    itemPointer = bound(itemPointer - 1);
+      upCount++;
+      itemPointer = itemPointer === 0 ? itemCount - 1 : itemPointer - 1;
+    }
   }
 
   return topStart === 0 && bottomEnd === pageSize
