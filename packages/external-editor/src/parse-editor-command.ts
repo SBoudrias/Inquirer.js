@@ -3,30 +3,54 @@ export type EditorParams = {
   bin: string;
 };
 
-export function parseEditorCommand(editor: string): EditorParams {
-  let bin: string;
-  let rest: string;
+const isSpace = (char: string): boolean => /\s/.test(char);
 
-  if (editor.startsWith('"')) {
-    const closeQuote = editor.indexOf('"', 1);
-    if (closeQuote === -1) {
-      // Unmatched quote — treat the whole string as the binary
-      bin = editor.slice(1);
-      rest = '';
-    } else {
-      bin = editor.slice(1, closeQuote);
-      rest = editor.slice(closeQuote + 1).trim();
+/**
+ * Split an editor command (from `$VISUAL` or `$EDITOR`) into words.
+ *
+ * Words are separated by whitespace. A word that starts with a double or a
+ * single quote runs up to the matching closing quote, so quoted paths and
+ * arguments may contain spaces (`"C:\Program Files\Code.exe" --wait`,
+ * `vim -c "set ft=markdown"`), and `''` or `""` gives an empty argument
+ * (`emacsclient -a ''`). Any text right after the closing quote, up to the next
+ * whitespace, joins the same word. If the closing quote is missing, the rest of
+ * the command is taken as the word. Quotes inside a bare word and backslashes
+ * are kept as typed, so Windows paths need no escaping.
+ */
+function splitCommand(command: string): string[] {
+  const words: string[] = [];
+  let index = 0;
+
+  while (index < command.length) {
+    if (isSpace(command[index]!)) {
+      index += 1;
+      continue;
     }
-  } else {
-    const firstSpace = editor.indexOf(' ');
-    if (firstSpace === -1) {
-      bin = editor;
-      rest = '';
-    } else {
-      bin = editor.slice(0, firstSpace);
-      rest = editor.slice(firstSpace + 1).trim();
+
+    let word = '';
+    const quote = command[index];
+    if (quote === '"' || quote === "'") {
+      const closeQuote = command.indexOf(quote, index + 1);
+      if (closeQuote === -1) {
+        words.push(command.slice(index + 1));
+        break;
+      }
+      word = command.slice(index + 1, closeQuote);
+      index = closeQuote + 1;
     }
+
+    while (index < command.length && !isSpace(command[index]!)) {
+      word += command[index];
+      index += 1;
+    }
+
+    words.push(word);
   }
 
-  return { bin, args: rest ? rest.split(/\s+/) : [] };
+  return words;
+}
+
+export function parseEditorCommand(editor: string): EditorParams {
+  const [bin = '', ...args] = splitCommand(editor);
+  return { bin, args };
 }
