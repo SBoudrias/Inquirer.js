@@ -2047,6 +2047,21 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@mem-fs/jsonc@npm:^0.1.0":
+  version: 0.1.0
+  resolution: "@mem-fs/jsonc@npm:0.1.0"
+  dependencies:
+    jsonc-parser: "npm:^3.3.1"
+  peerDependencies:
+    "@types/node": ">=20"
+    mem-fs-editor: ">=12.2.0"
+  peerDependenciesMeta:
+    "@types/node":
+      optional: true
+  checksum: 10/b8a7e685fbfc3c04b0af74bdd71a422c34dd0076201a4d3bb93c47e2745abdee4b7ba3d7a6bfd24e9aa6b90980055e5e264b6519635ed891183e8f12789f3412
+  languageName: node
+  linkType: hard
+
 "@napi-rs/wasm-runtime@npm:1.2.6":
   version: 1.2.6
   resolution: "@napi-rs/wasm-runtime@npm:1.2.6"
@@ -8922,6 +8937,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "setup-packages@workspace:tools/setup-packages"
   dependencies:
+    "@mem-fs/jsonc": "npm:^0.1.0"
     "@repo/tsconfig": "workspace:*"
     "@types/semver": "npm:^7.7.1"
     clipanion: "npm:^4.0.0-rc.4"
