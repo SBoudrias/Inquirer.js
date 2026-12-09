@@ -1,10 +1,6 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
-import { globby } from 'globby';
-import { parse as parseJsonc } from 'jsonc-parser';
 import type { PackageJson, TsConfigJson } from 'type-fest';
-import { fileExists, readFile, readJSONFile } from './utils/fs.ts';
-import { diffJsonPaths, renderJSON } from './utils/jsonc.ts';
+import { createWorkspaceStore } from './utils/store.ts';
 import { applyMetadataRules, cleanupPackage } from './rules/metadata.ts';
 import { applyTypeScriptRules } from './rules/build.ts';
 import { validateRootPackage } from './rules/root.ts';
@@ -13,10 +9,12 @@ import { validateRootPackage } from './rules/root.ts';
  * Generate the workspace setup (package.json metadata & tsconfig.json wiring)
  * for every package in the monorepo.
  *
- * In write mode (`check: false`, the default) files are updated in place.
- * In check mode (`check: true`) nothing is written; instead one message per
- * missing or outdated file is returned, so callers can fail (e.g. in CI)
- * without a git diff.
+ * Every setup file is loaded into a mem-fs store; the rules mutate the parsed
+ * files in memory and the rendered text is staged back in the store. In write
+ * mode (the default) `commit()` persists the staged files in one pass. In
+ * check mode nothing is written; instead one message per missing or outdated
+ * file is returned, so callers can fail (e.g. in CI) without a git diff —
+ * a file is reported exactly when staging it would change anything.
  */
 export async function setupPackages({
   check,
@@ -25,58 +23,53 @@ export async function setupPackages({
   check: boolean;
   cwd?: string;
 }): Promise<string[]> {
+  const store = createWorkspaceStore(cwd);
   const drift: string[] = [];
 
-  // Write (or in check mode, validate) a JSON file against the current one on
-  // disk. Paths are POSIX-style (globby's), so messages read the same on
-  // Windows.
-  async function writeJSON(filepath: string, content: unknown) {
-    // globby returns paths relative to `cwd`; resolve them back before touching
-    // the filesystem so an explicit `cwd` option works from any directory.
-    const absolute = path.resolve(cwd, filepath);
-    const text = (await fileExists(absolute)) ? await readFile(absolute) : undefined;
+  // Stage the final text of a setup file and, in check mode, report its
+  // drift: a file the rules changed is missing or outdated; an up-to-date
+  // file is left alone (not staged, so `commit()` never touches it).
+  // Ordering-insensitive value differences define drift: `yarn setup` runs
+  // oxfmt after this tool, which normalizes array and key order, so a
+  // differently-ordered file with the right values is not drift (write mode
+  // still stages it, keeping the text normalized).
+  function stageJSON(filepath: string, content: unknown) {
+    const staged = store.stageJSON(filepath, content);
+    if (!staged || !check) return;
 
-    if (!check) {
-      const rendered = renderJSON(text, content);
-      if (rendered !== text) await fs.writeFile(absolute, rendered);
-      return;
-    }
-
-    if (text === undefined) {
+    if (staged.kind === 'missing') {
       drift.push(`${filepath} is missing`);
-      return;
-    }
-
-    const current: unknown = parseJsonc(text);
-    const paths = diffJsonPaths(current, content);
-    if (paths.length > 0) {
+    } else if (staged.paths.length > 0) {
       const summary =
-        paths.length > 10 ? `${paths.slice(0, 10).join(', ')}, …` : paths.join(', ');
+        staged.paths.length > 10
+          ? `${staged.paths.slice(0, 10).join(', ')}, …`
+          : staged.paths.join(', ');
       drift.push(`${filepath} is outdated (${summary})`);
     }
   }
 
-  const rootPkg = validateRootPackage(
-    await readJSONFile<PackageJson>(path.join(cwd, 'package.json')),
-  );
-  // Globs are POSIX-style (a backslash is an escape), and `path.join` would
-  // yield backslashes on Windows. Returned paths are relative to `cwd`.
-  const paths = await globby(
-    [
-      ...rootPkg.workspaces.map((workspace) =>
-        path.posix.join(workspace, 'package.json'),
-      ),
-      '!**/node_modules',
-    ],
-    { cwd },
-  );
+  const rootPkg = store.readJSON<PackageJson>('package.json');
+  if (rootPkg === undefined) {
+    throw new Error(`No package.json found in ${cwd}`);
+  }
+  const validatedRoot = validateRootPackage(rootPkg);
+  // Glob paths are POSIX-style (a backslash is an escape); the store keeps
+  // every derived path POSIX too, so messages read the same on Windows.
+  const paths = await store.glob([
+    ...validatedRoot.workspaces.map((workspace) =>
+      path.posix.join(workspace, 'package.json'),
+    ),
+    '!**/node_modules',
+  ]);
 
-  const packages = await Promise.all(
-    paths.map(async (pkgPath): Promise<[string, PackageJson]> => [
-      pkgPath,
-      await readJSONFile<PackageJson>(path.resolve(cwd, pkgPath)),
-    ]),
-  );
+  const packages: [string, PackageJson][] = [];
+  for (const pkgPath of paths) {
+    const pkg = store.readJSON<PackageJson>(pkgPath);
+    if (pkg === undefined) {
+      throw new Error(`Failed to parse ${pkgPath}`);
+    }
+    packages.push([pkgPath, pkg]);
+  }
   // Every TS package is pinned to the first TypeScript version the workspace
   // declares.
   let typescriptVersion: string | undefined;
@@ -87,23 +80,21 @@ export async function setupPackages({
   }
 
   for (const [pkgPath, pkg] of packages) {
-    // globby paths are POSIX-style; keep every derived path POSIX too.
     const dir = path.posix.dirname(pkgPath);
     const tsconfigPath = path.posix.join(dir, 'tsconfig.json');
 
-    await applyMetadataRules(pkg, { rootPkg, dir, cwd });
-    const tsconfig = await applyTypeScriptRules(pkg, {
+    applyMetadataRules(pkg, { rootPkg: validatedRoot, dir, store });
+    const tsconfig = applyTypeScriptRules(pkg, {
       dir,
-      cwd,
-      tsconfig: (await fileExists(path.resolve(cwd, tsconfigPath)))
-        ? await readJSONFile<TsConfigJson>(path.resolve(cwd, tsconfigPath))
-        : undefined,
+      store,
+      tsconfig: store.readJSON<TsConfigJson>(tsconfigPath),
       typescriptVersion,
     });
 
-    await writeJSON(pkgPath, cleanupPackage(pkg));
-    if (tsconfig) await writeJSON(tsconfigPath, tsconfig);
+    stageJSON(pkgPath, cleanupPackage(pkg));
+    if (tsconfig) stageJSON(tsconfigPath, tsconfig);
   }
 
+  if (!check) await store.commit();
   return drift;
 }
