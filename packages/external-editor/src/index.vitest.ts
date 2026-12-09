@@ -93,6 +93,46 @@ describe('parseEditorCommand', () => {
       args: [],
     });
   });
+
+  it('quoted arguments with spaces', () => {
+    expect(parseEditorCommand('vim -c "set filetype=markdown"')).toEqual({
+      bin: 'vim',
+      args: ['-c', 'set filetype=markdown'],
+    });
+    expect(
+      parseEditorCommand(
+        String.raw`"C:\Program Files\Microsoft VS Code\Code.exe" --wait --user-data-dir "C:\My Profile"`,
+      ),
+    ).toEqual({
+      bin: String.raw`C:\Program Files\Microsoft VS Code\Code.exe`,
+      args: ['--wait', '--user-data-dir', String.raw`C:\My Profile`],
+    });
+  });
+
+  it('single quotes and empty quoted arguments', () => {
+    expect(parseEditorCommand("emacsclient -c -a ''")).toEqual({
+      bin: 'emacsclient',
+      args: ['-c', '-a', ''],
+    });
+    expect(parseEditorCommand("'/opt/My Editor/bin/edit' -w")).toEqual({
+      bin: '/opt/My Editor/bin/edit',
+      args: ['-w'],
+    });
+  });
+
+  it('keeps quotes inside a bare word', () => {
+    expect(parseEditorCommand(String.raw`C:\Users\O'Brien\vim.exe -n`)).toEqual({
+      bin: String.raw`C:\Users\O'Brien\vim.exe`,
+      args: ['-n'],
+    });
+  });
+
+  it('ignores surrounding and repeated whitespace', () => {
+    expect(parseEditorCommand(' code\t --wait ')).toEqual({
+      bin: 'code',
+      args: ['--wait'],
+    });
+  });
 });
 
 describe('editor detection', () => {
