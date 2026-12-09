@@ -55,11 +55,12 @@ export async function setupPackages({
   const validatedRoot = validateRootPackage(rootPkg);
   // Glob paths are POSIX-style (a backslash is an escape); the store keeps
   // every derived path POSIX too, so messages read the same on Windows.
-  const paths = await store.glob(
-    validatedRoot.workspaces.map((workspace) =>
+  const paths = await store.glob([
+    ...validatedRoot.workspaces.map((workspace) =>
       path.posix.join(workspace, 'package.json'),
     ),
-  );
+    '!**/node_modules',
+  ]);
 
   const packages: [string, PackageJson][] = [];
   for (const pkgPath of paths) {
