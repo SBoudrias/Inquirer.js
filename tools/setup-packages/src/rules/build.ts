@@ -1,6 +1,6 @@
 import path from 'node:path';
 import type { PackageJson, TsConfigJson } from 'type-fest';
-import { fileExists } from '../utils/fs.ts';
+import type { WorkspaceStore } from '../utils/store.ts';
 
 type ExportDef = Exclude<PackageJson['exports'], undefined | null>;
 
@@ -17,21 +17,21 @@ function toDist(file: string, ext: string) {
  * publishConfig (exports/main/types/bin) and the tsc build script.
  * Returns the tsconfig.json to write, or undefined for non-TS packages.
  */
-export async function applyTypeScriptRules(
+export function applyTypeScriptRules(
   pkg: PackageJson,
   {
     dir,
-    cwd = process.cwd(),
+    store,
     tsconfig = { extends: '@repo/tsconfig' },
     typescriptVersion,
   }: {
     dir: string;
-    // Workspace root `dir` (a POSIX-style package path) is relative to.
-    cwd?: string;
+    // Workspace store `dir` (a POSIX-style package path) is resolved against.
+    store: WorkspaceStore;
     tsconfig: TsConfigJson | undefined;
     typescriptVersion: string | undefined;
   },
-): Promise<TsConfigJson | undefined> {
+): TsConfigJson | undefined {
   const isTS = Object.values(pkg.exports ?? {}).some(
     (exportPath) => typeof exportPath === 'string' && isTsFile(exportPath),
   );
@@ -57,7 +57,7 @@ export async function applyTypeScriptRules(
       ? pkg.exports
       : {};
   exports['./package.json'] = './package.json';
-  if (await fileExists(path.resolve(cwd, dir, 'src/index.ts'))) {
+  if (store.exists(path.posix.join(dir, 'src/index.ts'))) {
     exports['.'] = './src/index.ts';
   }
   pkg.exports = exports;
