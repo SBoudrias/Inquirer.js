@@ -308,6 +308,17 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
       let errored = false;
       let thrownError: Error | undefined;
       let subscription: SubscriptionLike | undefined;
+      let unsubscribed = false;
+
+      const isTerminated = () => completed || errored;
+
+      const unsubscribe = () => {
+        if (unsubscribed || !subscription) {
+          return;
+        }
+        unsubscribed = true;
+        subscription.unsubscribe();
+      };
 
       const resolvePending = (result: IteratorResult<T>) => {
         while (pending.length > 0) {
@@ -343,7 +354,7 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
         return() {
           completed = true;
           values.length = 0;
-          subscription?.unsubscribe();
+          unsubscribe();
           resolvePending({ done: true, value: undefined });
           return Promise.resolve({ done: true, value: undefined });
         },
@@ -373,7 +384,7 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
             errored = true;
             thrownError = toError(error);
             rejectPending(thrownError);
-            subscription?.unsubscribe();
+            unsubscribe();
           },
           complete() {
             if (completed || errored) {
@@ -382,8 +393,14 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
 
             completed = true;
             resolvePending({ done: true, value: undefined });
+            unsubscribe();
           },
         });
+        // If `source.subscribe()` completed or errored synchronously before
+        // returning its subscription, run teardown now that we hold it.
+        if (isTerminated()) {
+          unsubscribe();
+        }
       } catch (error: unknown) {
         values.length = 0;
         errored = true;

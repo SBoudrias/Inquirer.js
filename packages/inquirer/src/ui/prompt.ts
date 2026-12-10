@@ -373,13 +373,10 @@ export default class PromptsRunner<A extends Answers> {
               rl.close();
             };
 
-            // Make sure new prompt start on a newline when closing
-            process.on('exit', onForceClose);
-            rl.on('SIGINT', onForceClose);
-
-            const activePrompt = new prompt(q, rl, this.answers);
-
+            let cleanedUp = false;
             const cleanup = () => {
+              if (cleanedUp) return;
+              cleanedUp = true;
               onClose();
               cleanupSignal?.();
             };
@@ -394,7 +391,17 @@ export default class PromptsRunner<A extends Answers> {
               cleanupSignal = undefined;
             };
 
-            activePrompt.run().then(resolve, reject).finally(cleanup);
+            // Make sure new prompt start on a newline when closing
+            process.on('exit', onForceClose);
+            rl.on('SIGINT', onForceClose);
+
+            try {
+              const activePrompt = new prompt(q, rl, this.answers);
+              Promise.resolve(activePrompt.run()).then(resolve, reject).finally(cleanup);
+            } catch (error: unknown) {
+              cleanup();
+              throw error;
+            }
           })
       : prompt;
 
@@ -412,15 +419,16 @@ export default class PromptsRunner<A extends Answers> {
 
     const { filter = (value) => value } = question;
     const { signal } = this.abortController;
-    return promptFn(question, { ...this.opt, signal })
-      .then(async (answer: unknown) => ({
+    try {
+      const answer: unknown = await promptFn(question, { ...this.opt, signal });
+      return {
         name: question.name,
         answer: await runAsync(filter)(answer, this.answers),
-      }))
-      .finally(() => {
-        cleanupSignal?.();
-        cleanupModuleSignal?.();
-      });
+      };
+    } finally {
+      cleanupSignal?.();
+      cleanupModuleSignal?.();
+    }
   };
 
   /**
