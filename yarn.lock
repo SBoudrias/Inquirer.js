@@ -830,13 +830,13 @@ __metadata:
   linkType: hard
 
 "@fast-check/vitest@npm:^0.6.0":
-  version: 0.6.0
-  resolution: "@fast-check/vitest@npm:0.6.0"
+  version: 0.6.1
+  resolution: "@fast-check/vitest@npm:0.6.1"
   dependencies:
     fast-check: "npm:^4.10.3 || >=5.0.0-alpha <5.0.0 || ^5.0.0"
   peerDependencies:
     vitest: ^4.1.0 || ^5.0.0
-  checksum: 10/2f4787f54adc47ca9c91d9c5d77169afb8cc2e031ff4e0204014b4bec4e3368bf727caca0f9883dfc192f2d3cc6be51a89799f5d94c211fa60c82a295e3fcb59
+  checksum: 10/b17342e67645039120c152112dee4d88f93676154d3b956e8a9f2c439e50996bf932da6a9e2326c377cd430e6ad6f80a259d5cdcc5b2001c51645c37f49cbf16
   languageName: node
   linkType: hard
 
