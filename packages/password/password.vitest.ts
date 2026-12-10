@@ -318,6 +318,28 @@ describe('password prompt', () => {
     await expect(hidden.answer).resolves.toEqual('John');
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'secret=',
+      mask: true,
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.type('abc');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? secret=***
+      ctrl+t toggle visibility"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('abc');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ secret=***"`);
+  });
+
   // The displayed answer and readline's line must stay in sync: after any
   // handler rewrites the shown value, the next keystroke edits what is shown.
   // The masked display shows one character per keystroke, so the probe below

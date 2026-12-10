@@ -175,7 +175,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
   if (status === 'done') {
     formattedValue = theme.style.answer(value);
   } else {
-    defaultValue = ` ${theme.style.defaultAnswer(hint)}`;
+    defaultValue = `${theme.style.defaultAnswer(hint)} `;
   }
 
   const message = theme.style.message(config.message, status);
@@ -184,5 +184,8 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
     error = theme.style.error(errorMsg);
   }
 
-  return [`${prefix} ${message}${defaultValue} ${formattedValue}`, error];
+  return [
+    `${prefix} ${theme.style.joinMessage(message, `${defaultValue}${formattedValue}`)}`,
+    error,
+  ];
 });

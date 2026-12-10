@@ -156,6 +156,7 @@ type Theme = {
   style: {
     answer: (text: string) => string;
     message: (text: string, status: 'idle' | 'done' | 'loading') => string;
+    joinMessage: (message: string, answer: string) => string;
     defaultAnswer: (text: string) => string;
     confirmDefault: (text: string) => string;
   };
@@ -184,6 +185,18 @@ confirm({
 The `confirmDefault` style marks the character representing the default answer in the
 hint. By default it uppercases the character (`Y/n`); for scripts without case
 (e.g. Chinese) it highlights the character with a color instead.
+
+### `theme.style.joinMessage`
+
+Joins the message with what is shown after it on the same line: the `(Y/n)` hint and the user's input while typing, then the final answer. By default, they are separated by a space. For example, to show the answer right after the message:
+
+```js
+theme: {
+  style: {
+    joinMessage: (message, answer) => `${message}${answer}`,
+  },
+}
+```
 
 # License
 

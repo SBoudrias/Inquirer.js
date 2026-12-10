@@ -210,6 +210,7 @@ type Theme = {
   style: {
     answer: (text: string) => string;
     message: (text: string, status: 'idle' | 'done' | 'loading') => string;
+    joinMessage: (message: string, answer: string) => string;
     error: (text: string) => string;
     help: (text: string) => string;
     highlight: (text: string) => string;
@@ -252,6 +253,18 @@ Controls how indices are displayed before each choice:
 
 - `hidden` (default): No indices are shown
 - `number`: Display a number before each choice (e.g. "1. Option A")
+
+### `theme.style.joinMessage`
+
+Joins the message with what is shown after it on the same line: the selected choice, once answered. By default, they are separated by a space. For example, to show the answer right after the message:
+
+```js
+theme: {
+  style: {
+    joinMessage: (message, answer) => `${message}${answer}`,
+  },
+}
+```
 
 # License
 

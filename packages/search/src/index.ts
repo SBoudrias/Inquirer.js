@@ -214,17 +214,22 @@ export default createPrompt(
       error = theme.style.error('No results found');
     }
 
-    let searchStr;
+    const answer =
+      status === 'done' && active
+        ? theme.style.answer(active.short)
+        : theme.style.searchTerm(searchTerm);
+    const header = [
+      prefix,
+      message && answer ? theme.style.joinMessage(message, answer) : message || answer,
+    ]
+      .filter(Boolean)
+      .join(' ')
+      .trimEnd();
+
     if (status === 'done' && active) {
-      return [prefix, message, theme.style.answer(active.short)]
-        .filter(Boolean)
-        .join(' ')
-        .trimEnd();
-    } else {
-      searchStr = theme.style.searchTerm(searchTerm);
+      return header;
     }
 
-    const header = [prefix, message, searchStr].filter(Boolean).join(' ').trimEnd();
     const body = [
       error ?? page,
       ' ',

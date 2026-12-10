@@ -254,6 +254,32 @@ describe('search prompt', () => {
     );
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'province=',
+      source: getListSearch(PROVINCES),
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.type('New');
+    await nextRender();
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? province=New
+      ❯ New Brunswick
+        Newfoundland and Labrador
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('NB');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ province=New Brunswick"`);
+  });
+
   it('starts searching with an initial value', async () => {
     const terms: Array<string | undefined> = [];
     const { answer, events, getScreen, nextRender } = await render(search, {

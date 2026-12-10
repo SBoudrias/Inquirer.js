@@ -153,10 +153,23 @@ type Theme = {
   style: {
     answer: (text: string) => string;
     message: (text: string, status: 'idle' | 'done' | 'loading') => string;
+    joinMessage: (message: string, answer: string) => string;
     error: (text: string) => string;
     defaultAnswer: (text: string) => string;
   };
 };
+```
+
+### `theme.style.joinMessage`
+
+Joins the message with what is shown after it on the same line: the default answer and the user's input while typing, then the final answer. By default, they are separated by a space. For example, to show the answer right after the message:
+
+```js
+theme: {
+  style: {
+    joinMessage: (message, answer) => `${message}${answer}`,
+  },
+}
 ```
 
 # License

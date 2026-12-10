@@ -231,7 +231,12 @@ export default createPrompt(
         theme.style.renderSelectedChoices(selection, allChoices),
       );
 
-      return [prefix, message, answer].filter(Boolean).join(' ');
+      return [
+        prefix,
+        message && answer ? theme.style.joinMessage(message, answer) : message || answer,
+      ]
+        .filter(Boolean)
+        .join(' ');
     }
 
     const keys: [string, string][] = [

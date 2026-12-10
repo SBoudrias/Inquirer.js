@@ -315,6 +315,28 @@ describe('expand prompt', () => {
     await expect(answer).resolves.toEqual('diff');
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(expand, {
+      message: 'action=',
+      choices: overwriteChoices,
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.type('d');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? action=(yadxH) d
+      >> Show diff"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('diff');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ action=Show diff"`);
+  });
+
   it('handles non-existing selection', async () => {
     const abortController = new AbortController();
     const { answer, events, getScreen } = await render(

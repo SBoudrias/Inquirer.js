@@ -154,7 +154,7 @@ const expand = createPrompt(
         (choice): choice is NormalizedChoice<Value> =>
           !Separator.isSeparator(choice) && choice.key === value.toLowerCase(),
       )!;
-      return `${prefix} ${message} ${theme.style.answer(selectedChoice.name)}`;
+      return `${prefix} ${theme.style.joinMessage(message, theme.style.answer(selectedChoice.name))}`;
     }
 
     const allChoices = expanded ? choices : [...choices, helpChoice];
@@ -172,7 +172,7 @@ const expand = createPrompt(
         return choice.key;
       })
       .join('');
-    shortChoices = ` ${theme.style.defaultAnswer(shortChoices)}`;
+    shortChoices = `${theme.style.defaultAnswer(shortChoices)} `;
 
     // Expanded display style
     if (expanded) {
@@ -208,7 +208,7 @@ const expand = createPrompt(
     }
 
     return [
-      `${prefix} ${message}${shortChoices} ${value}`,
+      `${prefix} ${theme.style.joinMessage(message, `${shortChoices}${value}`)}`,
       [longChoices, helpTip, error].filter(Boolean).join('\n'),
     ];
   },

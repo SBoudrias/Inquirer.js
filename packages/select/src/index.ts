@@ -176,7 +176,11 @@ export default createPrompt(
     ]);
 
     if (status === 'done') {
-      return [prefix, message, theme.style.answer(active.short)]
+      const answer = theme.style.answer(active.short);
+      return [
+        prefix,
+        message && answer ? theme.style.joinMessage(message, answer) : message || answer,
+      ]
         .filter(Boolean)
         .join(' ');
     }
