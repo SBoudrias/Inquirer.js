@@ -518,6 +518,24 @@ describe('number prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"Q: Answer must be: 2 === _2_"`);
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(number, {
+      message: 'count=',
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.type('42');
+    expect(getScreen()).toMatchInlineSnapshot(`"? count=42"`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(42);
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ count=42"`);
+  });
+
   it('handle decimal steps', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'Enter a decimal number',

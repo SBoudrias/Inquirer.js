@@ -487,6 +487,7 @@ type DefaultTheme = {
   style: {
     answer: (text: string) => string;
     message: (text: string, status: 'idle' | 'done' | 'loading') => string;
+    joinMessage: (message: string, answer: string) => string;
     error: (text: string) => string;
     defaultAnswer: (text: string) => string;
     help: (text: string) => string;

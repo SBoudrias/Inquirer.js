@@ -162,11 +162,8 @@ export default createPrompt(
       error = theme.style.error(errorMsg);
     }
 
-    return [
-      [prefix, message, defaultStr, formattedValue]
-        .filter((v) => v !== undefined)
-        .join(' '),
-      error,
-    ];
+    const answer = [defaultStr, formattedValue].filter((v) => v !== undefined).join(' ');
+
+    return [`${prefix} ${theme.style.joinMessage(message, answer)}`, error];
   },
 );

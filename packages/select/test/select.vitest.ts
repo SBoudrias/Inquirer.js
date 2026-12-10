@@ -992,6 +992,23 @@ describe('select prompt', () => {
     },
   );
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(select, {
+      message: 'number=',
+      choices: numberedChoices,
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.keypress('down');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(2);
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ number=2"`);
+  });
+
   describe('theme: keysHelpTip', () => {
     const scrollTip = '↑↓ navigate • ⏎ select';
 

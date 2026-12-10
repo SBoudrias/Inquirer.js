@@ -104,6 +104,22 @@ type DefaultTheme = {
     message: (text: string, status: Status) => string;
 
     /**
+     * Joins the message with the answer displayed after it on the same line:
+     * the user's input (preceded by the default answer hint, when one is
+     * shown) or, once the prompt is done, the final answer.
+     *
+     * @param message - The styled message.
+     * @param answer - The styled answer.
+     * @returns The message and the answer joined together.
+     *
+     * @defaultValue
+     * ```ts
+     * (message, answer) => `${message} ${answer}`
+     * ```
+     */
+    joinMessage: (message: string, answer: string) => string;
+
+    /**
      * Style to apply to error messages.
      *
      * @param text - The error message.
@@ -209,6 +225,7 @@ export const defaultTheme: DefaultTheme = {
   style: {
     answer: (text: string) => styleText('cyan', text),
     message: (text: string) => styleText('bold', text),
+    joinMessage: (message, answer) => `${message} ${answer}`,
     error: (text) => styleText('red', `> ${text}`),
     defaultAnswer: (text) => styleText('dim', `(${text})`),
     help: (text: string) => styleText('dim', text),

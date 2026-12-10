@@ -666,6 +666,24 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"Q: Answer must be: 2 === _2_"`);
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'Branch name: feature/',
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.type('login');
+    expect(getScreen()).toMatchInlineSnapshot(`"? Branch name: feature/login"`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('login');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ Branch name: feature/login"`);
+  });
+
   it('supports pattern validation', async () => {
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Enter a number',

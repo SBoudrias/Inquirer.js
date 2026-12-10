@@ -174,6 +174,26 @@ describe('confirm prompt', () => {
     await expect(answer).resolves.toEqual(true);
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(confirm, {
+      message: 'proceed=',
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    expect(getScreen()).toMatchInlineSnapshot(`"? proceed=(Y/n)"`);
+
+    events.type('y');
+    expect(getScreen()).toMatchInlineSnapshot(`"? proceed=(Y/n) y"`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(true);
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ proceed=Yes"`);
+  });
+
   it('supports transformer option', async () => {
     const { answer, events, getScreen } = await render(confirm, {
       message: 'Do you want to proceed?',

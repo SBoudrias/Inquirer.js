@@ -152,6 +152,7 @@ type Theme = {
   style: {
     answer: (text: string) => string;
     message: (text: string, status: 'idle' | 'done' | 'loading') => string;
+    joinMessage: (message: string, answer: string) => string;
     error: (text: string) => string;
     help: (text: string) => string;
     maskedText: string;
@@ -171,6 +172,18 @@ theme: {
   style: {
     keysHelpTip: (keys) =>
       keys.map(([key, action]) => `${key}: ${action}`).join(' | '),
+  },
+}
+```
+
+### `theme.style.joinMessage`
+
+Joins the message with what is shown after it on the same line: the input while typing, then the final answer. By default, they are separated by a space. For example, to show the answer right after the message:
+
+```js
+theme: {
+  style: {
+    joinMessage: (message, answer) => `${message}${answer}`,
   },
 }
 ```

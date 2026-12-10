@@ -673,6 +673,32 @@ describe('rawlist prompt', () => {
     await expect(answer).resolves.toEqual('no');
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'number=',
+      choices: numberedChoices,
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.type('4');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? number=4
+        1) 1
+        2) 2
+        3) 3
+        4) 4
+        5) 5"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(4);
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ number=4"`);
+  });
+
   it('selects by index with surrounding whitespace when custom keys are set', async () => {
     const { answer, events } = await render(rawlist, {
       message: 'Select a number',

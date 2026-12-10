@@ -1085,6 +1085,25 @@ describe('checkbox prompt', () => {
     });
   });
 
+  it('allows customizing how the message and the answer are joined', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'numbers=',
+      choices: numberedChoices,
+      theme: {
+        style: {
+          joinMessage: (message: string, value: string) => `${message}${value}`,
+        },
+      },
+    });
+
+    events.keypress('space');
+    events.keypress('down');
+    events.keypress('space');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([1, 2]);
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ numbers=1, 2"`);
+  });
+
   describe('theme: style.renderSelectedChoices', () => {
     it('renderSelectedChoices', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
