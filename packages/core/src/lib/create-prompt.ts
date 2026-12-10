@@ -65,10 +65,34 @@ function getCallSites() {
   return result;
 }
 
+function attachCancel<Value>(
+  promise: Promise<Value>,
+  onCancel: () => void,
+): {
+  promptPromise: Promise<Value> & { cancel: () => void };
+  releaseCancel: () => void;
+} {
+  // Isolate `cancelFn` in its own closure scope so calling `releaseCancel()`
+  // on settlement drops all references to the prompt's state, screen, and
+  // streams even if the caller keeps holding the settled promise.
+  let cancelFn: (() => void) | undefined = onCancel;
+  const promptPromise = Object.assign(promise, {
+    cancel: () => {
+      cancelFn?.();
+    },
+  });
+  return {
+    promptPromise,
+    releaseCancel: () => {
+      cancelFn = undefined;
+    },
+  };
+}
+
 export function createPrompt<Value, Config>(
   view: ViewFunction<Value, Config>,
 ): Prompt<Value, ShallowPrettify<Config> & Config> {
-  const callSites = getCallSites();
+  const rawCallerFilename = getCallSites()[1]?.getFileName();
 
   const prompt: Prompt<Value, ShallowPrettify<Config> & Config> = (
     config,
@@ -99,162 +123,178 @@ export function createPrompt<Value, Config>(
 
     const { promise, resolve, reject } = Promise.withResolvers<Value>();
 
-    return withHooks(rl, (cycle) => {
+    // Bind hook-engine entry points to this prompt's AsyncLocalStorage store,
+    // then exit the store immediately so external listeners (notably
+    // signal-exit's libuv Signal handles) register in the caller's async
+    // context and never retain this prompt's HookStore.
+    const { clearEffects, disposeEffects, runCycle } = withHooks(rl, (cycle) => ({
       // Clear hook effects synchronously before the prompt settles: readline
       // emits keypresses synchronously within a single data event, so a
       // microtask-deferred cleanup would let same-tick input keep driving a
       // settled prompt.
-      const clearEffects = AsyncResource.bind(() => effectScheduler.clearAll());
-      // The promise resolvers and effectScheduler.clearAll() are both idempotent,
-      // so repeated settlement attempts are harmless no-ops. If a hook cleanup
-      // throws, the cleanup error supersedes the settlement: the answer (or
-      // settlement error, e.g. AbortPromptError) is dropped in favor of
-      // rejecting with the cleanup error.
-      const settlePrompt = (settle: () => void) => {
-        try {
+      clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
+      disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
+      runCycle: AsyncResource.bind(cycle),
+    }));
+
+    // The promise resolvers and effectScheduler cleanups are both idempotent,
+    // so repeated settlement attempts are harmless no-ops. If a hook cleanup
+    // throws, the cleanup error supersedes the settlement: the answer (or
+    // settlement error, e.g. AbortPromptError) is dropped in favor of
+    // rejecting with the cleanup error.
+    const settlePrompt = (settle: () => void, dispose: boolean) => {
+      try {
+        if (dispose) {
+          disposeEffects();
+        } else {
           clearEffects();
-          settle();
-        } catch (error: unknown) {
-          reject(error);
         }
-      };
-      const resolvePrompt = (value: Value) => settlePrompt(() => resolve(value));
-      const rejectPrompt = (error: unknown) => settlePrompt(() => reject(error));
+        settle();
+      } catch (error: unknown) {
+        reject(error);
+      }
+    };
+    const resolvePrompt = (value: Value) => settlePrompt(() => resolve(value), false);
+    const rejectPrompt = (error: unknown) => settlePrompt(() => reject(error), true);
 
-      const promptPromise = Object.assign(
-        promise
-          .finally(() => {
+    const { promptPromise, releaseCancel } = attachCancel(
+      promise
+        .finally(() => {
+          try {
             cleanups.forEach((cleanup) => cleanup());
-
+          } finally {
+            cleanups.clear();
+            releaseCancel();
             screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
             output.end();
-          })
-          .then(() => promise),
-        { cancel: () => rejectPrompt(new CancelPromptError()) },
-      );
+            disposeEffects();
+          }
+        })
+        .then(() => promise),
+      () => rejectPrompt(new CancelPromptError()),
+    );
 
-      if (signal) {
-        const abort = () => rejectPrompt(new AbortPromptError({ cause: signal.reason }));
-        if (signal.aborted) {
-          abort();
-          return promptPromise;
-        }
-        cleanups.add(listenTo(signal, 'abort', abort));
+    if (signal) {
+      const abort = () => rejectPrompt(new AbortPromptError({ cause: signal.reason }));
+      if (signal.aborted) {
+        abort();
+        return promptPromise;
       }
+      cleanups.add(listenTo(signal, 'abort', abort));
+    }
 
-      cleanups.add(
-        onSignalExit((code, signal) => {
-          rejectPrompt(
-            new ExitPromptError(`User force closed the prompt with ${code} ${signal}`),
-          );
-        }),
-      );
+    cleanups.add(
+      onSignalExit((code, signal) => {
+        rejectPrompt(
+          new ExitPromptError(`User force closed the prompt with ${code} ${signal}`),
+        );
+      }),
+    );
 
-      // SIGINT must be explicitly handled by the prompt so the ExitPromptError can be handled.
-      // Otherwise, the prompt will stop and in some scenarios never resolve.
-      // Ref issue #1741
-      cleanups.add(
-        listenTo(rl, 'SIGINT', () =>
-          rejectPrompt(new ExitPromptError(`User force closed the prompt with SIGINT`)),
-        ),
-      );
+    // SIGINT must be explicitly handled by the prompt so the ExitPromptError can be handled.
+    // Otherwise, the prompt will stop and in some scenarios never resolve.
+    // Ref issue #1741
+    cleanups.add(
+      listenTo(rl, 'SIGINT', () =>
+        rejectPrompt(new ExitPromptError(`User force closed the prompt with SIGINT`)),
+      ),
+    );
 
-      // A TTY closes its readline on Ctrl+D (EOF on an empty line) while the
-      // prompt is pending: reject now, like SIGINT, so the caller can handle
-      // it while the process is still alive — including while a submitted
-      // answer is validating, which cancels that answer. Piped stdin closes
-      // as soon as the pipe drains, possibly mid-validation too, so there
-      // only clear the effect timers and let the prompt settle on its own.
-      // Settlement removes this listener before screen.done() closes
-      // readline.
-      const isTTY = 'isTTY' in input && input.isTTY;
-      const onReadlineClose = isTTY
-        ? () => rejectPrompt(new ExitPromptError('User force closed the prompt with EOF'))
-        : clearEffects;
-      cleanups.add(listenTo(rl, 'close', onReadlineClose));
+    // A TTY closes its readline on Ctrl+D (EOF on an empty line) while the
+    // prompt is pending: reject now, like SIGINT, so the caller can handle
+    // it while the process is still alive — including while a submitted
+    // answer is validating, which cancels that answer. Piped stdin closes
+    // as soon as the pipe drains, possibly mid-validation too, so there
+    // only clear the effect timers and let the prompt settle on its own.
+    // Settlement removes this listener before screen.done() closes
+    // readline.
+    const isTTY = 'isTTY' in input && input.isTTY;
+    const onReadlineClose = isTTY
+      ? () => rejectPrompt(new ExitPromptError('User force closed the prompt with EOF'))
+      : clearEffects;
+    cleanups.add(listenTo(rl, 'close', onReadlineClose));
 
-      const startCycle = () => {
-        let pendingDone: { value: Value } | null = null;
+    const startCycle = () => {
+      let pendingDone: { value: Value } | null = null;
 
-        cycle(() => {
-          let effectsSettled = false;
-          try {
-            const nextView = view(config, (value) => {
-              if (effectsSettled) {
-                // After the cycle completes (async validation path), the "done"
-                // render already flushed via setStatus → handleChange, so resolve
-                // immediately.
-                resolvePrompt(value);
-              } else {
-                pendingDone = { value };
-              }
-            });
-
-            // Typescript won't allow this, but not all users rely on typescript.
-            // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-            if (nextView === undefined) {
-              let callerFilename = callSites[1]?.getFileName();
-              if (callerFilename && !callerFilename.startsWith('file://')) {
-                callerFilename = path.resolve(callerFilename);
-              }
-
-              throw new Error(
-                `Prompt functions must return a string.\n    at ${callerFilename}`,
-              );
-            }
-
-            if (typeof nextView === 'string') {
-              screen.render(nextView);
+      runCycle(() => {
+        let effectsSettled = false;
+        try {
+          const nextView = view(config, (value) => {
+            if (effectsSettled) {
+              // After the cycle completes (async validation path), the "done"
+              // render already flushed via setStatus → handleChange, so resolve
+              // immediately.
+              resolvePrompt(value);
             } else {
-              screen.render(nextView[0], nextView[1]);
+              pendingDone = { value };
+            }
+          });
+
+          // Typescript won't allow this, but not all users rely on typescript.
+          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+          if (nextView === undefined) {
+            let callerFilename = rawCallerFilename;
+            if (callerFilename && !callerFilename.startsWith('file://')) {
+              callerFilename = path.resolve(callerFilename);
             }
 
-            effectScheduler.run();
-          } catch (error: unknown) {
-            rejectPrompt(error);
+            throw new Error(
+              `Prompt functions must return a string.\n    at ${callerFilename}`,
+            );
           }
-          effectsSettled = true;
 
-          if (pendingDone !== null) {
-            const { value } = pendingDone;
-            pendingDone = null;
-            resolvePrompt(value);
+          if (typeof nextView === 'string') {
+            screen.render(nextView);
+          } else {
+            screen.render(nextView[0], nextView[1]);
           }
-        });
 
-        // Re-renders only happen when state changes, but readline's cursor can
-        // still move on keys like Left/Right and needs a manual update because
-        // output is muted. Register this after the initial cycle so useKeypress
-        // runs first and any state-driven render syncs the cursor before the check.
-        cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
-      };
+          effectScheduler.run();
+        } catch (error: unknown) {
+          rejectPrompt(error);
+        }
+        effectsSettled = true;
 
-      // Proper Readable streams (like process.stdin) may have OS-level buffered
-      // data that arrives in the poll phase when readline resumes the stream.
-      // Deferring the first render by one setImmediate tick (check phase, after
-      // poll) lets that stale data flow through readline harmlessly—no keypress
-      // handlers are registered yet and the output is muted, so the stale
-      // keystrokes are silently discarded.
-      // This only applies to TTY inputs, where early data is stale keystrokes
-      // the user typed before the prompt started. Piped input (stdin from a
-      // script or test harness) is intentional: deferring there risks dropping
-      // the answer itself, since data already waiting on the pipe flows
-      // through readline during the deferral tick and is then discarded,
-      // leaving the prompt waiting forever (seen as intermittent 30s timeouts
-      // in the Deno integration suite).
-      // Old-style streams (like MuteStream) have no such buffering, so the
-      // render cycle starts immediately.
-      //
-      // @see https://github.com/SBoudrias/Inquirer.js/issues/1303
-      if ('readableFlowing' in input && isTTY) {
-        const immediate = nativeSetImmediate(startCycle);
-        cleanups.add(() => nativeClearImmediate(immediate));
-      } else {
-        startCycle();
-      }
+        if (pendingDone !== null) {
+          const { value } = pendingDone;
+          pendingDone = null;
+          resolvePrompt(value);
+        }
+      });
 
-      return promptPromise;
-    });
+      // Re-renders only happen when state changes, but readline's cursor can
+      // still move on keys like Left/Right and needs a manual update because
+      // output is muted. Register this after the initial cycle so useKeypress
+      // runs first and any state-driven render syncs the cursor before the check.
+      cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
+    };
+
+    // Proper Readable streams (like process.stdin) may have OS-level buffered
+    // data that arrives in the poll phase when readline resumes the stream.
+    // Deferring the first render by one setImmediate tick (check phase, after
+    // poll) lets that stale data flow through readline harmlessly—no keypress
+    // handlers are registered yet and the output is muted, so the stale
+    // keystrokes are silently discarded.
+    // This only applies to TTY inputs, where early data is stale keystrokes
+    // the user typed before the prompt started. Piped input (stdin from a
+    // script or test harness) is intentional: deferring there risks dropping
+    // the answer itself, since data already waiting on the pipe flows
+    // through readline during the deferral tick and is then discarded,
+    // leaving the prompt waiting forever (seen as intermittent 30s timeouts
+    // in the Deno integration suite).
+    // Old-style streams (like MuteStream) have no such buffering, so the
+    // render cycle starts immediately.
+    //
+    // @see https://github.com/SBoudrias/Inquirer.js/issues/1303
+    if ('readableFlowing' in input && isTTY) {
+      const immediate = nativeSetImmediate(startCycle);
+      cleanups.add(() => nativeClearImmediate(immediate));
+    } else {
+      startCycle();
+    }
+
+    return promptPromise;
   };
 
   return prompt;

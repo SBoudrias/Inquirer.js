@@ -10,6 +10,7 @@ import { HookError, ValidationError } from './errors.ts';
 const nativeQueueMicrotask = globalThis.queueMicrotask;
 
 const UNINITIALIZED = Symbol('uninitialized');
+const noop = () => {};
 
 export type Pointer<Value> = {
   readonly initialized: boolean;
@@ -38,7 +39,7 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 }
 
 type HookStore = {
-  rl: InquirerReadline;
+  rl: InquirerReadline | undefined;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -49,6 +50,7 @@ type HookStore = {
   // settles (see `effectScheduler.clearAll`) so a settled prompt never renders
   // again.
   deferredPaint: (() => void) | null;
+  settled: boolean;
 };
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
@@ -60,8 +62,9 @@ function createStore(rl: InquirerReadline): HookStore {
     hooksCleanup: new Map(),
     hooksEffect: [],
     index: 0,
-    handleChange() {},
+    handleChange: noop,
     deferredPaint: null,
+    settled: false,
   };
 }
 
@@ -73,7 +76,9 @@ export function withHooks<T>(
   const store = createStore(rl);
 
   function cycle(render: () => void) {
+    if (store.settled) return;
     store.handleChange = () => {
+      if (store.settled) return;
       store.index = 0;
       render();
     };
@@ -119,7 +124,15 @@ export function depsEqual(
 }
 
 export function readline(): InquirerReadline {
-  return getStore().rl;
+  const { rl } = getStore();
+  if (!rl) {
+    throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
+  }
+  return rl;
+}
+
+function isSettled(store: HookStore): boolean {
+  return store.settled;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
@@ -133,7 +146,7 @@ export function withUpdates<R>(fn: () => R): R {
 
   const returnValue = fn();
 
-  if (shouldUpdate) {
+  if (shouldUpdate && !isSettled(store)) {
     // Flush the merged render, recording any change made while it flushes
     // into a fresh flag. A `withUpdates` call started by the render
     // itself (the effect runner a re-render triggers) captures the current
@@ -145,9 +158,9 @@ export function withUpdates<R>(fn: () => R): R {
       flushedUpdate = true;
     };
     oldHandleChange();
-    store.handleChange = oldHandleChange;
+    store.handleChange = isSettled(store) ? noop : oldHandleChange;
 
-    if (flushedUpdate) {
+    if (flushedUpdate && !isSettled(store)) {
       // State changed while the render was flushing: effects triggered by
       // the render set state (e.g. a search prompt flipping to `loading`
       // when its term changes), and those updates were recorded after the
@@ -169,7 +182,7 @@ export function withUpdates<R>(fn: () => R): R {
       scheduleDeferredPaint(store, oldHandleChange);
     }
   } else {
-    store.handleChange = oldHandleChange;
+    store.handleChange = isSettled(store) ? noop : oldHandleChange;
   }
 
   return returnValue;
@@ -179,11 +192,14 @@ export function withUpdates<R>(fn: () => R): R {
 // needed: the paint renders the current state, so a newer request never has
 // to queue a second one — keeping the slot filled is enough.
 function scheduleDeferredPaint(store: HookStore, paint: () => void): void {
-  if (store.deferredPaint !== null) return;
+  if (store.settled || store.deferredPaint !== null) return;
   store.deferredPaint = AsyncResource.bind(paint);
   nativeQueueMicrotask(() => {
     const pending = store.deferredPaint;
-    if (pending === null) return;
+    if (pending === null || store.settled) {
+      store.deferredPaint = null;
+      return;
+    }
     store.deferredPaint = null;
     pending();
   });
@@ -193,14 +209,45 @@ export function handleChange(): void {
   getStore().handleChange();
 }
 
+function runCleanups(store: HookStore): void {
+  let firstError: unknown;
+  let hasError = false;
+  try {
+    for (const cleanFn of store.hooksCleanup.values()) {
+      if (!cleanFn) continue;
+      try {
+        cleanFn();
+      } catch (error: unknown) {
+        if (!hasError) {
+          firstError = error;
+          hasError = true;
+        }
+      }
+    }
+  } finally {
+    store.hooksEffect.length = 0;
+    store.hooksCleanup.clear();
+    // The prompt is settling: any deferred paint scheduled by `withUpdates`
+    // must not run anymore, or the settled prompt would render once more
+    // after its screen was torn down.
+    store.deferredPaint = null;
+  }
+
+  if (hasError) {
+    throw firstError;
+  }
+}
+
 export const effectScheduler = {
   queue(
     pointer: Pointer<unknown>,
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
+    if (store.settled) return;
 
     store.hooksEffect.push(() => {
+      if (store.settled || !store.rl) return;
       store.hooksCleanup.get(pointer)?.();
 
       const cleanFn = cb(store.rl);
@@ -214,7 +261,7 @@ export const effectScheduler = {
   },
   run(): void {
     const store = getStore();
-    if (store.hooksEffect.length === 0) return;
+    if (store.settled || store.hooksEffect.length === 0) return;
 
     withUpdates(() => {
       for (const effect of store.hooksEffect) {
@@ -226,16 +273,21 @@ export const effectScheduler = {
     });
   },
   clearAll(): void {
+    runCleanups(getStore());
+  },
+  // Tear down the store permanently after the prompt settles so late async
+  // callbacks cannot re-render a closed prompt or spawn new effect timers, and
+  // any surviving AsyncResource referencing this store retains no prompt state.
+  dispose(): void {
     const store = getStore();
-    for (const cleanFn of store.hooksCleanup.values()) {
-      cleanFn?.();
+    if (store.settled) return;
+    store.settled = true;
+    try {
+      runCleanups(store);
+    } finally {
+      store.hooks.length = 0;
+      store.handleChange = noop;
+      store.rl = undefined;
     }
-
-    store.hooksEffect.length = 0;
-    store.hooksCleanup.clear();
-    // The prompt is settling: any deferred paint scheduled by `withUpdates`
-    // must not run anymore, or the settled prompt would render once more
-    // after its screen was torn down.
-    store.deferredPaint = null;
   },
 };
