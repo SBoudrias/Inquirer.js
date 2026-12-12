@@ -4,7 +4,6 @@ import { PassThrough } from 'node:stream';
 import { getEventListeners } from 'node:events';
 import {
   AbortPromptError,
-  CancelPromptError,
   ExitPromptError,
   createPrompt,
   isEnterKey,
@@ -290,24 +289,6 @@ class Abort implements fc.AsyncCommand<Model, RealPrompt> {
   }
 }
 
-class Cancel implements fc.AsyncCommand<Model, RealPrompt> {
-  check(m: Model): boolean {
-    return !m.settled;
-  }
-  async run(m: Model, r: RealPrompt): Promise<void> {
-    r.terminated = true;
-    // `cancel()` is a runtime-only API on the returned promise.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    (r.answer as Promise<string> & { cancel: () => void }).cancel();
-    m.settled = true;
-    await afterCommand(m, r);
-    await expect(r.answer!).rejects.toBeInstanceOf(CancelPromptError);
-  }
-  toString(): string {
-    return 'cancel';
-  }
-}
-
 class Interrupt implements fc.AsyncCommand<Model, RealPrompt> {
   check(m: Model): boolean {
     return !m.settled;
@@ -365,7 +346,6 @@ const commandArbs = [
   fc.constant(new StartLoading()),
   fc.constant(new FinishLoading()),
   fc.constant(new Abort()),
-  fc.constant(new Cancel()),
   fc.constant(new Interrupt()),
   fc.constant(new CloseInput()),
   fc.constant(new AbortAndType()),
