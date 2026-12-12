@@ -68,7 +68,10 @@ function getCallSites() {
 export function createPrompt<Value, Config>(
   view: ViewFunction<Value, Config>,
 ): Prompt<Value, ShallowPrettify<Config> & Config> {
-  const rawCallerFilename = getCallSites()[1]?.getFileName();
+  let callerFilename = getCallSites()[1]?.getFileName();
+  if (callerFilename && !callerFilename.startsWith('file://')) {
+    callerFilename = path.resolve(callerFilename);
+  }
 
   const prompt: Prompt<Value, ShallowPrettify<Config> & Config> = (
     config,
@@ -206,11 +209,6 @@ export function createPrompt<Value, Config>(
           // Typescript won't allow this, but not all users rely on typescript.
           // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (nextView === undefined) {
-            let callerFilename = rawCallerFilename;
-            if (callerFilename && !callerFilename.startsWith('file://')) {
-              callerFilename = path.resolve(callerFilename);
-            }
-
             throw new Error(
               `Prompt functions must return a string.\n    at ${callerFilename}`,
             );
