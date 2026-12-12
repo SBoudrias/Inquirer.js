@@ -59,6 +59,7 @@ type RawlistConfig<Value> = {
   loop?: boolean;
   theme?: PartialDeep<Theme<RawlistTheme>>;
   default?: NoInfer<Value>;
+  keepKeyBuffer?: boolean;
 };
 
 function isNavigableChoice<T>(
@@ -270,6 +271,7 @@ export default createPrompt(
       [choicesStr, error, description].filter(Boolean).join('\n'),
     ];
   },
+  <const Value>(config: RawlistConfig<Value>) => config.keepKeyBuffer ?? false,
 );
 
 export { Separator } from '@inquirer/core';

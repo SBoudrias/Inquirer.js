@@ -32,6 +32,7 @@ type NumberConfig<Required extends boolean = boolean> = {
     value: Required extends true ? number : number | undefined,
   ) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme>;
+  keepKeyBuffer?: boolean;
 };
 
 function validateNumber(
@@ -169,4 +170,6 @@ export default createPrompt(
       error,
     ];
   },
+  <Required extends boolean>(config: NumberConfig<Required>) =>
+    config.keepKeyBuffer ?? false,
 );

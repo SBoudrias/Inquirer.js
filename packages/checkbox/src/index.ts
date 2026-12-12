@@ -90,6 +90,7 @@ type CheckboxConfig<Value = string> = {
   ) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<CheckboxTheme>>;
   shortcuts?: CheckboxShortcuts;
+  keepKeyBuffer?: boolean;
 };
 
 export default createPrompt(
@@ -258,6 +259,7 @@ export default createPrompt(
 
     return `${lines}${cursorHide}`;
   },
+  <const Value>(config: CheckboxConfig<Value>) => config.keepKeyBuffer ?? false,
 );
 
 export { Separator } from '@inquirer/core';

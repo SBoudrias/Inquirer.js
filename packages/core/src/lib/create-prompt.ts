@@ -67,6 +67,7 @@ function getCallSites() {
 
 export function createPrompt<Value, Config>(
   view: ViewFunction<Value, Config>,
+  keepKeyBuffer: (config: Config) => boolean = () => false,
 ): Prompt<Value, ShallowPrettify<Config> & Config> {
   const callSites = getCallSites();
 
@@ -246,7 +247,7 @@ export function createPrompt<Value, Config>(
       // render cycle starts immediately.
       //
       // @see https://github.com/SBoudrias/Inquirer.js/issues/1303
-      if ('readableFlowing' in input && isTTY) {
+      if ('readableFlowing' in input && isTTY && !keepKeyBuffer(config)) {
         const immediate = nativeSetImmediate(startCycle);
         cleanups.add(() => nativeClearImmediate(immediate));
       } else {
