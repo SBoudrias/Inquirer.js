@@ -10,6 +10,7 @@ import { HookError, ValidationError } from './errors.ts';
 const nativeQueueMicrotask = globalThis.queueMicrotask;
 
 const UNINITIALIZED = Symbol('uninitialized');
+const noop = () => {};
 
 export type Pointer<Value> = {
   readonly initialized: boolean;
@@ -38,7 +39,7 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 }
 
 type HookStore = {
-  rl: InquirerReadline;
+  rl: InquirerReadline | undefined;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -49,6 +50,7 @@ type HookStore = {
   // settles (see `effectScheduler.clearAll`) so a settled prompt never renders
   // again.
   deferredPaint: (() => void) | null;
+  settled: boolean;
 };
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
@@ -60,8 +62,9 @@ function createStore(rl: InquirerReadline): HookStore {
     hooksCleanup: new Map(),
     hooksEffect: [],
     index: 0,
-    handleChange() {},
+    handleChange: noop,
     deferredPaint: null,
+    settled: false,
   };
 }
 
@@ -73,6 +76,7 @@ export function withHooks<T>(
   const store = createStore(rl);
 
   function cycle(render: () => void) {
+    if (!store.rl) return;
     store.handleChange = () => {
       store.index = 0;
       render();
@@ -119,7 +123,11 @@ export function depsEqual(
 }
 
 export function readline(): InquirerReadline {
-  return getStore().rl;
+  const { rl } = getStore();
+  if (!rl) {
+    throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
+  }
+  return rl;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
@@ -133,46 +141,58 @@ export function withUpdates<R>(fn: () => R): R {
 
   const returnValue = fn();
 
-  if (shouldUpdate) {
-    // Flush the merged render, recording any change made while it flushes
-    // into a fresh flag. A `withUpdates` call started by the render
-    // itself (the effect runner a re-render triggers) captures the current
-    // recorder as its own `oldHandleChange`, so its flush records into
-    // `flushedUpdate` instead of rendering inside ours — nested renders
-    // never re-enter this flush.
-    let flushedUpdate = false as boolean;
-    store.handleChange = () => {
-      flushedUpdate = true;
-    };
-    oldHandleChange();
-    store.handleChange = oldHandleChange;
+  if (store.settled) {
+    return returnValue;
+  }
 
-    if (flushedUpdate) {
-      // State changed while the render was flushing: effects triggered by
-      // the render set state (e.g. a search prompt flipping to `loading`
-      // when its term changes), and those updates were recorded after the
-      // single flush above already ran — nothing painted them. The
-      // canonical symptom is a spinner-less "idle" screen while an async
-      // fetch started by the last keystroke is still pending.
-      //
-      // The paint cannot run here either. Restoring `handleChange` early
-      // and letting the nested flush render synchronously paints
-      // effect-set state before the current synchronous batch of input
-      // events is done: a same-tick keypress then reads it (e.g. the
-      // `loading` status right after Tab autocompletes) and behaves as if
-      // the batch had been interleaved — search's tab autocomplete stops
-      // submitting. Defer one paint to a microtask instead: it runs after
-      // the current synchronous batch of updates (same-tick keypresses
-      // keep reading their pre-paint state) but before any next input
-      // event, timer or I/O. A newer render supersedes the pending paint,
-      // and settlement cancels it (see `effectScheduler.clearAll`).
-      scheduleDeferredPaint(store, oldHandleChange);
-    }
+  if (shouldUpdate) {
+    flushUpdate(store, oldHandleChange);
   } else {
     store.handleChange = oldHandleChange;
   }
 
   return returnValue;
+}
+
+function flushUpdate(store: HookStore, paint: () => void): void {
+  // Flush the merged render, recording any change made while it flushes
+  // into a fresh flag. A `withUpdates` call started by the render
+  // itself (the effect runner a re-render triggers) captures the current
+  // recorder as its own `oldHandleChange`, so its flush records into
+  // `flushedUpdate` instead of rendering inside ours — nested renders
+  // never re-enter this flush.
+  let flushedUpdate = false as boolean;
+  store.handleChange = () => {
+    flushedUpdate = true;
+  };
+  paint();
+
+  if (store.settled) {
+    return;
+  }
+  store.handleChange = paint;
+
+  if (flushedUpdate) {
+    // State changed while the render was flushing: effects triggered by
+    // the render set state (e.g. a search prompt flipping to `loading`
+    // when its term changes), and those updates were recorded after the
+    // single flush above already ran — nothing painted them. The
+    // canonical symptom is a spinner-less "idle" screen while an async
+    // fetch started by the last keystroke is still pending.
+    //
+    // The paint cannot run here either. Restoring `handleChange` early
+    // and letting the nested flush render synchronously paints
+    // effect-set state before the current synchronous batch of input
+    // events is done: a same-tick keypress then reads it (e.g. the
+    // `loading` status right after Tab autocompletes) and behaves as if
+    // the batch had been interleaved — search's tab autocomplete stops
+    // submitting. Defer one paint to a microtask instead: it runs after
+    // the current synchronous batch of updates (same-tick keypresses
+    // keep reading their pre-paint state) but before any next input
+    // event, timer or I/O. A newer render supersedes the pending paint,
+    // and settlement cancels it (see `effectScheduler.clearAll`).
+    scheduleDeferredPaint(store, paint);
+  }
 }
 
 // Schedule the single pending deferred paint of a store. Only one is ever
@@ -228,8 +248,10 @@ export const effectScheduler = {
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
+    if (!store.rl) return;
 
     store.hooksEffect.push(() => {
+      if (!store.rl) return;
       store.hooksCleanup.get(pointer)?.();
 
       const cleanFn = cb(store.rl);
@@ -264,5 +286,17 @@ export const effectScheduler = {
       // after its screen was torn down.
       store.deferredPaint = null;
     });
+  },
+  // Tear down the store permanently after the prompt settles so late async
+  // callbacks cannot re-render a closed prompt or spawn new effect timers, and
+  // any surviving AsyncResource referencing this store retains no prompt state.
+  dispose(): void {
+    const store = getStore();
+    if (store.settled) return;
+    store.settled = true;
+    store.rl = undefined;
+    store.hooks.length = 0;
+    store.handleChange = noop;
+    this.clearAll();
   },
 };
