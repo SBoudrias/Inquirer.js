@@ -171,8 +171,21 @@ export class ExternalEditor {
   }
 
   public runAsync(callback?: StringCallback): Promise<string> {
-    this.createTempFile();
     const promise = new Promise<void>((resolve, reject) => {
+      try {
+        this.createTempFile();
+      } catch (createFileError) {
+        // Report creation failures through the promise (and the callback
+        // below) instead of throwing synchronously, so callers only have
+        // one error channel to handle.
+        reject(
+          createFileError instanceof Error
+            ? createFileError
+            : new Error(String(createFileError)),
+        );
+        return;
+      }
+
       try {
         const editorProcess = spawn(this.editor.bin, this.editorArgs(), {
           shell: false,
@@ -234,6 +247,18 @@ export class ExternalEditor {
       }
       writeFileSync(this.tempFile, this.text, opt);
     } catch (createFileError) {
+      // The temp directory may already exist when writing the file fails.
+      // Remove it so a failed run does not leak an empty directory, and
+      // keep the creation error if that removal also fails.
+      if (this.tempDir) {
+        try {
+          rmSync(this.tempDir, { force: true, recursive: true });
+        } catch {
+          // Nothing useful to add to the creation error below.
+        }
+        this.tempFile = '';
+        this.tempDir = '';
+      }
       throw new CreateFileError(createFileError);
     }
   }
