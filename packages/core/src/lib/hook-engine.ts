@@ -47,7 +47,7 @@ type HookStore = {
   handleChange: () => void;
   // A paint deferred because it couldn't run inside the flush that wanted it
   // (see `withUpdates`). `null` when none is pending. Cleared when the prompt
-  // settles (see `effectScheduler.clearAll`) so a settled prompt never renders
+  // settles (see `clearStoreEffects`) so a settled prompt never renders
   // again.
   deferredPaint: (() => void) | null;
   settled: boolean;
@@ -68,24 +68,55 @@ function createStore(rl: InquirerReadline): HookStore {
   };
 }
 
-// Run callback in with the hook engine setup.
-export function withHooks<T>(
-  rl: InquirerReadline,
-  cb: (cycle: (render: () => void) => void) => T,
-): T {
+function clearStoreEffects(store: HookStore): void {
+  runAllCleanups(store.hooksCleanup.values(), () => {
+    store.hooksEffect.length = 0;
+    store.hooksCleanup.clear();
+    // The prompt is settling: any deferred paint scheduled by `withUpdates`
+    // must not run anymore, or the settled prompt would render once more
+    // after its screen was torn down.
+    store.deferredPaint = null;
+  });
+}
+
+// Create an isolated hook store for a prompt and return store-bound lifecycle
+// handles. Because the caller never enters the store's AsyncLocalStorage
+// context to obtain these handles, external listeners (notably signal-exit's
+// libuv Signal handles) register in the caller's async context and never
+// retain the prompt's HookStore.
+export function withHooks(rl: InquirerReadline): {
+  runCycle: (render: () => void) => void;
+  clearEffects: () => void;
+  disposeEffects: () => void;
+} {
   const store = createStore(rl);
 
-  function cycle(render: () => void) {
-    if (!store.rl) return;
-    store.handleChange = () => {
-      store.index = 0;
-      render();
-    };
+  return {
+    runCycle(render: () => void) {
+      if (!store.rl) return;
+      store.handleChange = () => {
+        store.index = 0;
+        render();
+      };
 
-    store.handleChange();
-  }
-
-  return hookStorage.run(store, () => cb(cycle));
+      hookStorage.run(store, store.handleChange);
+    },
+    clearEffects() {
+      clearStoreEffects(store);
+    },
+    // Tear down the store permanently after the prompt settles so late async
+    // callbacks cannot re-render a closed prompt or spawn new effect timers,
+    // and any surviving AsyncResource referencing this store retains no prompt
+    // state.
+    disposeEffects() {
+      if (store.settled) return;
+      store.settled = true;
+      store.rl = undefined;
+      store.hooks.length = 0;
+      store.handleChange = noop;
+      clearStoreEffects(store);
+    },
+  };
 }
 
 // Safe getStore utility that'll return the store or throw if undefined.
@@ -190,7 +221,7 @@ function flushUpdate(store: HookStore, paint: () => void): void {
     // the current synchronous batch of updates (same-tick keypresses
     // keep reading their pre-paint state) but before any next input
     // event, timer or I/O. A newer render supersedes the pending paint,
-    // and settlement cancels it (see `effectScheduler.clearAll`).
+    // and settlement cancels it (see `clearStoreEffects`).
     scheduleDeferredPaint(store, paint);
   }
 }
@@ -275,28 +306,5 @@ export const effectScheduler = {
       // Failure to do so means an update would hit the same effects again.
       store.hooksEffect.length = 0;
     });
-  },
-  clearAll(): void {
-    const store = getStore();
-    runAllCleanups(store.hooksCleanup.values(), () => {
-      store.hooksEffect.length = 0;
-      store.hooksCleanup.clear();
-      // The prompt is settling: any deferred paint scheduled by `withUpdates`
-      // must not run anymore, or the settled prompt would render once more
-      // after its screen was torn down.
-      store.deferredPaint = null;
-    });
-  },
-  // Tear down the store permanently after the prompt settles so late async
-  // callbacks cannot re-render a closed prompt or spawn new effect timers, and
-  // any surviving AsyncResource referencing this store retains no prompt state.
-  dispose(): void {
-    const store = getStore();
-    if (store.settled) return;
-    store.settled = true;
-    store.rl = undefined;
-    store.hooks.length = 0;
-    store.handleChange = noop;
-    this.clearAll();
   },
 };

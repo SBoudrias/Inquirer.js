@@ -1,5 +1,4 @@
 import * as readline from 'node:readline';
-import { AsyncResource } from 'node:async_hooks';
 import type { Prompt, InquirerReadline } from '@inquirer/type';
 import MuteStream from 'mute-stream';
 import { onExit as onSignalExit } from 'signal-exit';
@@ -102,25 +101,16 @@ export function createPrompt<Value, Config>(
 
     const { promise, resolve, reject } = Promise.withResolvers<Value>();
 
-    // Bind hook-engine entry points to this prompt's AsyncLocalStorage store,
-    // then exit the store immediately so external listeners (notably
-    // signal-exit's libuv Signal handles) register in the caller's async
-    // context and never retain this prompt's HookStore.
-    const { clearEffects, disposeEffects, runCycle } = withHooks(rl, (cycle) => ({
-      // Clear hook effects synchronously before the prompt settles: readline
-      // emits keypresses synchronously within a single data event, so a
-      // microtask-deferred cleanup would let same-tick input keep driving a
-      // settled prompt.
-      clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
-      disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
-      runCycle: AsyncResource.bind(cycle),
-    }));
+    const { runCycle, clearEffects, disposeEffects } = withHooks(rl);
 
-    // The promise resolvers and effectScheduler cleanups are both idempotent,
-    // so repeated settlement attempts are harmless no-ops. If a hook cleanup
-    // throws, the cleanup error supersedes the settlement: the answer (or
-    // settlement error, e.g. AbortPromptError) is dropped in favor of
-    // rejecting with the cleanup error.
+    // The promise resolvers and effect cleanups are both idempotent, so
+    // repeated settlement attempts are harmless no-ops. Clear hook effects
+    // synchronously before settling (readline emits keypresses synchronously
+    // within a single data event, so microtask-deferred cleanup would let
+    // same-tick input keep driving a settled prompt). If a hook cleanup throws,
+    // the cleanup error supersedes the settlement: the answer (or settlement
+    // error, e.g. AbortPromptError) is dropped in favor of rejecting with the
+    // cleanup error.
     const resolvePrompt = (value: Value) => {
       try {
         clearEffects();
