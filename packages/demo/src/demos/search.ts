@@ -1,6 +1,5 @@
 import { promises as fs } from 'node:fs';
 import path from 'node:path';
-import * as url from 'node:url';
 import { search } from '@inquirer/prompts';
 
 async function fileExists(filepath: string) {
@@ -19,7 +18,7 @@ async function isDirectory(path: string) {
   return false;
 }
 
-const root = path.dirname(path.join(url.fileURLToPath(import.meta.url), '../../..'));
+const root = path.dirname(path.join(import.meta.filename, '../../..'));
 
 const demo = async () => {
   let answer;
@@ -84,8 +83,7 @@ const demo = async () => {
 };
 
 if (import.meta.url.startsWith('file:')) {
-  const modulePath = url.fileURLToPath(import.meta.url);
-  if (process.argv[1] === modulePath) {
+  if (process.argv[1] === import.meta.filename) {
     await demo();
   }
 }

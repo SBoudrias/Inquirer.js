@@ -1,13 +1,10 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createPrompt, isEnterKey, useKeypress } from '@inquirer/core';
 import input from '@inquirer/input';
 import { render } from './index.ts';
 
-// Restore the original environment between tests.
-let savedTerm: string | undefined;
 afterEach(() => {
-  if (savedTerm === undefined) delete process.env['TERM'];
-  else process.env['TERM'] = savedTerm;
+  vi.unstubAllEnvs();
 });
 
 describe('render()', () => {
@@ -16,8 +13,7 @@ describe('render()', () => {
     // not inherit that degraded mode, or backspace/arrow keypresses become
     // no-ops and the prompt state never updates.
     // @see https://github.com/SBoudrias/Inquirer.js/issues/2180
-    savedTerm = process.env['TERM'];
-    process.env['TERM'] = 'dumb';
+    vi.stubEnv('TERM', 'dumb');
 
     const { answer, events } = await render(input, { message: 'Question?' });
     expect(process.env['TERM']).toBe('dumb');

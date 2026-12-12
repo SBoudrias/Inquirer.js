@@ -1,5 +1,5 @@
 import { AsyncResource } from 'node:async_hooks';
-import { withPointer, handleChange } from './hook-engine.ts';
+import { getPointer, handleChange } from './hook-engine.ts';
 
 type NotFunction<T> = T extends (...args: never) => unknown ? never : T;
 
@@ -8,6 +8,8 @@ type Reducer<Value> = (currentValue: Value) => Value;
 type SetState<Value> = (newValue: NotFunction<Value> | Reducer<Value>) => void;
 
 type OptionalSetState<Value> = (newValue?: NotFunction<Value> | Reducer<Value>) => void;
+
+type StateSlot<Value> = [Value, SetState<Value>];
 
 function isFactory<V>(value: NotFunction<V> | (() => V)): value is () => V {
   return typeof value === 'function';
@@ -26,28 +28,28 @@ export function useState<Value>(
   defaultValue?: NotFunction<Value> | (() => Value),
 ): [Value | undefined, OptionalSetState<Value | undefined>];
 export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)) {
-  return withPointer<Value, [Value, SetState<Value>]>((pointer) => {
-    const setState = AsyncResource.bind(function setState(
-      newValue: NotFunction<Value> | Reducer<Value>,
-    ) {
-      const currentValue = pointer.get();
+  const pointer = getPointer<StateSlot<Value>>();
+
+  if (pointer.initialized) {
+    return pointer.get();
+  }
+
+  const value = isFactory(defaultValue) ? defaultValue() : defaultValue;
+  const slot: StateSlot<Value> = [
+    value,
+    AsyncResource.bind(function setState(newValue: NotFunction<Value> | Reducer<Value>) {
+      const currentValue = slot[0];
       const nextValue = isReducer(newValue) ? newValue(currentValue) : newValue;
 
       // Noop if the value is still the same.
       if (!Object.is(currentValue, nextValue)) {
-        pointer.set(nextValue);
+        slot[0] = nextValue;
 
         // Trigger re-render
         handleChange();
       }
-    });
+    }),
+  ];
 
-    if (pointer.initialized) {
-      return [pointer.get(), setState];
-    }
-
-    const value = isFactory(defaultValue) ? defaultValue() : defaultValue;
-    pointer.set(value);
-    return [value, setState];
-  });
+  return pointer.set(slot);
 }

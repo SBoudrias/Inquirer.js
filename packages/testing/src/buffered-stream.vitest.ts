@@ -3,7 +3,7 @@ import { BufferedStream } from './buffered-stream.ts';
 
 // A chunk with only ANSI codes or whitespace doesn't count as a render —
 // the stream only records writes that produce visible characters.
-const ANSI_ONLY_CHUNK = Buffer.from('\x1b[1G');
+const ANSI_ONLY_CHUNK = Buffer.from('\u001b[1G');
 
 // A real render: writes visible text, emits a `render` event.
 const VISIBLE_CHUNK = Buffer.from('? Question');
@@ -41,7 +41,7 @@ describe('BufferedStream', () => {
     stream.write(VISIBLE_CHUNK);
     stream.write(ANSI_ONLY_CHUNK);
 
-    expect(stream.getLastChunk({ raw: true })).toBe('\x1b[1G');
+    expect(stream.getLastChunk({ raw: true })).toBe('\u001b[1G');
     expect(stream.getLastChunk()).toBe('? Question');
   });
 
@@ -51,7 +51,7 @@ describe('BufferedStream', () => {
     stream.write(ANSI_ONLY_CHUNK);
     stream.write(VISIBLE_CHUNK);
 
-    expect(stream.getFullOutput()).toBe('\x1b[1G? Question');
+    expect(stream.getFullOutput()).toBe('\u001b[1G? Question');
   });
 
   it('clear() resets the recorded output', () => {

@@ -8,7 +8,7 @@ const envVars = ['LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG'] as const;
 
 function clearLocaleEnv() {
   for (const key of envVars) {
-    process.env[key] = undefined;
+    vi.stubEnv(key, undefined);
   }
 }
 
@@ -19,12 +19,12 @@ describe('auto locale detection', () => {
   });
 
   afterEach(() => {
-    clearLocaleEnv();
+    vi.unstubAllEnvs();
     vi.resetModules();
   });
 
   it('returns French prompts when LANG=fr_FR.UTF-8', async () => {
-    process.env['LANG'] = 'fr_FR.UTF-8';
+    vi.stubEnv('LANG', 'fr_FR.UTF-8');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: 'Question?' });
@@ -35,7 +35,7 @@ describe('auto locale detection', () => {
   });
 
   it('returns Chinese prompts when LANG=zh_CN.UTF-8', async () => {
-    process.env['LANG'] = 'zh_CN.UTF-8';
+    vi.stubEnv('LANG', 'zh_CN.UTF-8');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: '继续?' });
@@ -46,7 +46,7 @@ describe('auto locale detection', () => {
   });
 
   it('returns Portuguese prompts when LANG=pt_BR', async () => {
-    process.env['LANG'] = 'pt_BR';
+    vi.stubEnv('LANG', 'pt_BR');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: 'Continuar?' });
@@ -57,7 +57,7 @@ describe('auto locale detection', () => {
   });
 
   it('returns Spanish prompts when LANG=es_MX.UTF-8', async () => {
-    process.env['LANG'] = 'es_MX.UTF-8';
+    vi.stubEnv('LANG', 'es_MX.UTF-8');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: '¿Continuar?' });
@@ -68,7 +68,7 @@ describe('auto locale detection', () => {
   });
 
   it('LANGUAGE colon-list: skips unsupported and picks first supported', async () => {
-    process.env['LANGUAGE'] = 'de_DE:zh_TW:en_US';
+    vi.stubEnv('LANGUAGE', 'de_DE:zh_TW:en_US');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: '继续?' });
@@ -78,8 +78,8 @@ describe('auto locale detection', () => {
   });
 
   it('LC_ALL overrides LANG', async () => {
-    process.env['LANG'] = 'en_US.UTF-8';
-    process.env['LC_ALL'] = 'fr_FR.UTF-8';
+    vi.stubEnv('LANG', 'en_US.UTF-8');
+    vi.stubEnv('LC_ALL', 'fr_FR.UTF-8');
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: 'Question?' });
@@ -88,23 +88,28 @@ describe('auto locale detection', () => {
     await answer;
   });
 
-  it('falls back to English for unsupported locale', async () => {
-    process.env['LANG'] = 'de_DE.UTF-8';
-    // Mock the Intl API so the test is deterministic across platforms. On
-    // Windows + Node 22 the real Intl.DateTimeFormat() locale resolution is
-    // pathologically slow (seconds) when an unsupported LANG is set, which
-    // made this test flaky (timing out at the 5s default).
-    /* oxlint-disable typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-assertion */
-    vi.spyOn(Intl, 'DateTimeFormat').mockImplementation((() => ({
-      resolvedOptions: () => ({ locale: 'en-US' }) as Intl.ResolvedDateTimeFormatOptions,
-    })) as typeof Intl.DateTimeFormat);
-    /* oxlint-enable typescript/no-unsafe-type-assertion, typescript/no-unnecessary-type-assertion */
+  it('LC_ALL=C forces English over LANG and LANGUAGE', async () => {
+    process.env['LANGUAGE'] = 'fr';
+    process.env['LANG'] = 'fr_FR.UTF-8';
+    process.env['LC_ALL'] = 'C.UTF-8';
     const { confirm } = await import('../src/index.ts');
 
     const answer = confirm({ message: 'Continue?' });
     expect(screen.getScreen()).toMatchInlineSnapshot(`"? Continue? (Y/n)"`);
     screen.keypress('enter');
     await answer;
+  });
+
+  it('falls back to English for unsupported locale without calling Intl.DateTimeFormat', async () => {
+    vi.stubEnv('LANG', 'de_DE.UTF-8');
+    const intlSpy = vi.spyOn(Intl, 'DateTimeFormat');
+    const { confirm } = await import('../src/index.ts');
+
+    const answer = confirm({ message: 'Continue?' });
+    expect(screen.getScreen()).toMatchInlineSnapshot(`"? Continue? (Y/n)"`);
+    screen.keypress('enter');
+    await answer;
+    expect(intlSpy).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 
@@ -139,7 +144,7 @@ describe('auto locale detection', () => {
   });
 
   it('registerLocale: custom locale is auto-detected when LANG matches', async () => {
-    process.env['LANG'] = 'de';
+    vi.stubEnv('LANG', 'de');
     const { registerLocale, createLocalizedPrompts, confirm } =
       await import('../src/index.ts');
 
@@ -160,6 +165,9 @@ describe('auto locale detection', () => {
           helpInvert: 'invertieren',
         },
         search: { helpNavigate: 'navigieren', helpSelect: 'wählen' },
+        rawlist: {
+          disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+        },
         editor: {
           loadingMessage: () => 'Überprüfung...',
           waitingMessage: (key) => `Drücken Sie ${key} um Ihren Editor zu öffnen.`,

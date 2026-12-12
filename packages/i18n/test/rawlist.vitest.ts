@@ -39,4 +39,34 @@ describe('rawlist (zh)', () => {
     await expect(answer).resolves.toBe('1');
     expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ 请选择 选项一"`);
   });
+
+  it('shows the localized error when submitting a disabled choice', async () => {
+    const answer = rawlist({
+      message: '请选择',
+      choices: [...choices, { name: '选项四', value: '4', disabled: true }],
+    });
+    screen.type('4');
+    screen.keypress('enter');
+    expect(screen.getScreen()).toContain('该选项已被禁用，无法选择。');
+
+    // The prompt stays usable: a valid pick goes through after the error.
+    screen.type('1');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('1');
+  });
+
+  it('lets the theme override the localized error', async () => {
+    const answer = rawlist({
+      message: '请选择',
+      choices: [...choices, { name: '选项四', value: '4', disabled: true }],
+      theme: { i18n: { disabledError: '不行' } },
+    });
+    screen.type('4');
+    screen.keypress('enter');
+    expect(screen.getScreen()).toContain('不行');
+
+    screen.type('1');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('1');
+  });
 });

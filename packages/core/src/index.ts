@@ -28,6 +28,5 @@ export {
 } from './lib/use-vim-navigation.ts';
 export { makeTheme } from './lib/make-theme.ts';
 export type { Theme, Status } from './lib/theme.ts';
-export { usePagination } from './lib/pagination/use-pagination.ts';
 export { createPrompt } from './lib/create-prompt.ts';
 export { Separator } from './lib/Separator.ts';

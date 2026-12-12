@@ -476,10 +476,10 @@ describe('promptModule(...)', () => {
     ]);
 
     await promise;
-    /* oxlint-disable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion */
+    /* oxlint-disable typescript/no-unsafe-type-assertion */
     const rl1 = vi.mocked(readline.createInterface).mock.results[0]!
       .value as InquirerReadline;
-    /* oxlint-enable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion */
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
     expect(rl1.close).toHaveBeenCalledTimes(1);
     expect(rl1.output.end).toHaveBeenCalledTimes(1);
 
@@ -492,10 +492,10 @@ describe('promptModule(...)', () => {
     ]);
 
     await promise2;
-    /* oxlint-disable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion */
+    /* oxlint-disable typescript/no-unsafe-type-assertion */
     const rl2 = vi.mocked(readline.createInterface).mock.results[1]!
       .value as InquirerReadline;
-    /* oxlint-enable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion */
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
     expect(rl2.close).toHaveBeenCalledTimes(1);
     expect(rl2.output.end).toHaveBeenCalledTimes(1);
 
@@ -521,10 +521,10 @@ describe('promptModule(...)', () => {
 
     await expect(promise).rejects.toThrow();
 
-    /* oxlint-disable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion */
+    /* oxlint-disable typescript/no-unsafe-type-assertion */
     const rl = vi.mocked(readline.createInterface).mock.results[0]!
       .value as InquirerReadline;
-    /* oxlint-enable typescript/no-unnecessary-type-assertion, typescript/no-unsafe-type-assertion */
+    /* oxlint-enable typescript/no-unsafe-type-assertion */
     expect(rl.close).toHaveBeenCalledTimes(1);
     expect(rl.output.end).toHaveBeenCalledTimes(1);
   });
@@ -860,7 +860,6 @@ describe('promptModule(...)', () => {
         message: 'message',
         // A string rejection is a validation message (v9 behavior), not an error.
         validate: () => {
-          /* eslint-disable-next-line prefer-promise-reject-errors */
           /* oxlint-disable-next-line typescript/prefer-promise-reject-errors */
           return calls++ === 0 ? Promise.reject('nope') : true;
         },

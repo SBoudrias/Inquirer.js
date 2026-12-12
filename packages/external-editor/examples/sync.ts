@@ -19,8 +19,8 @@ rl.on('line', () => {
     // Get response, remove all lines starting with #, remove any trailing newlines.
     const response = editor
       .run()
-      .replace(/^#.*\n?/gm, '')
-      .replace(/\n+$/g, '')
+      .replaceAll(/^#.*\n?/gm, '')
+      .replaceAll(/\n+$/g, '')
       .trim();
 
     if (editor.lastExitStatus !== 0) {
@@ -38,8 +38,8 @@ rl.on('line', () => {
       process.stdout.write('\n');
       rl.close();
     }
-  } catch (err) {
-    process.stderr.write(String(err));
+  } catch (error) {
+    process.stderr.write(String(error));
     process.stdout.write('\n');
     rl.close();
   }

@@ -1,5 +1,6 @@
 import {
   createPrompt,
+  useMemo,
   useState,
   useKeypress,
   usePrefix,
@@ -10,22 +11,16 @@ import {
 } from '@inquirer/core';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
-import { styleText } from 'node:util';
 
 type PasswordTheme = {
   style: {
     maskedText: string;
-    keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
 };
 
 const passwordTheme: PasswordTheme = {
   style: {
     maskedText: '[input is masked]',
-    keysHelpTip: (keys: [string, string][]) =>
-      keys
-        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
-        .join(styleText('dim', ' • ')),
   },
 };
 
@@ -39,7 +34,10 @@ type PasswordConfig = {
 
 export default createPrompt<string, PasswordConfig>((config, done) => {
   const { toggleMask = true, validate = () => true } = config;
-  const theme = makeTheme<PasswordTheme>(passwordTheme, config.theme);
+  const theme = useMemo(
+    () => makeTheme<PasswordTheme>(passwordTheme, config.theme),
+    [config.theme],
+  );
 
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setError] = useState<string>();

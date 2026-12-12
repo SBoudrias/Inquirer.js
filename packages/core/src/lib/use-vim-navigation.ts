@@ -49,6 +49,9 @@ export function resolveVimMotion<Item>(
   motion: Exclude<VimMotion, { type: 'pending' }>,
   isNavigable: (item: Item) => boolean,
 ): number {
+  if (motion.type === 'first') return items.findIndex(isNavigable);
+  if (motion.type === 'last') return items.findLastIndex(isNavigable);
+
   const navigableIndices: number[] = [];
   for (let i = 0; i < items.length; i++) {
     if (isNavigable(items[i]!)) {
@@ -57,14 +60,6 @@ export function resolveVimMotion<Item>(
   }
 
   if (navigableIndices.length === 0) return -1;
-
-  if (motion.type === 'first') {
-    return navigableIndices[0]!;
-  }
-
-  if (motion.type === 'last') {
-    return navigableIndices[navigableIndices.length - 1]!;
-  }
 
   if (motion.type === 'goto') {
     const targetPos = Math.min(
@@ -82,7 +77,7 @@ export function resolveVimMotion<Item>(
     ]!;
   }
 
-  if (currentPos === -1) return navigableIndices[navigableIndices.length - 1]!;
+  if (currentPos === -1) return navigableIndices.at(-1)!;
   return navigableIndices[Math.max(currentPos - motion.count, 0)]!;
 }
 

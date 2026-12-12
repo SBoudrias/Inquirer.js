@@ -198,28 +198,164 @@ const input = createPrompt((config, done) => {
 });
 ```
 
-#### Pagination
+#### List prompts (`@inquirer/core/list`)
 
-When looping through a long list of options (like in the `select` prompt), paginating the results appearing on the screen at once can be necessary. The `usePagination` hook is the utility used within the `select` and `checkbox` prompts to cycle through the list of options.
+When building a list-based prompt (like `select`, `checkbox`, or `search`), import `useListPrompt` (and `type Choice`) from `@inquirer/core/list`. It combines choice normalization, identity-based cursor navigation, in-place choice updates, and viewport pagination into a single hook.
 
-Pagination works by taking in the list of options and returning a subset of the rendered items that fit within the page. The hook takes in a few options. It needs a list of options (`items`), and a `pageSize` which is the number of lines to be rendered. The `active` index is the index of the currently selected/selectable item. The `loop` option is a boolean that indicates if the list should loop around when reaching the end: this is the default behavior. The pagination hook renders items only as necessary, so it takes a function that can render an item at an index, including an `active` state, called `renderItem`.
+It accepts `{ choices, pageSize?, loop?, initialActive?, extend?, renderItem }` and returns `{ choices, active, page }`:
 
-```js
+- `choices`: non-separator read-only choice Proxy handles supporting `.forEach()`, `.filter()`, `.find()`, and 0-based digit lookup.
+- `active`: the currently focused selectable choice handle (or `undefined` when no selectable choice exists), with fluent navigation (`active.next().setActive()`, `active.prev().setActive()` — automatically skipping separators and disabled choices), `active.isSelectable()`, `active.update(patch)`, and `active.toData()` (returns a plain unwrapped choice data object for user callbacks such as `validate`).
+- `page`: the rendered paginated viewport string around `active`.
+
+`renderItem` receives `{ item, index, choiceIndex, isActive }` (where `item` is either a choice handle or a `Separator`, and `choiceIndex` is the 0-based index among non-separator choices or `-1` for separators). Note that `renderItem` runs synchronously inside `useListPrompt` while computing `page`, so any state (`useState`, `makeTheme`, etc.) referenced inside `renderItem` must be declared before calling `useListPrompt`.
+
+```ts
+import {
+  createPrompt,
+  useKeypress,
+  isDownKey,
+  isUpKey,
+  isEnterKey,
+  Separator,
+  ValidationError,
+} from '@inquirer/core';
+import { useListPrompt } from '@inquirer/core/list';
+
 export default createPrompt((config, done) => {
-  const [active, setActive] = useState(0);
-
-  const allChoices = config.choices.map((choice) => choice.name);
-
-  const page = usePagination({
-    items: allChoices,
-    active: active,
-    renderItem: ({ item, index, isActive }) => `${isActive ? ">" : " "}${index}. ${item.toString()}`
+  const { active, page } = useListPrompt({
+    choices: config.choices,
     pageSize: config.pageSize,
     loop: config.loop,
+    renderItem({ item, choiceIndex, isActive }) {
+      if (Separator.isSeparator(item)) {
+        return ` ${item.separator}`;
+      }
+      return `${isActive ? '>' : ' '} ${choiceIndex + 1}. ${item.name}`;
+    },
   });
 
-  return `... ${page}`;
+  if (!active) {
+    throw new ValidationError('No selectable choices.');
+  }
+
+  useKeypress((key) => {
+    if (isDownKey(key)) {
+      active.next().setActive();
+    } else if (isUpKey(key)) {
+      active.prev().setActive();
+    } else if (isEnterKey(key) && active.isSelectable()) {
+      done(active.value);
+    }
+  });
+
+  return `? ${config.message}\n${page}`;
 });
+```
+
+##### Migrating from `usePagination`
+
+`usePagination` has been removed from `@inquirer/core`'s public exports and replaced by `useListPrompt` from `@inquirer/core/list`.
+
+**Choice-list prompts:** replace your manual `active` index state, local `normalizeChoices`/`isSelectable` helpers, and `usePagination({ items, active, pageSize, loop, renderItem })` call with a single `useListPrompt({ choices, pageSize, loop, initialActive, extend, renderItem })` imported from `@inquirer/core/list`:
+
+- Move any `useState` / `makeTheme` values read inside `renderItem` **above** `useListPrompt` (`renderItem` runs synchronously while computing `page`).
+- Replace index stepping with `active.next().setActive()` and `active.prev().setActive()` (which automatically skip separators and disabled choices).
+- Replace array-replacement updates (`setItems(items.map(...))`) with `choice.update(patch)` or `choices.forEach(...)`.
+- Call `choice.toData()` before handing choices to user callbacks (e.g. `validate`, `renderSelectedChoices`) so callbacks receive plain unwrapped data objects.
+
+**Non-choice lists (arbitrary strings or custom objects):**
+
+If your prompt still moves an interactive cursor through items, **wrapping into `useListPrompt` is the cleanest path** — you keep pointer-memory scrolling, multi-line wrapping, and keyboard navigation for free:
+
+- **Primitive lists (`string[]`, `number[]`):** pass `choices: items` directly. Each primitive becomes `item.value` (with `item.name = String(item)`).
+- **Arbitrary objects (`MyRow[]`):** wrap each object as `{ value: row }` inside `useMemo` (so the array reference stays stable across renders and does not reset `active`), then read `item.value` in `renderItem`:
+
+```ts
+export default createPrompt(
+  (config: { rows: ReadonlyArray<MyRow>; pageSize?: number }, done) => {
+    // Memoize wrapped objects so `choices` keeps a stable reference across renders.
+    // For plain `string[]`, pass `choices: config.rows` directly without wrapping.
+    const wrapped = useMemo(
+      () => config.rows.map((row) => ({ value: row })),
+      [config.rows],
+    );
+
+    const { active, page } = useListPrompt({
+      choices: wrapped,
+      pageSize: config.pageSize ?? 7,
+      loop: false,
+      renderItem({ item, isActive }) {
+        if (Separator.isSeparator(item)) return ` ${item.separator}`;
+        const row = item.value;
+        return `${isActive ? '>' : ' '} ${row.label}`;
+      },
+    });
+
+    if (!active) {
+      throw new ValidationError('No selectable choices.');
+    }
+
+    useKeypress((key) => {
+      if (isDownKey(key)) active.next().setActive();
+      else if (isUpKey(key)) active.prev().setActive();
+      else if (isEnterKey(key)) done(active.value);
+    });
+
+    return page;
+  },
+);
+```
+
+If your prompt renders a **non-interactive viewport or custom scroll offset** with no choice/cursor model (for example, a read-only log viewer), inline a small viewport slice instead:
+
+```ts
+function sliceWindow<T>(
+  items: ReadonlyArray<T>,
+  offset: number,
+  pageSize: number,
+): ReadonlyArray<T> {
+  const maxStart = Math.max(0, items.length - pageSize);
+  const start = Math.min(Math.max(0, offset - Math.floor(pageSize / 2)), maxStart);
+  return items.slice(start, start + pageSize);
+}
+```
+
+If you specifically need the previous infinite-loop pointer-memory heuristic with multi-line line-wrapping for a non-choice list, copy the self-contained implementation from `packages/core/src/lib/list/use-pagination.ts` in the Inquirer.js repository into your prompt.
+
+**Coding-agent migration prompt:**
+
+You can paste the following instructions into a coding agent to migrate a prompt from `usePagination` to `useListPrompt`:
+
+```text
+Migrate this prompt from `@inquirer/core`'s removed `usePagination` hook to `useListPrompt` from `@inquirer/core/list`.
+
+Target API from `@inquirer/core/list`:
+- `useListPrompt({ choices, pageSize?, loop?, initialActive?, extend?, renderItem })`
+  returns `{ choices, active, page }`.
+- `type Choice<Value>` for raw choice input shapes.
+- `choices` is a read-only array of non-separator choice handles (supports `.forEach()`, `.filter()`, `.find()`, `.some()`, and 0-based indexing).
+- `active` is the focused selectable choice handle (or `undefined`), exposing `isSelectable()`, `next()`, `prev()`, `setActive()`, `update(patch)`, and `toData()`. Navigation always skips separators and disabled choices.
+- `renderItem({ item, index, choiceIndex, isActive })` receives either a choice handle or `Separator`, where `choiceIndex` is the 0-based index among non-separator choices (`-1` for separators).
+- `initialActive(choices)` runs on mount and whenever the `choices` array reference changes.
+
+Migration steps:
+1. Remove `usePagination` from `@inquirer/core` imports and import `useListPrompt` (and `type Choice` if needed for public config types) from `@inquirer/core/list`.
+2. Declare any `useState`, `makeTheme`, or derived values read by `renderItem` ABOVE `useListPrompt`, because `renderItem` executes synchronously inside `useListPrompt` while computing `page`.
+3. For choice-list prompts:
+   - Remove local `normalizeChoices`, `isSelectable`, manual `active` index `useState`, and bounds memos.
+   - Move custom per-choice fields (e.g. `checked`) into `extend: (base, raw, index) => ({ ... })`.
+   - Guard `!active` with `throw new ValidationError(...)` for static prompts (or handle `active === undefined` for async/filterable prompts).
+   - Replace index stepping with `active.next().setActive()` / `active.prev().setActive()`.
+   - Replace `setItems(items.map(...))` mutations with `choice.update(patch)` or `choices.forEach(...)`.
+   - Replace `let separatorCount` / `let description` render-time closures with `choiceIndex` and `active.description`.
+   - When passing choices to external user callbacks (`validate`, `renderSelectedChoices`, etc.), pass `choice.toData()` so callbacks receive plain unwrapped data objects rather than Proxy handles.
+   - If the list updates asynchronously (like a search prompt), pass a fresh array reference (e.g. `setResults([...next])`) so `useListPrompt` re-normalizes and re-runs `initialActive`.
+4. For non-choice lists:
+   - If the prompt has an interactive cursor over primitive strings/numbers, pass `choices: items` directly and read `item.value` in `renderItem`.
+   - If the prompt has an interactive cursor over arbitrary objects, wrap them in `useMemo(() => items.map((value) => ({ value })), [items])` so the reference stays stable across renders, and read `item.value` in `renderItem`.
+   - If the prompt is a non-interactive/custom-scroll viewport with no cursor model, replace `usePagination` with a local slice window helper around the scroll offset (or inline `use-pagination.ts` if multi-line loop pointer memory is required).
+5. Run typecheck, lint, and tests to verify behavior and snapshots remain intact.
 ```
 
 ## `createPrompt()` API

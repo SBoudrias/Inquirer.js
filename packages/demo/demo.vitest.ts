@@ -313,7 +313,7 @@ describe('@inquirer/demo E2E tests', () => {
       expect(screen.getScreen()).toMatchInlineSnapshot(`"? Confirm? (Y/n)"`);
 
       // After clear, full output only contains second run
-      const matches = (await screen.getFullOutput()).match(/Confirm\?/g) || [];
+      const matches = (await screen.getFullOutput()).match(/Confirm\?/g) ?? [];
       expect(matches.length).toBe(1);
 
       screen.keypress('enter');

@@ -4,10 +4,26 @@ import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect } from 'vitest';
 import { ExitPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
-import { withResolver } from '@inquirer/type';
 import input from './src/index.ts';
 
 describe('input prompt', () => {
+  it.each([
+    {
+      name: 'throws',
+      validate: () => {
+        throw new Error('validate failed');
+      },
+    },
+    { name: 'rejects', validate: () => Promise.reject(new Error('validate failed')) },
+  ])('rejects the prompt when validate $name', async ({ validate }) => {
+    const { answer, events } = await render(input, { message: 'Name', validate });
+
+    events.type('a');
+    events.keypress('enter');
+
+    await expect(answer).rejects.toThrow('validate failed');
+  });
+
   it.each(['g', 'y', 'gy'])('preserves a supplied %s pattern cursor', async (flags) => {
     const pattern = new RegExp('^[0-9]+$', flags);
     pattern.lastIndex = 2;
@@ -201,7 +217,6 @@ describe('input prompt', () => {
       // Every re-render emits exactly `cursorUps` total row-moves; a wrong
       // row count moves the cursor one row too few (or too many) somewhere.
       // The regex matches the raw CSI escape sequences on purpose.
-      /* eslint-disable-next-line no-control-regex */
       /* oxlint-disable-next-line eslint/no-control-regex */
       const ups = raw.match(/\u001B\[\d+A/g) ?? [];
       expect(ups).toHaveLength(cursorUps);
@@ -317,7 +332,8 @@ describe('input prompt', () => {
   });
 
   it('ignores keys typed while asynchronous validation is pending', async () => {
-    const { promise: validation, resolve: resolveValidation } = withResolver<string>();
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<string>();
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Answer 2 ===',
       validate: (value: string) => value === '2' || validation,
@@ -344,7 +360,8 @@ describe('input prompt', () => {
   });
 
   it('ignores keys typed while asynchronous validation is pending when clearing the value', async () => {
-    const { promise: validation, resolve: resolveValidation } = withResolver<string>();
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<string>();
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Answer 2 ===',
       validate: (value: string) => value === '2' || validation,
@@ -497,6 +514,47 @@ describe('input prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual('Mike\ty');
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mike\ty"`);
+  });
+
+  it('submits an empty answer when the editable default is erased', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'What is your name',
+      default: 'Mike',
+      prefill: 'editable',
+    });
+
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike"`);
+
+    for (let i = 0; i < 'Mike'.length; i++) events.keypress('backspace');
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name"`);
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name"`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name"`);
+  });
+
+  it('requires a new value when the editable default is erased', async () => {
+    const { answer, events, getScreen, nextRender } = await render(input, {
+      message: 'Folder path',
+      default: '.',
+      prefill: 'editable',
+      required: true,
+    });
+
+    events.keypress('backspace');
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Folder path
+      > You must provide a value"
+    `);
+
+    events.type('src');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('src');
   });
 
   it("show normal behaviour when prefill is 'editable' and no default value is provided", async () => {
