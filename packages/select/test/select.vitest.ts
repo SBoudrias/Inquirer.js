@@ -2,6 +2,7 @@ import { describe, it, expect, expectTypeOf, vi, afterEach } from 'vitest';
 import { render } from '@inquirer/testing';
 import { ValidationError } from '@inquirer/core';
 import select, { Separator } from '../src/index.ts';
+import { PassThrough } from 'node:stream';
 
 const numberedChoices = [
   { value: 1 },
@@ -1514,6 +1515,41 @@ describe('select prompt', () => {
       events.keypress('enter');
       vi.runAllTimers();
       await expect(answer).resolves.toEqual('ZH');
+    });
+  });
+
+  describe('keepKeyBuffer', () => {
+    const pressDownAndSelect = async (keepKeyBuffer?: boolean) => {
+      const input = Object.assign(new PassThrough(), { isTTY: true });
+      input.write('\u001B[B');
+
+      const answer = select(
+        {
+          message: 'Select a number',
+          choices: numberedChoices,
+          ...(keepKeyBuffer !== undefined ? { keepKeyBuffer } : {}),
+        },
+        { input },
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      input.write('\r');
+      return answer;
+    };
+
+    it('defaults to false', async () => {
+      const answer = await pressDownAndSelect();
+      expect(answer).toEqual(1);
+    });
+
+    it('accepts keepKeyBuffer option to preserve key buffer', async () => {
+      const answer = await pressDownAndSelect(true);
+      expect(answer).toEqual(2);
+    });
+
+    it('accepts keepKeyBuffer option set to false explicitly', async () => {
+      const answer = await pressDownAndSelect(false);
+      expect(answer).toEqual(1);
     });
   });
 

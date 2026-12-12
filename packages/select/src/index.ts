@@ -55,6 +55,7 @@ type SelectConfig<Value> = {
   loop?: boolean;
   default?: NoInfer<Value>;
   theme?: PartialDeep<Theme<SelectTheme>>;
+  keepKeyBuffer?: boolean;
 };
 
 export default createPrompt(
@@ -195,6 +196,7 @@ export default createPrompt(
 
     return `${lines}${cursorHide}`;
   },
+  <const Value>(config: SelectConfig<Value>) => config.keepKeyBuffer ?? false,
 );
 
 export { Separator } from '@inquirer/core';

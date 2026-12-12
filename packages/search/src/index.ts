@@ -51,6 +51,7 @@ type SearchConfig<Value = string> = {
   default?: NoInfer<Value>;
   initialValue?: string;
   theme?: PartialDeep<Theme<SearchTheme>>;
+  keepKeyBuffer?: boolean;
 };
 
 export default createPrompt(
@@ -237,6 +238,7 @@ export default createPrompt(
 
     return [header, body];
   },
+  <const Value>(config: SearchConfig<Value>) => config.keepKeyBuffer ?? false,
 );
 
 export { Separator } from '@inquirer/core';
