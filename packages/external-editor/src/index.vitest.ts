@@ -1,10 +1,23 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { existsSync, readFileSync, unlinkSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  unlinkSync,
+} from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
 import iconv from 'iconv-lite';
 import path from 'node:path';
-import { edit, editAsync, ExternalEditor, LaunchEditorError } from './index.ts';
+import {
+  edit,
+  editAsync,
+  ExternalEditor,
+  CreateFileError,
+  LaunchEditorError,
+} from './index.ts';
 import { parseEditorCommand } from './parse-editor-command.ts';
 
 const testingInput = 'aAbBcCdDeEfFgG';
@@ -278,6 +291,39 @@ describe('custom options', () => {
     unlinkSync(captureFile);
     expect(existsSync(usedPath)).toBe(false);
     expect(existsSync(path.dirname(usedPath))).toBe(false);
+  });
+});
+
+describe('create file errors', () => {
+  const missingDir = () => path.join(os.tmpdir(), randomUUID(), 'missing');
+
+  it('runAsync() rejects with CreateFileError instead of throwing', async () => {
+    const editor = new ExternalEditor('testing', { dir: missingDir() });
+
+    await expect(editor.runAsync()).rejects.toBeInstanceOf(CreateFileError);
+  });
+
+  it('runAsync() passes CreateFileError to the callback', async () => {
+    const callback = vi.fn();
+    const editor = new ExternalEditor('testing', { dir: missingDir() });
+
+    await expect(editor.runAsync(callback)).rejects.toBeInstanceOf(CreateFileError);
+    expect(callback).toHaveBeenCalledWith(expect.any(CreateFileError), undefined);
+  });
+
+  it('removes the temp directory when writing the temp file fails', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'external-editor-test-'));
+    try {
+      // A non-string text makes writeFileSync throw after the temp
+      // directory has been created.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      const editor = new ExternalEditor(123 as unknown as string, { dir });
+
+      expect(() => editor.run()).toThrow(CreateFileError);
+      expect(readdirSync(dir)).toEqual([]);
+    } finally {
+      rmSync(dir, { force: true, recursive: true });
+    }
   });
 });
 
