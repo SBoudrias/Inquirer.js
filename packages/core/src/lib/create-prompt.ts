@@ -5,7 +5,7 @@ import MuteStream from 'mute-stream';
 import { onExit as onSignalExit } from 'signal-exit';
 import ScreenManager from './screen-manager.ts';
 import { withHooks, effectScheduler, runAllCleanups } from './hook-engine.ts';
-import { AbortPromptError, CancelPromptError, ExitPromptError } from './errors.ts';
+import { AbortPromptError, ExitPromptError } from './errors.ts';
 import path from 'node:path';
 
 // Capture the real setImmediate at module load time so it works even when test
@@ -68,7 +68,10 @@ function getCallSites() {
 export function createPrompt<Value, Config>(
   view: ViewFunction<Value, Config>,
 ): Prompt<Value, ShallowPrettify<Config> & Config> {
-  const callSites = getCallSites();
+  let callerFilename = getCallSites()[1]?.getFileName();
+  if (callerFilename && !callerFilename.startsWith('file://')) {
+    callerFilename = path.resolve(callerFilename);
+  }
 
   const prompt: Prompt<Value, ShallowPrettify<Config> & Config> = (
     config,
@@ -135,19 +138,16 @@ export function createPrompt<Value, Config>(
       }
     };
 
-    const promptPromise = Object.assign(
-      promise
-        .finally(() => {
-          runAllCleanups(cleanups, () => {
-            cleanups.clear();
-            screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
-            output.end();
-            disposeEffects();
-          });
-        })
-        .then(() => promise),
-      { cancel: () => rejectPrompt(new CancelPromptError()) },
-    );
+    const promptPromise = promise
+      .finally(() => {
+        runAllCleanups(cleanups, () => {
+          cleanups.clear();
+          screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
+          output.end();
+          disposeEffects();
+        });
+      })
+      .then(() => promise);
 
     if (signal) {
       const abort = () => rejectPrompt(new AbortPromptError({ cause: signal.reason }));
@@ -209,11 +209,6 @@ export function createPrompt<Value, Config>(
           // Typescript won't allow this, but not all users rely on typescript.
           // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (nextView === undefined) {
-            let callerFilename = callSites[1]?.getFileName();
-            if (callerFilename && !callerFilename.startsWith('file://')) {
-              callerFilename = path.resolve(callerFilename);
-            }
-
             throw new Error(
               `Prompt functions must return a string.\n    at ${callerFilename}`,
             );
