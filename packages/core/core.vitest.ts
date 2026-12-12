@@ -515,10 +515,11 @@ describe('createPrompt()', () => {
   });
 
   it('settlement: cancels the pending initial render on abort', async () => {
-    const Prompt = (config: { message: string }) => config.message;
+    const Prompt = vi.fn((config: { message: string }) => config.message);
 
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
+    Object.defineProperty(input, 'isTTY', { value: true });
     const output = new PassThrough();
     const abortController = new AbortController();
 
@@ -531,16 +532,18 @@ describe('createPrompt()', () => {
 
     await expect(answer).rejects.toThrow(AbortPromptError);
     await setImmediate();
+    expect(Prompt).not.toHaveBeenCalled();
     expect(input.listenerCount('keypress')).toBe(0);
   });
 
   it('settlement: cancels the pending initial render on abort with mocked timers', async () => {
     vi.useFakeTimers();
 
-    const Prompt = (config: { message: string }) => config.message;
+    const Prompt = vi.fn((config: { message: string }) => config.message);
 
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
+    Object.defineProperty(input, 'isTTY', { value: true });
     const output = new PassThrough();
     const abortController = new AbortController();
 
@@ -555,6 +558,7 @@ describe('createPrompt()', () => {
     // `node:timers/promises` bypasses the mocked timers, so this settles the
     // real setImmediate the initial render was deferred with.
     await setImmediate();
+    expect(Prompt).not.toHaveBeenCalled();
     expect(input.listenerCount('keypress')).toBe(0);
   });
 
@@ -571,6 +575,7 @@ describe('createPrompt()', () => {
 
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
+    Object.defineProperty(input, 'isTTY', { value: true });
     const output = new PassThrough();
     output.write = () => true; // suppress output
 
