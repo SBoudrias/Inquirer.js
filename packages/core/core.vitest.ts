@@ -715,6 +715,44 @@ describe('createPrompt()', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('settlement: a throwing prompt-level cleanup still runs remaining cleanups and terminal teardown', async () => {
+    const abortController = new AbortController();
+    const removeSpy = vi
+      .spyOn(abortController.signal, 'removeEventListener')
+      .mockImplementation(() => {
+        throw new Error('signal cleanup failed');
+      });
+
+    const Prompt = (config: { message: string }, done: (value: string) => void) => {
+      useKeypress((key: KeypressEvent) => {
+        if (isEnterKey(key)) {
+          done('done');
+        }
+      });
+
+      return config.message;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events, input, getFullOutput } = await render(
+      prompt,
+      { message: 'Question' },
+      { signal: abortController.signal },
+    );
+
+    try {
+      events.keypress('enter');
+      await expect(answer).rejects.toThrow('signal cleanup failed');
+    } finally {
+      removeSpy.mockRestore();
+    }
+
+    // Subsequent prompt cleanups (including screen.checkCursorPos keypress
+    // listener) and screen.done() still ran despite the first cleanup throwing.
+    expect(input.listenerCount('keypress')).toBe(0);
+    expect(await getFullOutput({ raw: true })).toContain(cursorShow);
+  });
+
   it('useEffect: only re-render once on state changes', async () => {
     const renderSpy = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {

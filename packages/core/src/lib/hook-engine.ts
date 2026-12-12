@@ -193,6 +193,35 @@ export function handleChange(): void {
   getStore().handleChange();
 }
 
+/**
+ * Run every cleanup callback in `cleanups` even if one throws, run `after`
+ * unconditionally once the loop completes, and rethrow the first error seen.
+ */
+export function runAllCleanups(
+  cleanups: Iterable<void | (() => void)>,
+  after?: () => void,
+): void {
+  let firstError: unknown;
+  let hasError = false;
+  for (const cleanFn of cleanups) {
+    if (!cleanFn) continue;
+    try {
+      cleanFn();
+    } catch (error: unknown) {
+      if (!hasError) {
+        firstError = error;
+        hasError = true;
+      }
+    }
+  }
+
+  after?.();
+
+  if (hasError) {
+    throw firstError;
+  }
+}
+
 export const effectScheduler = {
   queue(
     pointer: Pointer<unknown>,
@@ -227,29 +256,13 @@ export const effectScheduler = {
   },
   clearAll(): void {
     const store = getStore();
-    let firstError: unknown;
-    let hasError = false;
-    for (const cleanFn of store.hooksCleanup.values()) {
-      if (!cleanFn) continue;
-      try {
-        cleanFn();
-      } catch (error: unknown) {
-        if (!hasError) {
-          firstError = error;
-          hasError = true;
-        }
-      }
-    }
-
-    store.hooksEffect.length = 0;
-    store.hooksCleanup.clear();
-    // The prompt is settling: any deferred paint scheduled by `withUpdates`
-    // must not run anymore, or the settled prompt would render once more
-    // after its screen was torn down.
-    store.deferredPaint = null;
-
-    if (hasError) {
-      throw firstError;
-    }
+    runAllCleanups(store.hooksCleanup.values(), () => {
+      store.hooksEffect.length = 0;
+      store.hooksCleanup.clear();
+      // The prompt is settling: any deferred paint scheduled by `withUpdates`
+      // must not run anymore, or the settled prompt would render once more
+      // after its screen was torn down.
+      store.deferredPaint = null;
+    });
   },
 };
