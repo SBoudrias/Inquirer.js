@@ -227,8 +227,18 @@ export const effectScheduler = {
   },
   clearAll(): void {
     const store = getStore();
+    let firstError: unknown;
+    let hasError = false;
     for (const cleanFn of store.hooksCleanup.values()) {
-      cleanFn?.();
+      if (!cleanFn) continue;
+      try {
+        cleanFn();
+      } catch (error: unknown) {
+        if (!hasError) {
+          firstError = error;
+          hasError = true;
+        }
+      }
     }
 
     store.hooksEffect.length = 0;
@@ -237,5 +247,9 @@ export const effectScheduler = {
     // must not run anymore, or the settled prompt would render once more
     // after its screen was torn down.
     store.deferredPaint = null;
+
+    if (hasError) {
+      throw firstError;
+    }
   },
 };

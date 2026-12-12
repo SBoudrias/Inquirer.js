@@ -131,10 +131,13 @@ export function createPrompt<Value, Config>(
     const promptPromise = Object.assign(
       promise
         .finally(() => {
-          cleanups.forEach((cleanup) => cleanup());
-
-          screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
-          output.end();
+          try {
+            cleanups.forEach((cleanup) => cleanup());
+          } finally {
+            cleanups.clear();
+            screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
+            output.end();
+          }
         })
         .then(() => promise),
       { cancel: () => rejectPrompt(new CancelPromptError()) },
