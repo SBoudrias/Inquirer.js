@@ -43,7 +43,7 @@ describe('screen', () => {
 
     expect(clean).toBe('? Question?');
     expect(raw).toContain('? Question?');
-    expect(raw).toContain('\x1b[');
+    expect(raw).toContain('\u001b[');
 
     screen.keypress('enter');
     await answer;
@@ -59,7 +59,7 @@ describe('screen', () => {
     // Interpreted: the re-rendered frames collapse into the final screen.
     expect(await screen.getFullOutput()).toContain('✔ Question? A');
     // Raw: the complete byte stream, ANSI escape codes included.
-    expect(await screen.getFullOutput({ raw: true })).toContain('\x1b[');
+    expect(await screen.getFullOutput({ raw: true })).toContain('\u001b[');
   });
 
   it('sends keypress events as key objects', async () => {

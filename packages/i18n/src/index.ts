@@ -4,7 +4,7 @@ import * as fr from './locales/fr.ts';
 import * as pt from './locales/pt.ts';
 import * as zh from './locales/zh.ts';
 
-import { createLocalizedPrompts } from './create.ts';
+import type { createLocalizedPrompts } from './create.ts';
 
 export * from './create.ts';
 
@@ -39,6 +39,10 @@ function normalize(value: string): string {
 }
 
 function detectLocale(): string {
+  const posixLocale =
+    process.env['LC_ALL'] || process.env['LC_MESSAGES'] || process.env['LANG'];
+  if (posixLocale && ['c', 'posix'].includes(normalize(posixLocale))) return 'en';
+
   // 1. LANGUAGE (GNU/Linux colon-separated preference list)
   for (const seg of (process.env['LANGUAGE'] ?? '').split(':')) {
     const lang = normalize(seg);
@@ -50,6 +54,11 @@ function detectLocale(): string {
     const lang = normalize(process.env[key] ?? '');
     if (lang && lang in localeMap) return lang;
   }
+
+  // When a POSIX locale env var is explicitly set to an unsupported locale,
+  // fall back to English directly instead of consulting Intl.DateTimeFormat()
+  // (which bootstraps ICU and can take seconds on Windows Node 22).
+  if (posixLocale) return 'en';
 
   // 5. Intl API (cross-platform / primary Windows path)
   try {

@@ -1,5 +1,6 @@
 import { describe, it, expect, expectTypeOf, vi, afterEach } from 'vitest';
 import { render } from '@inquirer/testing';
+import { ValidationError } from '@inquirer/core';
 import select, { Separator } from '../src/index.ts';
 
 const numberedChoices = [
@@ -599,7 +600,7 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual(numberedChoices.length);
   });
 
-  it('allow cursor to land on disabled options by arrow keys', async () => {
+  it('skip disabled options by arrow keys', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select a topping',
       choices: [
@@ -622,22 +623,23 @@ describe('select prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
         Ham
-      ❯ Pineapple (disabled)
-        Pepperoni
-
-      ↑↓ navigate • ⏎ select"
-    `);
-
-    events.keypress('down');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a topping
-        Ham
       - Pineapple (disabled)
       ❯ Pepperoni
 
       ↑↓ navigate • ⏎ select"
     `);
 
+    events.keypress('up');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+      ❯ Ham
+      - Pineapple (disabled)
+        Pepperoni
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('down');
     events.keypress('enter');
     expect(getScreen()).toMatchInlineSnapshot('"✔ Select a topping Pepperoni"');
 
@@ -741,51 +743,19 @@ describe('select prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Select a commit 2cc9e311"`);
   });
 
-  it('shows error when trying to select a disabled option', async () => {
-    const abortController = new AbortController();
-    const { answer, events, getScreen } = await render(
-      select,
-      {
-        message: 'Select a topping',
-        choices: [
-          { name: 'Ham', value: 'ham', disabled: true },
-          { name: 'Pineapple', value: 'pineapple', disabled: '*premium*' },
-        ],
-      },
-      { signal: abortController.signal },
+  it('throws if all choices are disabled', async () => {
+    const { answer } = await render(select, {
+      message: 'Select a topping',
+      choices: [
+        { name: 'Ham', value: 'ham', disabled: true },
+        { name: 'Pineapple', value: 'pineapple', disabled: '*premium*' },
+      ],
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [select prompt] No selectable choices. All choices are disabled.]`,
     );
-
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a topping
-      ❯ Ham (disabled)
-      - Pineapple *premium*
-
-      ↑↓ navigate • ⏎ select"
-    `);
-
-    events.keypress('enter');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a topping
-      ❯ Ham (disabled)
-      - Pineapple *premium*
-
-      > This option is disabled and cannot be selected.
-      ↑↓ navigate • ⏎ select"
-    `);
-
-    events.keypress('down');
-    events.keypress('enter');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a topping
-      - Ham (disabled)
-      ❯ Pineapple *premium*
-
-      > This option is disabled and cannot be selected.
-      ↑↓ navigate • ⏎ select"
-    `);
-
-    abortController.abort();
-    await expect(answer).rejects.toBeInstanceOf(Error);
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
 
   it('skip separator by arrow keys', async () => {
@@ -993,6 +963,35 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual('US');
   });
 
+  it.each(['left', 'right', 'home', 'end', 'pageup', 'pagedown', 'delete', 'escape'])(
+    'keeps the cursor in place when pressing %s',
+    async (key) => {
+      const { answer, events, getScreen } = await render(select, {
+        message: 'Select a number',
+        choices: [
+          { name: 'Canada', value: 'CA' },
+          { name: 'China', value: 'ZH' },
+          { name: 'United States', value: 'US' },
+        ],
+      });
+
+      events.keypress('down');
+      events.keypress('down');
+      events.keypress(key);
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a number
+          Canada
+          China
+        ❯ United States
+
+        ↑↓ navigate • ⏎ select"
+      `);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('US');
+    },
+  );
+
   describe('theme: keysHelpTip', () => {
     const scrollTip = '↑↓ navigate • ⏎ select';
 
@@ -1198,6 +1197,47 @@ describe('select prompt', () => {
   });
 
   describe('keybindings', () => {
+    it('keeps number keys jumping to the nth choice with vim keybindings', async () => {
+      const { answer, events, getScreen } = await render(select, {
+        message: 'Select a number',
+        choices: numberedChoices,
+        theme: {
+          keybindings: ['vim'],
+        },
+      });
+
+      // A digit is a direct jump to the nth choice, not a vim motion count.
+      events.keypress('4');
+      expect(getScreen()).toContain('❯ 4');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(4);
+    });
+
+    it.each([
+      { stray: 'h', digits: ['4'], expected: 4 },
+      { stray: 'l', digits: ['4'], expected: 4 },
+      { stray: 'h', digits: ['1', '2'], expected: 12 },
+    ])(
+      'jumps to choice $expected after pressing $stray with vim keybindings',
+      async ({ stray, digits, expected }) => {
+        const { answer, events, getScreen } = await render(select, {
+          message: 'Select a number',
+          choices: numberedChoices,
+          theme: {
+            keybindings: ['vim'],
+          },
+        });
+
+        events.keypress(stray);
+        for (const digit of digits) events.keypress(digit);
+        expect(getScreen()).toContain(`❯ ${expected}\n`);
+
+        events.keypress('enter');
+        await expect(answer).resolves.toEqual(expected);
+      },
+    );
+
     it('supports vim bindings when vim is in the keybindings array', async () => {
       const { answer, events, getScreen } = await render(select, {
         message: 'Select a number',

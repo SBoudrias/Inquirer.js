@@ -250,6 +250,50 @@ describe('rawlist prompt', () => {
     await expect(answer).resolves.toEqual('ham');
   });
 
+  it('picks a choice with a custom lowercase g key under vim keybindings', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select a color',
+      choices: [
+        { key: 'r', name: 'Red', value: 'red' },
+        { key: 'g', name: 'Green', value: 'green' },
+        { key: 'b', name: 'Blue', value: 'blue' },
+      ],
+      theme: {
+        keybindings: ['vim'],
+      },
+    });
+
+    // g is a choice key here, not a pending gg motion: it must reach the
+    // line and pick Green instead of being swallowed.
+    events.keypress('g');
+    expect(getScreen()).toContain('? Select a color g');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('green');
+  });
+
+  it('picks a choice with a custom uppercase G key under vim keybindings', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select a color',
+      choices: [
+        { key: 'r', name: 'Red', value: 'red' },
+        { key: 'G', name: 'Gold', value: 'gold' },
+        { key: 'b', name: 'Blue', value: 'blue' },
+      ],
+      theme: {
+        keybindings: ['vim'],
+      },
+    });
+
+    // G is a choice key here, not the jump-to-last motion: typing it must
+    // pick Gold, not move the cursor to the last choice.
+    events.keypress('G');
+    expect(getScreen()).toContain('? Select a color G');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('gold');
+  });
+
   it('uses keybindings from INQUIRER_KEYBINDINGS by default', async () => {
     vi.stubEnv('INQUIRER_KEYBINDINGS', 'vim,emacs');
     const { answer, events, getScreen } = await render(rawlist, {
@@ -390,6 +434,182 @@ describe('rawlist prompt', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toBe(2);
+  });
+
+  describe('disabled choices', () => {
+    const toppings = [
+      { name: 'Ham', value: 'ham' },
+      { name: 'Pineapple', value: 'pineapple', disabled: true },
+      { name: 'Pepperoni', value: 'pepperoni', disabled: '*premium*' },
+      { name: 'Bacon', value: 'bacon' },
+    ];
+
+    it('renders disabled choices dimmed with a label', async () => {
+      const abortController = new AbortController();
+      const { answer, getScreen } = await render(
+        rawlist,
+        {
+          message: 'Select a topping',
+          choices: toppings,
+          // The default style dims the row; make it visible in snapshots.
+          theme: { style: { disabled: (text: string) => `*${text}*` } },
+        },
+        { signal: abortController.signal },
+      );
+
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping
+          1) Ham
+        *  2) Pineapple (disabled)*
+        *  3) Pepperoni *premium**
+          4) Bacon"
+      `);
+
+      abortController.abort();
+      await expect(answer).rejects.toThrow();
+    });
+
+    it('errors and clears the input when typing the number of a disabled choice', async () => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: toppings,
+      });
+
+      events.type('2');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 2
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
+      events.keypress('enter');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon
+        > This option is disabled and cannot be selected."
+      `);
+
+      events.type('4');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 4
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('bacon');
+    });
+
+    it('errors when typing the custom key of a disabled choice', async () => {
+      const abortController = new AbortController();
+      const { answer, events, getScreen } = await render(
+        rawlist,
+        {
+          message: 'Select a topping',
+          choices: [
+            { key: 'h', name: 'Ham', value: 'ham' },
+            { key: 'p', name: 'Pineapple', value: 'pineapple', disabled: true },
+          ],
+        },
+        { signal: abortController.signal },
+      );
+
+      events.type('p');
+      events.keypress('enter');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping
+          h) Ham
+          p) Pineapple (disabled)
+        > This option is disabled and cannot be selected."
+      `);
+
+      abortController.abort();
+      await expect(answer).rejects.toThrow();
+    });
+
+    it('moves across disabled choices with arrow keys', async () => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: toppings,
+      });
+
+      events.keypress('down');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 1
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
+      events.keypress('down');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 2
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
+      // Landing on a disabled choice with the arrows and pressing enter
+      // shows the same error as typing its key.
+      events.keypress('enter');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon
+        > This option is disabled and cannot be selected."
+      `);
+
+      // Typing after the error still works.
+      events.type('4');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('bacon');
+    });
+
+    it('throws if all choices are disabled', async () => {
+      const { answer } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: [
+          { name: 'Ham', value: 'ham', disabled: true },
+          new Separator(),
+          { name: 'Pineapple', value: 'pineapple', disabled: 'Sold out' },
+        ],
+      });
+
+      await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+        `[ValidationError: [rawlist prompt] No selectable choices. All choices are disabled.]`,
+      );
+    });
+
+    it('ignores a default value pointing at a disabled choice', async () => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: toppings,
+        default: 'pineapple',
+      });
+
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
+      events.type('4');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('bacon');
+    });
   });
 
   it('allow setting custom keys', async () => {

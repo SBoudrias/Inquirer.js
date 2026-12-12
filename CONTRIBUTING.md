@@ -58,6 +58,10 @@ yarn oxfmt .
 
 Or run everything with `yarn pretest`
 
+## Commit and PR title conventions
+
+PRs are squash-merged, so the PR title becomes the commit subject on `main` — with ` (#<number>)` appended by GitHub. The commitlint gate checks PR titles against this: keep the title a conventional commit (`type(scope): imperative summary`) and short enough that the suffix still fits under the 100-character header limit (~90 characters of your own).
+
 ## Type checking
 
 ```sh

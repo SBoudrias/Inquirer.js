@@ -109,6 +109,20 @@ try {
 }
 ```
 
+### Editor command format
+
+`$VISUAL` and `$EDITOR` are split into the editor executable and its arguments
+on whitespace. Wrap a path or an argument in double or single quotes to keep
+its spaces, or to pass an empty argument:
+
+```sh
+VISUAL='vim -c "set filetype=markdown"'
+EDITOR="emacsclient -c -a ''"
+```
+
+Quotes are only special at the start of a word, and backslashes are kept as
+typed, so Windows paths need no escaping.
+
 ### Windows editor commands
 
 On Windows, prefer setting `$VISUAL` or `$EDITOR` to the editor executable

@@ -1,7 +1,7 @@
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { Prettify } from '@inquirer/type';
-import { getDefaultKeybindings, type Keybinding } from './key.ts';
+import type { Keybinding } from './key.ts';
 
 /**
  * Union type representing the possible statuses of a prompt.
@@ -172,6 +172,23 @@ type DefaultTheme = {
      * ```
      */
     key: (text: string) => string;
+
+    /**
+     * Renders the key-hints line (e.g. `"↑↓ navigate • ⏎ select"`): a bold
+     * key followed by a dim label, joined with a dim separator.
+     *
+     * @param keys - The key/label pairs shown, in display order.
+     * @returns The rendered line, or nothing to omit it.
+     *
+     * @defaultValue
+     * ```ts
+     * // import { styleText } from 'node:util';
+     * (keys) => keys
+     *   .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
+     *   .join(styleText('dim', ' • '))
+     * ```
+     */
+    keysHelpTip: (keys: Array<[key: string, action: string]>) => string | undefined;
   };
 };
 
@@ -197,12 +214,9 @@ export const defaultTheme: DefaultTheme = {
     help: (text: string) => styleText('dim', text),
     highlight: (text: string) => styleText('cyan', text),
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
+    keysHelpTip: (keys: Array<[key: string, action: string]>) =>
+      keys
+        .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
+        .join(styleText('dim', ' • ')),
   },
 };
-
-export function getDefaultTheme(): DefaultTheme {
-  return {
-    ...defaultTheme,
-    keybindings: getDefaultKeybindings(),
-  };
-}

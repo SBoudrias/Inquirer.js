@@ -55,12 +55,24 @@
   "scripts": {
     "demo": "node --watch-path=packages/ packages/demo/src/index.ts",
     "dev": "turbo watch tsc",
+    "e2e": "turbo run e2e:demo-yarn e2e:demo-npm e2e:esm e2e:cjs",
+    "e2e:cjs": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/cjs-integration-tests yarn test",
+    "e2e:demo-npm": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/demo npm tsc",
+    "e2e:demo-yarn": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/demo yarn tsc",
+    "e2e:esm": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/esm-integration-tests yarn test",
+    "lint": "turbo run lint:oxlint lint:oxfmt lint:eslint lint:package lint:setup lint:jscpd",
+    "lint:eslint": "eslint .",
+    "lint:jscpd": "jscpd",
+    "lint:oxfmt": "oxfmt --check .",
+    "lint:oxlint": "oxlint .",
+    "lint:package": "package lint --check",
+    "lint:setup": "setup-packages --check",
     "postinstall": "git config --local include.path ../.gitconfig || true",
     "prepublishOnly": "yarn tsc",
     "prepack": "find packages/* -maxdepth 1 -type f -name 'README*' -exec sed -i.bak -e 's/utm_source=github/utm_source=npmjs/g' {} + && find packages/* -maxdepth 1 -type f -name 'README*.bak' -delete && package normalize && package pin @inquirer/type",
     "postpack": "git -c hook.auto-install.event= restore packages/*/README.md",
     "setup": "setup-packages && package lint && oxfmt . --no-error-on-unmatched-pattern",
-    "pretest": "yarn tsc && oxlint . && oxfmt --check . && eslint .",
+    "pretest": "yarn tsc && yarn lint",
     "test": "vitest --run packages && jest && turbo test",
     "tsc": "turbo tsc && tsc -p tsconfig.json"
   },
@@ -68,7 +80,7 @@
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@eslint/js": "^10.0.1",
-    "@fast-check/vitest": "^0.5.0",
+    "@fast-check/vitest": "^0.6.0",
     "@lerna-lite/cli": "^5.6.0",
     "@lerna-lite/publish": "^5.6.0",
     "@repo/eslint-parser": "workspace:*",
@@ -87,8 +99,9 @@
     "globals": "^17.4.0",
     "isolate-monorepo-package": "workspace:*",
     "jest": "^30.5.2",
+    "jscpd": "^5.4.3",
     "nano-staged": "^1.0.2",
-    "oxfmt": "^0.78.0",
+    "oxfmt": "^0.81.0",
     "oxlint": "^1.93.0",
     "setup-packages": "workspace:*",
     "tsrs": "^0.25.0-ts7.1.0-beta",
@@ -106,7 +119,7 @@
     ]
   },
   "engines": {
-    "node": ">=23.5.0 || ^22.13.0 || ^20.17.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   },
-  "packageManager": "yarn@4.18.1+sha512.b2e1e7524f654f2749d32b4ebcb4622473cb5bcbc485df2007e12a154e50162a4d795526768bc5f5b8f81717bfd79deb2472813d86fb5ae2eb551fa9c872b08f"
+  "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba"
 }

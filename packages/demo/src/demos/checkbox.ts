@@ -1,4 +1,3 @@
-import * as url from 'node:url';
 import { checkbox, Separator } from '@inquirer/prompts';
 
 const demo = async () => {
@@ -62,8 +61,7 @@ const demo = async () => {
 };
 
 if (import.meta.url.startsWith('file:')) {
-  const modulePath = url.fileURLToPath(import.meta.url);
-  if (process.argv[1] === modulePath) {
+  if (process.argv[1] === import.meta.filename) {
     await demo();
   }
 }

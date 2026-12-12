@@ -1,4 +1,3 @@
-import { detect } from 'chardet';
 import { spawn, spawnSync } from 'node:child_process';
 import {
   mkdtempSync,
@@ -7,10 +6,12 @@ import {
   type WriteFileOptions,
   writeFileSync,
 } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
-import { randomUUID } from 'node:crypto';
-import iconv from 'iconv-lite';
+import type { randomUUID as nodeRandomUUID } from 'node:crypto';
+import type { detect as chardetDetect } from 'chardet';
+import type iconvLite from 'iconv-lite';
 import {
   CreateFileError,
   LaunchEditorError,
@@ -18,6 +19,71 @@ import {
   RemoveFileError,
 } from './errors.ts';
 import { parseEditorCommand, type EditorParams } from './parse-editor-command.ts';
+
+type TextDecoders = {
+  detect: typeof chardetDetect;
+  iconv: typeof iconvLite;
+};
+
+// chardet, iconv-lite, and node:crypto pull ~17 modules + OpenSSL bindings and
+// are only needed when an external editor is actually launched. Load them
+// lazily so importing @inquirer/editor, @inquirer/prompts, or inquirer stays fast.
+let cachedRequire: NodeJS.Require | undefined;
+let cachedRandomUUID: typeof nodeRandomUUID | undefined;
+let cachedDecoders: TextDecoders | undefined;
+let decodersPromise: Promise<TextDecoders> | undefined;
+
+function getRequire(): NodeJS.Require {
+  return (cachedRequire ??= createRequire(import.meta.url));
+}
+
+function getRandomUUID(): string {
+  if (!cachedRandomUUID) {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const cryptoMod = getRequire()('node:crypto') as {
+      randomUUID: typeof nodeRandomUUID;
+    };
+    cachedRandomUUID = cryptoMod.randomUUID;
+  }
+  return cachedRandomUUID();
+}
+
+function loadDecodersSync(): TextDecoders {
+  if (cachedDecoders) return cachedDecoders;
+  const require = getRequire();
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const { detect } = require('chardet') as { detect: typeof chardetDetect };
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  const iconv = require('iconv-lite') as typeof iconvLite;
+  cachedDecoders = { detect, iconv };
+  return cachedDecoders;
+}
+
+async function loadDecodersAsync(): Promise<TextDecoders> {
+  if (cachedDecoders) return cachedDecoders;
+  decodersPromise ??= Promise.all([import('chardet'), import('iconv-lite')]).then(
+    ([{ detect }, iconvMod]) => {
+      cachedDecoders = { detect, iconv: iconvMod.default };
+      return cachedDecoders;
+    },
+    (error: unknown) => {
+      decodersPromise = undefined;
+      throw error;
+    },
+  );
+  return decodersPromise;
+}
+
+function decodeBuffer(buffer: Buffer, { detect, iconv }: TextDecoders): string {
+  let encoding: string = detect(buffer) ?? 'utf8';
+
+  if (!iconv.encodingExists(encoding)) {
+    // Probably a bad idea, but will at least prevent crashing
+    encoding = 'utf8';
+  }
+
+  return iconv.decode(buffer, encoding);
+}
 
 type StringCallback = (err: Error | undefined, result: string | undefined) => void;
 
@@ -34,7 +100,7 @@ export type IFileOptions = FileOptions;
 
 export { CreateFileError, LaunchEditorError, ReadFileError, RemoveFileError };
 
-export function edit(text: string = '', fileOptions?: FileOptions): string {
+export function edit(text = '', fileOptions?: FileOptions): string {
   return new ExternalEditor(text, fileOptions).run();
 }
 
@@ -59,19 +125,19 @@ export const editAsync: EditAsync = (
 
 function sanitizeAffix(affix?: string): string {
   if (!affix) return '';
-  return affix.replace(/[^a-zA-Z0-9_.-]/g, '_');
+  return affix.replaceAll(/[^a-zA-Z0-9_.-]/g, '_');
 }
 
 export class ExternalEditor {
   public editor!: EditorParams;
-  public lastExitStatus: number = 0;
+  public lastExitStatus = 0;
 
-  private text: string = '';
-  private tempFile: string = '';
-  private tempDir: string = '';
+  private text = '';
+  private tempFile = '';
+  private tempDir = '';
   private fileOptions: FileOptions = {};
 
-  constructor(text: string = '', fileOptions: FileOptions = {}) {
+  constructor(text = '', fileOptions: FileOptions = {}) {
     this.text = text;
     this.fileOptions = fileOptions;
 
@@ -123,8 +189,8 @@ export class ExternalEditor {
         reject(new LaunchEditorError(launchError));
       }
     })
-      .then(() => {
-        this.readTemporaryFile();
+      .then(async () => {
+        await this.readTemporaryFileAsync();
         return this.text;
       })
       .finally(() => {
@@ -134,8 +200,8 @@ export class ExternalEditor {
     if (callback) {
       promise.then(
         (text) => callback(undefined, text),
-        (err: unknown) =>
-          callback(err instanceof Error ? err : new Error(String(err)), undefined),
+        (error: unknown) =>
+          callback(error instanceof Error ? error : new Error(String(error)), undefined),
       );
     }
 
@@ -157,13 +223,13 @@ export class ExternalEditor {
     try {
       const baseDir = path.resolve(this.fileOptions.dir ?? os.tmpdir());
       this.tempDir = mkdtempSync(path.join(baseDir, 'inquirer-editor-'));
-      const id = randomUUID();
+      const id = getRandomUUID();
       const prefix = sanitizeAffix(this.fileOptions.prefix);
       const postfix = sanitizeAffix(this.fileOptions.postfix);
       const filename = `${prefix}${id}${postfix}`;
       this.tempFile = path.join(this.tempDir, filename);
       const opt: WriteFileOptions = { encoding: 'utf8', flag: 'wx' };
-      if (Object.prototype.hasOwnProperty.call(this.fileOptions, 'mode')) {
+      if (Object.hasOwn(this.fileOptions, 'mode')) {
         opt.mode = this.fileOptions.mode;
       }
       writeFileSync(this.tempFile, this.text, opt);
@@ -179,18 +245,22 @@ export class ExternalEditor {
   private readTemporaryFile() {
     try {
       const tempFileBuffer = readFileSync(this.tempFile);
-      if (tempFileBuffer.length === 0) {
-        this.text = '';
-      } else {
-        let encoding: string = detect(tempFileBuffer) ?? 'utf8';
+      this.text =
+        tempFileBuffer.length === 0
+          ? ''
+          : decodeBuffer(tempFileBuffer, loadDecodersSync());
+    } catch (readFileError) {
+      throw new ReadFileError(readFileError);
+    }
+  }
 
-        if (!iconv.encodingExists(encoding)) {
-          // Probably a bad idea, but will at least prevent crashing
-          encoding = 'utf8';
-        }
-
-        this.text = iconv.decode(tempFileBuffer, encoding);
-      }
+  private async readTemporaryFileAsync() {
+    try {
+      const tempFileBuffer = readFileSync(this.tempFile);
+      this.text =
+        tempFileBuffer.length === 0
+          ? ''
+          : decodeBuffer(tempFileBuffer, await loadDecodersAsync());
     } catch (readFileError) {
       throw new ReadFileError(readFileError);
     }

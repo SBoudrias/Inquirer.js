@@ -1,13 +1,4 @@
-import {
-  describe,
-  it,
-  expect,
-  vi,
-  beforeAll,
-  afterAll,
-  beforeEach,
-  afterEach,
-} from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { existsSync, readFileSync, unlinkSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
@@ -20,20 +11,15 @@ const testingInput = 'aAbBcCdDeEfFgG';
 const expectedResult = 'aAbBcCdDeE';
 
 describe('main', () => {
-  let previousVisual: string | undefined;
   let editor: ExternalEditor;
 
-  beforeAll(() => {
-    previousVisual = process.env['VISUAL'];
-    process.env['VISUAL'] = 'truncate -s 10';
-  });
-
   beforeEach(() => {
+    vi.stubEnv('VISUAL', 'truncate -s 10');
     editor = new ExternalEditor(testingInput);
   });
 
-  afterAll(() => {
-    process.env['VISUAL'] = previousVisual;
+  afterEach(() => {
+    vi.unstubAllEnvs();
   });
 
   it('convenience function `edit`', () => {
@@ -74,18 +60,18 @@ describe('parseEditorCommand', () => {
   it('path containing spaces and no quotes', () => {
     // Without quotes, splits on the first space
     expect(
-      parseEditorCommand('C:\\Program Files (x86)\\Notepad++\\notepad++.exe'),
+      parseEditorCommand(String.raw`C:\Program Files (x86)\Notepad++\notepad++.exe`),
     ).toEqual({
-      bin: 'C:\\Program',
-      args: ['Files', '(x86)\\Notepad++\\notepad++.exe'],
+      bin: String.raw`C:\Program`,
+      args: ['Files', String.raw`(x86)\Notepad++\notepad++.exe`],
     });
   });
 
   it('quoted path without arguments', () => {
     expect(
-      parseEditorCommand('"C:\\Program Files (x86)\\Notepad++\\notepad++.exe"'),
+      parseEditorCommand(String.raw`"C:\Program Files (x86)\Notepad++\notepad++.exe"`),
     ).toEqual({
-      bin: 'C:\\Program Files (x86)\\Notepad++\\notepad++.exe',
+      bin: String.raw`C:\Program Files (x86)\Notepad++\notepad++.exe`,
       args: [],
     });
   });
@@ -93,10 +79,10 @@ describe('parseEditorCommand', () => {
   it('quoted path with arguments', () => {
     expect(
       parseEditorCommand(
-        '"C:\\Program Files (x86)\\Notepad++\\notepad++.exe" --wait --line 10',
+        String.raw`"C:\Program Files (x86)\Notepad++\notepad++.exe" --wait --line 10`,
       ),
     ).toEqual({
-      bin: 'C:\\Program Files (x86)\\Notepad++\\notepad++.exe',
+      bin: String.raw`C:\Program Files (x86)\Notepad++\notepad++.exe`,
       args: ['--wait', '--line', '10'],
     });
   });
@@ -105,6 +91,46 @@ describe('parseEditorCommand', () => {
     expect(parseEditorCommand('"unclosed path')).toEqual({
       bin: 'unclosed path',
       args: [],
+    });
+  });
+
+  it('quoted arguments with spaces', () => {
+    expect(parseEditorCommand('vim -c "set filetype=markdown"')).toEqual({
+      bin: 'vim',
+      args: ['-c', 'set filetype=markdown'],
+    });
+    expect(
+      parseEditorCommand(
+        String.raw`"C:\Program Files\Microsoft VS Code\Code.exe" --wait --user-data-dir "C:\My Profile"`,
+      ),
+    ).toEqual({
+      bin: String.raw`C:\Program Files\Microsoft VS Code\Code.exe`,
+      args: ['--wait', '--user-data-dir', String.raw`C:\My Profile`],
+    });
+  });
+
+  it('single quotes and empty quoted arguments', () => {
+    expect(parseEditorCommand("emacsclient -c -a ''")).toEqual({
+      bin: 'emacsclient',
+      args: ['-c', '-a', ''],
+    });
+    expect(parseEditorCommand("'/opt/My Editor/bin/edit' -w")).toEqual({
+      bin: '/opt/My Editor/bin/edit',
+      args: ['-w'],
+    });
+  });
+
+  it('keeps quotes inside a bare word', () => {
+    expect(parseEditorCommand(String.raw`C:\Users\O'Brien\vim.exe -n`)).toEqual({
+      bin: String.raw`C:\Users\O'Brien\vim.exe`,
+      args: ['-n'],
+    });
+  });
+
+  it('ignores surrounding and repeated whitespace', () => {
+    expect(parseEditorCommand(' code\t --wait ')).toEqual({
+      bin: 'code',
+      args: ['--wait'],
     });
   });
 });
@@ -212,7 +238,7 @@ describe('custom options', () => {
     editor.run();
     const modeStr = readFileSync(captureFile, 'utf8');
     unlinkSync(captureFile);
-    const int = parseInt(parseInt(modeStr, 10).toString(8), 10);
+    const int = Number.parseInt(Number.parseInt(modeStr, 10).toString(8), 10);
 
     if (process.platform.startsWith('win')) {
       // windows can't set executable bits in chmod so the max is 666
@@ -318,5 +344,17 @@ describe('charsets', () => {
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
     const result = editor.run();
     expect(result).toBe(testData);
+  });
+
+  it('runAsync decodes empty and non-UTF-8 files lazily', async () => {
+    const emptyEditor = new ExternalEditor('XXX');
+    emptyEditor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, ''] };
+    await expect(emptyEditor.runAsync()).resolves.toBe('');
+
+    const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
+    const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
+    const utf16Editor = new ExternalEditor('XXX');
+    utf16Editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    await expect(utf16Editor.runAsync()).resolves.toBe(testData);
   });
 });

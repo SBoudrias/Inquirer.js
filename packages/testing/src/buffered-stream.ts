@@ -7,7 +7,7 @@ export class BufferedStream extends Stream.Writable {
   // that would break assertions like toContain() in tests.
   columns = 10_000;
 
-  #fullOutput: string = '';
+  #fullOutput = '';
   #chunks: string[] = [];
   #rawChunks: string[] = [];
   #writeCount = 0;

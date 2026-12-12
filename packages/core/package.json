@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/core",
-  "version": "12.1.1",
+  "version": "13.0.0",
   "description": "Core Inquirer prompt API",
   "keywords": [
     "answer",
@@ -55,6 +55,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
+    "./list": "./src/lib/list/index.ts",
     "./package.json": "./package.json"
   },
   "publishConfig": {
@@ -65,7 +66,11 @@
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
       },
-      "./package.json": "./package.json"
+      "./package.json": "./package.json",
+      "./list": {
+        "types": "./dist/lib/list/index.d.ts",
+        "default": "./dist/lib/list/index.js"
+      }
     },
     "access": "public"
   },
@@ -73,13 +78,13 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/ansi": "^2.1.1",
-    "@inquirer/figures": "^2.1.1",
-    "@inquirer/type": "^4.3.1",
+    "@inquirer/ansi": "^3.0.0",
+    "@inquirer/figures": "^3.0.0",
+    "@inquirer/type": "^5.0.0",
     "cli-width": "^4.1.0",
     "fast-string-width": "^3.0.2",
     "fast-wrap-ansi": "^0.2.0",
-    "mute-stream": "^3.0.0",
+    "mute-stream": "^4.0.0",
     "signal-exit": "^4.1.0"
   },
   "devDependencies": {
@@ -97,6 +102,6 @@
     }
   },
   "engines": {
-    "node": ">=23.5.0 || ^22.13.0 || ^20.17.0"
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
   }
 }

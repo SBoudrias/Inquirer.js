@@ -110,7 +110,7 @@ const expand = createPrompt(
     const [value, setValue] = useState<string>('');
     const [expanded, setExpanded] = useState<boolean>(config.expanded ?? false);
     const [errorMsg, setError] = useState<string>();
-    const theme = makeTheme(config.theme);
+    const theme = useMemo(() => makeTheme(config.theme), [config.theme]);
     const prefix = usePrefix({ theme, status });
 
     useKeypress((event, rl) => {

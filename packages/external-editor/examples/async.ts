@@ -29,8 +29,8 @@ rl.on('line', () => {
         rl.close();
       }
     })
-    .catch((err: unknown) => {
-      console.error(String(err));
+    .catch((error: unknown) => {
+      console.error(String(error));
       process.stdout.write('\n');
       rl.close();
     });

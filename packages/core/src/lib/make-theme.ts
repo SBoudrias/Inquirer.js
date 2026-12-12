@@ -1,46 +1,53 @@
 import type { Prettify, PartialDeep } from '@inquirer/type';
-import { getDefaultTheme, type Theme } from './theme.ts';
+import { getDefaultKeybindings } from './key.ts';
+import { defaultTheme, type Theme } from './theme.ts';
 
-function isPlainObject(value: unknown): value is object {
+function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
 
-  let proto: unknown = value;
-  while (Object.getPrototypeOf(proto) !== null) {
-    proto = Object.getPrototypeOf(proto);
-  }
-
-  return Object.getPrototypeOf(value) === proto;
+  const proto: unknown = Object.getPrototypeOf(value);
+  return (
+    proto === Object.prototype ||
+    (proto !== null && Object.getPrototypeOf(proto) === null)
+  );
 }
 
-function deepMerge<T extends object>(...objects: Partial<T>[]): T {
-  const output: { [key: string]: unknown } = {};
+function mergeInto(
+  target: Record<string, unknown>,
+  source: Record<string, unknown>,
+): void {
+  for (const key in source) {
+    if (!Object.hasOwn(source, key)) continue;
+    const value = source[key];
+    // A key explicitly set to `undefined` keeps the value from the previous theme.
+    if (value === undefined) continue;
 
-  for (const obj of objects) {
-    for (const [key, value] of Object.entries(obj)) {
-      // A key explicitly set to `undefined` keeps the value from the previous theme.
-      if (value === undefined) continue;
-
-      const prevValue = output[key];
-
-      output[key] =
-        isPlainObject(prevValue) && isPlainObject(value)
-          ? deepMerge(prevValue, value)
-          : value;
+    const prevValue = target[key];
+    if (isPlainObject(prevValue) && isPlainObject(value)) {
+      const merged: Record<string, unknown> = { ...prevValue };
+      mergeInto(merged, value);
+      target[key] = merged;
+    } else {
+      target[key] = value;
     }
   }
-
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return output as T;
 }
 
 export function makeTheme<SpecificTheme extends object>(
   ...themes: ReadonlyArray<undefined | PartialDeep<Theme<SpecificTheme>>>
 ): Prettify<Theme<SpecificTheme>> {
-  /* oxlint-disable typescript/no-unsafe-type-assertion */
-  const themesToMerge = [
-    getDefaultTheme(),
-    ...themes.filter((theme) => theme != null),
-  ] as Theme<SpecificTheme>[];
-  return deepMerge(...themesToMerge) as Prettify<Theme<SpecificTheme>>;
-  /* oxlint-enable typescript/no-unsafe-type-assertion */
+  const output: Record<string, unknown> = {
+    ...defaultTheme,
+    keybindings: getDefaultKeybindings(),
+  };
+
+  for (let i = 0; i < themes.length; i++) {
+    const theme = themes[i];
+    if (theme != null) {
+      mergeInto(output, theme);
+    }
+  }
+
+  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+  return output as Prettify<Theme<SpecificTheme>>;
 }

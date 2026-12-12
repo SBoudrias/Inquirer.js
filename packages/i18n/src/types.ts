@@ -47,6 +47,14 @@ export interface SearchStrings {
 }
 
 /**
+ * Localized strings for the rawlist prompt
+ */
+export interface RawlistStrings {
+  /** Message shown when trying to submit a disabled choice */
+  disabledError: string;
+}
+
+/**
  * Localized strings for the editor prompt
  */
 export interface EditorStrings {
@@ -76,6 +84,7 @@ export interface Locale {
   select: SelectStrings;
   checkbox: CheckboxStrings;
   search: SearchStrings;
+  rawlist: RawlistStrings;
   editor: EditorStrings;
   password: PasswordStrings;
 }

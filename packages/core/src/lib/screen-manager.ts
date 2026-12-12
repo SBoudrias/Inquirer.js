@@ -1,9 +1,5 @@
 import { stripVTControlCharacters } from 'node:util';
-// Measures wide characters for the right-edge check below; it is the same
-// package fast-wrap-ansi measures with internally, and both must stay on the
-// same major so a wrapped row is never judged one column off by one side.
-import stringWidth from 'fast-string-width';
-import { breakLines, readlineWidth, wrapContent } from './utils.ts';
+import { readlineWidth, wrapContent } from './utils.ts';
 import {
   cursorDown,
   cursorLeft,
@@ -14,22 +10,47 @@ import {
 } from '@inquirer/ansi';
 import type { InquirerReadline } from '@inquirer/type';
 
-const height = (content: string): number => content.split('\n').length;
-const lastLine = (content: string): string => content.split('\n').pop() ?? '';
+const lastLine = (content: string): string => {
+  const idx = content.lastIndexOf('\n');
+  return idx === -1 ? content : content.slice(idx + 1);
+};
 
 export default class ScreenManager {
   // These variables are keeping information to allow correct prompt re-rendering
-  private height: number = 0;
-  private extraLinesUnderPrompt: number = 0;
+  private height = 0;
+  private extraLinesUnderPrompt = 0;
   private cursorPos: {
     rows: number;
     cols: number;
   };
+  private lastPrompt: string | undefined;
+  private lastLine = '';
+  private lastCursor: number | undefined;
+  private lastColumns: number | undefined;
   private readonly rl: InquirerReadline;
 
   constructor(rl: InquirerReadline) {
     this.rl = rl;
     this.cursorPos = rl.getCursorPos();
+    this.syncCursorSnapshot();
+  }
+
+  private getCursor(): number | undefined {
+    return 'cursor' in this.rl && typeof this.rl.cursor === 'number'
+      ? this.rl.cursor
+      : undefined;
+  }
+
+  private getColumns(): number | undefined {
+    return 'columns' in this.rl.output && typeof this.rl.output.columns === 'number'
+      ? this.rl.output.columns
+      : undefined;
+  }
+
+  private syncCursorSnapshot(): void {
+    this.lastLine = this.rl.line;
+    this.lastCursor = this.getCursor();
+    this.lastColumns = this.getColumns();
   }
 
   write(content: string): void {
@@ -38,7 +59,7 @@ export default class ScreenManager {
     this.rl.output.mute();
   }
 
-  render(content: string, bottomContent: string = ''): void {
+  render(content: string, bottomContent = ''): void {
     // Write message to screen and setPrompt to control backspace
     const promptLine = lastLine(content);
     const rawPromptLine = stripVTControlCharacters(promptLine);
@@ -53,17 +74,41 @@ export default class ScreenManager {
 
     this.rl.setPrompt(prompt);
 
-    // SetPrompt will change cursor position, now we can get correct value
-    this.cursorPos = this.rl.getCursorPos();
+    // Recompute cursor position only when an input to readline's getCursorPos()
+    // (prompt, line, cursor, columns) has changed.
+    const cursor = this.getCursor();
+    const columns = this.getColumns();
+    if (
+      cursor === undefined ||
+      columns === undefined ||
+      prompt !== this.lastPrompt ||
+      this.rl.line !== this.lastLine ||
+      cursor !== this.lastCursor ||
+      columns !== this.lastColumns
+    ) {
+      this.cursorPos = this.rl.getCursorPos();
+      this.lastPrompt = prompt;
+      this.lastLine = this.rl.line;
+      this.lastCursor = cursor;
+      this.lastColumns = columns;
+    }
 
     const width = readlineWidth();
-    const wrapped = wrapContent(content, width);
+    const wrapped = wrapContent(content, width, rawPromptLine);
     content = wrapped.text;
-    bottomContent = breakLines(bottomContent, width);
-    const lastRowWidth = stringWidth(stripVTControlCharacters(wrapped.lastRow));
+
+    let bottomRows = 0;
+    if (bottomContent) {
+      const wrappedBottom = wrapContent(bottomContent, width);
+      bottomContent = wrappedBottom.text;
+      if (bottomContent) {
+        bottomRows = wrappedBottom.totalRows;
+      }
+    }
+
     // `>=` rather than `===` so a degenerate 1-column terminal (where every
     // row is the full width) still inserts the extra line.
-    const atRightEdge = lastRowWidth >= width;
+    const atRightEdge = wrapped.lastRowWidth >= width;
 
     // Manually insert an extra line if we're at the end of the line.
     // This prevent the cursor from appearing at the beginning of the
@@ -71,7 +116,8 @@ export default class ScreenManager {
     // `0 % width === 0` behavior for an empty or ANSI-only prompt line,
     // where `atRightEdge` alone would be false but a line break is still
     // needed before the bottom content.
-    if (atRightEdge || rawPromptLine.length === 0) {
+    const addedTrailingNewline = atRightEdge || rawPromptLine.length === 0;
+    if (addedTrailingNewline) {
       content += '\n';
     }
 
@@ -85,8 +131,7 @@ export default class ScreenManager {
     // content in order to correctly cleanup and re-render.
     const promptLineUpDiff =
       wrapped.finalLineRows - 1 + Number(atRightEdge) - this.cursorPos.rows;
-    const bottomContentHeight =
-      promptLineUpDiff + (bottomContent ? height(bottomContent) : 0);
+    const bottomContentHeight = promptLineUpDiff + bottomRows;
 
     // Return cursor to the input position (on top of the bottomContent)
     if (bottomContentHeight > 0) output += cursorUp(bottomContentHeight);
@@ -100,10 +145,25 @@ export default class ScreenManager {
     this.write(cursorDown(this.extraLinesUnderPrompt) + eraseLines(this.height) + output);
 
     this.extraLinesUnderPrompt = bottomContentHeight;
-    this.height = height(output);
+    this.height = wrapped.totalRows + Number(addedTrailingNewline) + bottomRows;
   }
 
   checkCursorPos(): void {
+    const cursor = this.getCursor();
+    const columns = this.getColumns();
+    if (
+      cursor !== undefined &&
+      cursor === this.lastCursor &&
+      this.rl.line === this.lastLine &&
+      columns === this.lastColumns
+    ) {
+      return;
+    }
+
+    this.lastLine = this.rl.line;
+    this.lastCursor = cursor;
+    this.lastColumns = columns;
+
     const cursorPos = this.rl.getCursorPos();
     if (cursorPos.cols !== this.cursorPos.cols) {
       this.write(cursorTo(cursorPos.cols));
@@ -113,6 +173,7 @@ export default class ScreenManager {
 
   done({ clearContent }: { clearContent: boolean }): void {
     this.rl.setPrompt('');
+    this.lastPrompt = undefined;
 
     let output = cursorDown(this.extraLinesUnderPrompt);
     output += clearContent ? eraseLines(this.height) : '\n';

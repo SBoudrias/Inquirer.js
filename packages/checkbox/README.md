@@ -226,7 +226,7 @@ type Theme = {
     description: (text: string) => string;
     renderSelectedChoices: <T>(
       selectedChoices: ReadonlyArray<Choice<T>>,
-      allChoices: ReadonlyArray<Choice<T> | Separator>,
+      allChoices: ReadonlyArray<Choice<T>>,
     ) => string;
     keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };

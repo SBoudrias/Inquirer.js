@@ -22,6 +22,9 @@ export const locale: Locale = {
     helpNavigate: 'naviguer',
     helpSelect: 'sélectionner',
   },
+  rawlist: {
+    disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
+  },
   editor: {
     loadingMessage: () => 'Validation en cours...',
     waitingMessage: (enterKey) =>
