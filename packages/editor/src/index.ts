@@ -139,5 +139,8 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     error = theme.style.error(errorMsg);
   }
 
-  return [[prefix, message, helpTip].filter(Boolean).join(' '), error];
+  return [
+    [prefix, message].filter(Boolean).join(' '),
+    [error, helpTip].filter(Boolean).join('\n'),
+  ];
 });

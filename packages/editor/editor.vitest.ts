@@ -60,7 +60,10 @@ describe('editor prompt', () => {
     });
 
     expect(getScreen()).toMatchInlineSnapshot(
-      `"? Add a description Press <enter> to launch your preferred editor."`,
+      `
+      "? Add a description
+      Press <enter> to launch your preferred editor."
+    `,
     );
     expect(editAsync).not.toHaveBeenCalled();
 
@@ -170,8 +173,9 @@ describe('editor prompt', () => {
     events.type('foo'); // Ignored events while validation runs
     await editPromise;
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > You must provide a valid value"
+      "? Add a description
+      > You must provide a valid value
+      Press <enter> to launch your preferred editor."
     `);
 
     expect(editAsync).toHaveBeenCalledOnce();
@@ -183,8 +187,9 @@ describe('editor prompt', () => {
     // Test user defined error message
     await editorAction(undefined, '2');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > "2" is not an allowed value"
+      "? Add a description
+      > "2" is not an allowed value
+      Press <enter> to launch your preferred editor."
     `);
 
     events.keypress('enter');
@@ -223,8 +228,9 @@ describe('editor prompt', () => {
     expect(editAsync).toHaveBeenLastCalledWith('', { postfix: '.txt' });
     await editorAction(undefined, 'foo bar');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > You must provide a valid value"
+      "? Add a description
+      > You must provide a valid value
+      Press <enter> to launch your preferred editor."
     `);
 
     events.keypress('enter');
@@ -266,8 +272,9 @@ describe('editor prompt', () => {
     expect(editAsync).toHaveBeenLastCalledWith('default value', { postfix: '.txt' });
     await editorAction(undefined, 'foo bar');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > You must provide a valid value"
+      "? Add a description
+      > You must provide a valid value
+      Press <enter> to launch your preferred editor."
     `);
 
     events.keypress('enter');
@@ -297,7 +304,10 @@ describe('editor prompt', () => {
     await editorAction(undefined, 'value from editor');
 
     // The prompt is now in the loading state, waiting on validate()
-    expect(getScreen()).toMatchInlineSnapshot(`"? Add a description Validating..."`);
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Add a description
+      Validating..."
+    `);
 
     // Neither enter nor typed input should launch the editor again
     events.type('foo');
@@ -320,8 +330,9 @@ describe('editor prompt', () => {
 
     await editorAction(new Error('$EDITOR failed!'), '');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > Error: $EDITOR failed!"
+      "? Add a description
+      > Error: $EDITOR failed!
+      Press <enter> to launch your preferred editor."
     `);
 
     expect(editAsync).toHaveBeenCalledOnce();
@@ -346,7 +357,8 @@ describe('editor prompt', () => {
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Hit <enter> to continue"
+      "? Add a description
+      Hit <enter> to continue"
     `);
 
     expect(editAsync).not.toHaveBeenCalled();
@@ -383,7 +395,8 @@ describe('editor prompt', () => {
     events.type('foo'); // Ignored events while validation runs
     await editPromise;
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Loading..."
+      "? Add a description
+      Loading..."
     `);
 
     resolveValidation!();
@@ -410,8 +423,9 @@ describe('editor prompt', () => {
     events.type('foo'); // Ignored events while validation runs
     await editPromise;
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > Nope"
+      "? Add a description
+      > Nope
+      Press <enter> to launch your preferred editor."
     `);
 
     events.keypress('enter');
