@@ -50,6 +50,7 @@ type HookStore = {
   // settles (see `effectScheduler.clearAll`) so a settled prompt never renders
   // again.
   deferredPaint: (() => void) | null;
+  settled: boolean;
 };
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
@@ -63,6 +64,7 @@ function createStore(rl: InquirerReadline): HookStore {
     index: 0,
     handleChange: noop,
     deferredPaint: null,
+    settled: false,
   };
 }
 
@@ -133,64 +135,64 @@ export function withUpdates<R>(fn: () => R): R {
   const store = getStore();
   let shouldUpdate = false as boolean;
   const oldHandleChange = store.handleChange;
-  const recordUpdate = () => {
+  store.handleChange = () => {
     shouldUpdate = true;
   };
-  store.handleChange = recordUpdate;
 
   const returnValue = fn();
 
-  // If `dispose()` ran during `fn()`, `store.handleChange` was replaced with
-  // `noop` — bail out without flushing a render or restoring the old handler.
-  if (store.handleChange !== recordUpdate) {
+  if (store.settled) {
     return returnValue;
   }
 
   if (shouldUpdate) {
-    // Flush the merged render, recording any change made while it flushes
-    // into a fresh flag. A `withUpdates` call started by the render
-    // itself (the effect runner a re-render triggers) captures the current
-    // recorder as its own `oldHandleChange`, so its flush records into
-    // `flushedUpdate` instead of rendering inside ours — nested renders
-    // never re-enter this flush.
-    let flushedUpdate = false as boolean;
-    const recordFlushedUpdate = () => {
-      flushedUpdate = true;
-    };
-    store.handleChange = recordFlushedUpdate;
-    oldHandleChange();
-
-    if (store.handleChange !== recordFlushedUpdate) {
-      return returnValue;
-    }
-    store.handleChange = oldHandleChange;
-
-    if (flushedUpdate) {
-      // State changed while the render was flushing: effects triggered by
-      // the render set state (e.g. a search prompt flipping to `loading`
-      // when its term changes), and those updates were recorded after the
-      // single flush above already ran — nothing painted them. The
-      // canonical symptom is a spinner-less "idle" screen while an async
-      // fetch started by the last keystroke is still pending.
-      //
-      // The paint cannot run here either. Restoring `handleChange` early
-      // and letting the nested flush render synchronously paints
-      // effect-set state before the current synchronous batch of input
-      // events is done: a same-tick keypress then reads it (e.g. the
-      // `loading` status right after Tab autocompletes) and behaves as if
-      // the batch had been interleaved — search's tab autocomplete stops
-      // submitting. Defer one paint to a microtask instead: it runs after
-      // the current synchronous batch of updates (same-tick keypresses
-      // keep reading their pre-paint state) but before any next input
-      // event, timer or I/O. A newer render supersedes the pending paint,
-      // and settlement cancels it (see `effectScheduler.clearAll`).
-      scheduleDeferredPaint(store, oldHandleChange);
-    }
+    flushUpdate(store, oldHandleChange);
   } else {
     store.handleChange = oldHandleChange;
   }
 
   return returnValue;
+}
+
+function flushUpdate(store: HookStore, paint: () => void): void {
+  // Flush the merged render, recording any change made while it flushes
+  // into a fresh flag. A `withUpdates` call started by the render
+  // itself (the effect runner a re-render triggers) captures the current
+  // recorder as its own `oldHandleChange`, so its flush records into
+  // `flushedUpdate` instead of rendering inside ours — nested renders
+  // never re-enter this flush.
+  let flushedUpdate = false as boolean;
+  store.handleChange = () => {
+    flushedUpdate = true;
+  };
+  paint();
+
+  if (store.settled) {
+    return;
+  }
+  store.handleChange = paint;
+
+  if (flushedUpdate) {
+    // State changed while the render was flushing: effects triggered by
+    // the render set state (e.g. a search prompt flipping to `loading`
+    // when its term changes), and those updates were recorded after the
+    // single flush above already ran — nothing painted them. The
+    // canonical symptom is a spinner-less "idle" screen while an async
+    // fetch started by the last keystroke is still pending.
+    //
+    // The paint cannot run here either. Restoring `handleChange` early
+    // and letting the nested flush render synchronously paints
+    // effect-set state before the current synchronous batch of input
+    // events is done: a same-tick keypress then reads it (e.g. the
+    // `loading` status right after Tab autocompletes) and behaves as if
+    // the batch had been interleaved — search's tab autocomplete stops
+    // submitting. Defer one paint to a microtask instead: it runs after
+    // the current synchronous batch of updates (same-tick keypresses
+    // keep reading their pre-paint state) but before any next input
+    // event, timer or I/O. A newer render supersedes the pending paint,
+    // and settlement cancels it (see `effectScheduler.clearAll`).
+    scheduleDeferredPaint(store, paint);
+  }
 }
 
 // Schedule the single pending deferred paint of a store. Only one is ever
@@ -290,7 +292,8 @@ export const effectScheduler = {
   // any surviving AsyncResource referencing this store retains no prompt state.
   dispose(): void {
     const store = getStore();
-    if (!store.rl) return;
+    if (store.settled) return;
+    store.settled = true;
     store.rl = undefined;
     store.hooks.length = 0;
     store.handleChange = noop;
