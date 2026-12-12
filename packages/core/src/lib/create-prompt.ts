@@ -118,20 +118,22 @@ export function createPrompt<Value, Config>(
     // throws, the cleanup error supersedes the settlement: the answer (or
     // settlement error, e.g. AbortPromptError) is dropped in favor of
     // rejecting with the cleanup error.
-    const settlePrompt = (settle: () => void, dispose: boolean) => {
+    const resolvePrompt = (value: Value) => {
       try {
-        if (dispose) {
-          disposeEffects();
-        } else {
-          clearEffects();
-        }
-        settle();
+        clearEffects();
+        resolve(value);
       } catch (error: unknown) {
         reject(error);
       }
     };
-    const resolvePrompt = (value: Value) => settlePrompt(() => resolve(value), false);
-    const rejectPrompt = (error: unknown) => settlePrompt(() => reject(error), true);
+    const rejectPrompt = (error: unknown) => {
+      try {
+        disposeEffects();
+        reject(error);
+      } catch (cleanupError: unknown) {
+        reject(cleanupError);
+      }
+    };
 
     const promptPromise = Object.assign(
       promise

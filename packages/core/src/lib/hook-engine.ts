@@ -131,22 +131,19 @@ export function readline(): InquirerReadline {
   return rl;
 }
 
-function isSettled(store: HookStore): boolean {
-  return store.settled;
-}
-
 // Merge state updates happening within the callback function to avoid multiple renders.
 export function withUpdates<R>(fn: () => R): R {
   const store = getStore();
   let shouldUpdate = false as boolean;
   const oldHandleChange = store.handleChange;
-  store.handleChange = () => {
+  const recordUpdate = () => {
     shouldUpdate = true;
   };
+  store.handleChange = recordUpdate;
 
   const returnValue = fn();
 
-  if (shouldUpdate && !isSettled(store)) {
+  if (shouldUpdate && !store.settled) {
     // Flush the merged render, recording any change made while it flushes
     // into a fresh flag. A `withUpdates` call started by the render
     // itself (the effect runner a re-render triggers) captures the current
@@ -154,13 +151,16 @@ export function withUpdates<R>(fn: () => R): R {
     // `flushedUpdate` instead of rendering inside ours — nested renders
     // never re-enter this flush.
     let flushedUpdate = false as boolean;
-    store.handleChange = () => {
+    const recordFlushedUpdate = () => {
       flushedUpdate = true;
     };
+    store.handleChange = recordFlushedUpdate;
     oldHandleChange();
-    store.handleChange = isSettled(store) ? noop : oldHandleChange;
+    if (store.handleChange === recordFlushedUpdate) {
+      store.handleChange = oldHandleChange;
+    }
 
-    if (flushedUpdate && !isSettled(store)) {
+    if (flushedUpdate) {
       // State changed while the render was flushing: effects triggered by
       // the render set state (e.g. a search prompt flipping to `loading`
       // when its term changes), and those updates were recorded after the
@@ -181,8 +181,8 @@ export function withUpdates<R>(fn: () => R): R {
       // and settlement cancels it (see `effectScheduler.clearAll`).
       scheduleDeferredPaint(store, oldHandleChange);
     }
-  } else {
-    store.handleChange = isSettled(store) ? noop : oldHandleChange;
+  } else if (store.handleChange === recordUpdate) {
+    store.handleChange = oldHandleChange;
   }
 
   return returnValue;
@@ -238,6 +238,15 @@ export function runAllCleanups(
   }
 }
 
+function resetEffects(store: HookStore): void {
+  store.hooksEffect.length = 0;
+  store.hooksCleanup.clear();
+  // The prompt is settling: any deferred paint scheduled by `withUpdates`
+  // must not run anymore, or the settled prompt would render once more
+  // after its screen was torn down.
+  store.deferredPaint = null;
+}
+
 export const effectScheduler = {
   queue(
     pointer: Pointer<unknown>,
@@ -275,12 +284,7 @@ export const effectScheduler = {
   clearAll(): void {
     const store = getStore();
     runAllCleanups(store.hooksCleanup.values(), () => {
-      store.hooksEffect.length = 0;
-      store.hooksCleanup.clear();
-      // The prompt is settling: any deferred paint scheduled by `withUpdates`
-      // must not run anymore, or the settled prompt would render once more
-      // after its screen was torn down.
-      store.deferredPaint = null;
+      resetEffects(store);
     });
   },
   // Tear down the store permanently after the prompt settles so late async
@@ -290,12 +294,11 @@ export const effectScheduler = {
     const store = getStore();
     if (store.settled) return;
     store.settled = true;
-    try {
-      this.clearAll();
-    } finally {
+    runAllCleanups(store.hooksCleanup.values(), () => {
+      resetEffects(store);
       store.hooks.length = 0;
       store.handleChange = noop;
       store.rl = undefined;
-    }
+    });
   },
 };
