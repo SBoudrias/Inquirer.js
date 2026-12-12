@@ -50,7 +50,6 @@ type HookStore = {
   // settles (see `effectScheduler.clearAll`) so a settled prompt never renders
   // again.
   deferredPaint: (() => void) | null;
-  settled: boolean;
 };
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
@@ -64,7 +63,6 @@ function createStore(rl: InquirerReadline): HookStore {
     index: 0,
     handleChange: noop,
     deferredPaint: null,
-    settled: false,
   };
 }
 
@@ -76,9 +74,8 @@ export function withHooks<T>(
   const store = createStore(rl);
 
   function cycle(render: () => void) {
-    if (store.settled) return;
+    if (!store.rl) return;
     store.handleChange = () => {
-      if (store.settled) return;
       store.index = 0;
       render();
     };
@@ -143,7 +140,13 @@ export function withUpdates<R>(fn: () => R): R {
 
   const returnValue = fn();
 
-  if (shouldUpdate && !store.settled) {
+  // If `dispose()` ran during `fn()`, `store.handleChange` was replaced with
+  // `noop` — bail out without flushing a render or restoring the old handler.
+  if (store.handleChange !== recordUpdate) {
+    return returnValue;
+  }
+
+  if (shouldUpdate) {
     // Flush the merged render, recording any change made while it flushes
     // into a fresh flag. A `withUpdates` call started by the render
     // itself (the effect runner a re-render triggers) captures the current
@@ -156,9 +159,11 @@ export function withUpdates<R>(fn: () => R): R {
     };
     store.handleChange = recordFlushedUpdate;
     oldHandleChange();
-    if (store.handleChange === recordFlushedUpdate) {
-      store.handleChange = oldHandleChange;
+
+    if (store.handleChange !== recordFlushedUpdate) {
+      return returnValue;
     }
+    store.handleChange = oldHandleChange;
 
     if (flushedUpdate) {
       // State changed while the render was flushing: effects triggered by
@@ -181,7 +186,7 @@ export function withUpdates<R>(fn: () => R): R {
       // and settlement cancels it (see `effectScheduler.clearAll`).
       scheduleDeferredPaint(store, oldHandleChange);
     }
-  } else if (store.handleChange === recordUpdate) {
+  } else {
     store.handleChange = oldHandleChange;
   }
 
@@ -192,14 +197,11 @@ export function withUpdates<R>(fn: () => R): R {
 // needed: the paint renders the current state, so a newer request never has
 // to queue a second one — keeping the slot filled is enough.
 function scheduleDeferredPaint(store: HookStore, paint: () => void): void {
-  if (store.settled || store.deferredPaint !== null) return;
+  if (store.deferredPaint !== null) return;
   store.deferredPaint = AsyncResource.bind(paint);
   nativeQueueMicrotask(() => {
     const pending = store.deferredPaint;
-    if (pending === null || store.settled) {
-      store.deferredPaint = null;
-      return;
-    }
+    if (pending === null) return;
     store.deferredPaint = null;
     pending();
   });
@@ -238,25 +240,16 @@ export function runAllCleanups(
   }
 }
 
-function resetEffects(store: HookStore): void {
-  store.hooksEffect.length = 0;
-  store.hooksCleanup.clear();
-  // The prompt is settling: any deferred paint scheduled by `withUpdates`
-  // must not run anymore, or the settled prompt would render once more
-  // after its screen was torn down.
-  store.deferredPaint = null;
-}
-
 export const effectScheduler = {
   queue(
     pointer: Pointer<unknown>,
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
-    if (store.settled) return;
+    if (!store.rl) return;
 
     store.hooksEffect.push(() => {
-      if (store.settled || !store.rl) return;
+      if (!store.rl) return;
       store.hooksCleanup.get(pointer)?.();
 
       const cleanFn = cb(store.rl);
@@ -270,7 +263,7 @@ export const effectScheduler = {
   },
   run(): void {
     const store = getStore();
-    if (store.settled || store.hooksEffect.length === 0) return;
+    if (store.hooksEffect.length === 0) return;
 
     withUpdates(() => {
       for (const effect of store.hooksEffect) {
@@ -284,7 +277,12 @@ export const effectScheduler = {
   clearAll(): void {
     const store = getStore();
     runAllCleanups(store.hooksCleanup.values(), () => {
-      resetEffects(store);
+      store.hooksEffect.length = 0;
+      store.hooksCleanup.clear();
+      // The prompt is settling: any deferred paint scheduled by `withUpdates`
+      // must not run anymore, or the settled prompt would render once more
+      // after its screen was torn down.
+      store.deferredPaint = null;
     });
   },
   // Tear down the store permanently after the prompt settles so late async
@@ -292,13 +290,10 @@ export const effectScheduler = {
   // any surviving AsyncResource referencing this store retains no prompt state.
   dispose(): void {
     const store = getStore();
-    if (store.settled) return;
-    store.settled = true;
-    runAllCleanups(store.hooksCleanup.values(), () => {
-      resetEffects(store);
-      store.hooks.length = 0;
-      store.handleChange = noop;
-      store.rl = undefined;
-    });
+    if (!store.rl) return;
+    store.rl = undefined;
+    store.hooks.length = 0;
+    store.handleChange = noop;
+    this.clearAll();
   },
 };
