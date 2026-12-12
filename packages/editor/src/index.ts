@@ -133,7 +133,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   }
 
   return [
-    [prefix, message].filter(Boolean).join(' '),
+    theme.style.statusLine({ prefix, message }),
     [error, helpTip].filter(Boolean).join('\n'),
   ];
 });

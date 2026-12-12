@@ -216,15 +216,20 @@ export default createPrompt(
 
     let searchStr;
     if (status === 'done' && active) {
-      return [prefix, message, theme.style.answer(active.short)]
-        .filter(Boolean)
-        .join(' ')
-        .trimEnd();
+      return theme.style.statusLine({
+        prefix,
+        message,
+        answer: theme.style.answer(active.short),
+      });
     } else {
       searchStr = theme.style.searchTerm(searchTerm);
     }
 
-    const header = [prefix, message, searchStr].filter(Boolean).join(' ').trimEnd();
+    const header = theme.style.statusLine({
+      prefix,
+      message,
+      answer: searchStr,
+    });
     const body = [
       error ?? page,
       ' ',

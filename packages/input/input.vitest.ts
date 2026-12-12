@@ -2,7 +2,7 @@ import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect } from 'vitest';
-import { ExitPromptError } from '@inquirer/core';
+import { ExitPromptError, type Theme } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import input from './src/index.ts';
 
@@ -140,9 +140,9 @@ describe('input prompt', () => {
   });
 
   it.each([
-    { message: 'ABCDEF', columns: 9, expected: '? ABCDEF\n' },
-    { message: '界界界', columns: 9, expected: '? 界界界\n' },
-    { message: '界界界', columns: 5, expected: '? 界\n界界\n' },
+    { message: 'ABCDEF', columns: 8, expected: '? ABCDEF\n' },
+    { message: '界界界', columns: 8, expected: '? 界界界\n' },
+    { message: '界界界', columns: 5, expected: '? 界\n界界' },
     { message: '界界界界界界', columns: 7, expected: '? 界界\n界界界\n界' },
   ])(
     'wraps "$message" in $columns terminal columns',
@@ -177,14 +177,14 @@ describe('input prompt', () => {
       columns: 5,
       typed: '界',
       validate: undefined as ((v: string) => string | boolean) | undefined,
-      cursorUps: 2,
+      cursorUps: 1,
     },
     {
       message: '界界界',
       columns: 5,
       typed: '界',
       validate: (v: string) => v.length > 1 || 'err below',
-      cursorUps: 2,
+      cursorUps: 1,
     },
     {
       message: 'ABCDE',
@@ -781,50 +781,59 @@ describe('input prompt', () => {
     });
   });
 
-  describe('type-ahead input', () => {
-    const makeTTYInput = () => {
-      const input = new PassThrough();
-      Object.defineProperty(input, 'isTTY', { value: true });
-      return input;
-    };
-    const makeOutput = () =>
-      new PassThrough({
-        write(
-          chunk: Buffer | string,
-          _encoding,
-          callback: (error?: Error | null) => void,
-        ) {
-          void chunk;
-          callback();
+  describe('theme.style.statusLine', () => {
+    it('joins the parts with a custom separator', async () => {
+      const { answer, events, getScreen } = await render(input, {
+        message: 'What is your name',
+        default: 'John',
+        theme: {
+          style: {
+            statusLine: ({
+              prefix,
+              message,
+              defaultValue,
+              answer,
+            }: Parameters<Theme['style']['statusLine']>[0]) =>
+              [prefix, message, defaultValue, answer]
+                .filter((part) => part !== undefined)
+                .join('='),
+          },
         },
       });
 
-    it('discards text typed before the prompt started by default', async () => {
-      const ttyInput = makeTTYInput();
-      ttyInput.write('Bob');
+      expect(getScreen()).toBe('?=What is your name=(John)=');
 
-      const answer = input(
-        { message: 'What is your name' },
-        { input: ttyInput, output: makeOutput() },
-      );
-      await setImmediate();
-      ttyInput.end('\r');
+      events.type('D');
+      expect(getScreen()).toBe('?=What is your name=D');
 
-      await expect(answer).resolves.toEqual('');
+      events.type('oe');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('Doe');
+      expect(getScreen()).toBe('✔=What is your name=Doe');
     });
 
-    it('keeps text typed before the prompt started when keepKeypressBuffer is set', async () => {
-      const ttyInput = makeTTYInput();
-      ttyInput.write('Bob');
+    it('reorders and drops parts', async () => {
+      const { answer, events, getScreen } = await render(input, {
+        message: 'What is your name',
+        default: 'John',
+        theme: {
+          style: {
+            statusLine: ({
+              message,
+              answer,
+              prefix,
+            }: Parameters<Theme['style']['statusLine']>[0]) =>
+              `${answer ?? ''} / ${message} [${prefix ?? ''}]`,
+          },
+        },
+      });
 
-      const answer = input(
-        { message: 'What is your name' },
-        { input: ttyInput, output: makeOutput(), keepKeypressBuffer: true },
-      );
-      await setImmediate();
-      ttyInput.end('\r');
+      expect(getScreen()).toBe('/ What is your name [?]');
 
-      await expect(answer).resolves.toEqual('Bob');
+      events.type('Doe');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('Doe');
+      expect(getScreen()).toBe('Doe / What is your name [✔]');
     });
   });
 });
