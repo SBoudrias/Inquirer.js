@@ -1,8 +1,15 @@
 import { PassThrough, Writable } from 'node:stream';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import MuteStream from 'mute-stream';
-import { createPrompt, isEnterKey, useKeypress, useState } from '../index.ts';
+import {
+  createPrompt,
+  HookError,
+  isEnterKey,
+  useKeypress,
+  useRef,
+  useState,
+} from '../index.ts';
 
 describe('createPrompt cursor sync', () => {
   it('writes once per rendering keystroke and still syncs cursor-only moves', async () => {
@@ -158,5 +165,64 @@ describe('createPrompt type-ahead input', () => {
     input.end('\r');
 
     await expect(answer).resolves.toBe('a');
+  });
+});
+
+describe('createPrompt AsyncLocalStorage isolation', () => {
+  it('registers signal-exit and abort listeners outside the hook store context', async () => {
+    const assertOutsideHookStore = () => {
+      expect(() => useRef(0)).toThrow(HookError);
+    };
+
+    let observedSignalListeners = 0;
+    const onNewListener = (event: string | symbol) => {
+      if (event === 'SIGINT') {
+        observedSignalListeners += 1;
+        assertOutsideHookStore();
+      }
+    };
+
+    let observedAbortListeners = 0;
+    const controller = new AbortController();
+    const origAddEventListener = controller.signal.addEventListener.bind(
+      controller.signal,
+    );
+    const addListenerSpy = vi
+      .spyOn(controller.signal, 'addEventListener')
+      .mockImplementation((...args) => {
+        observedAbortListeners += 1;
+        assertOutsideHookStore();
+        return origAddEventListener(...args);
+      });
+
+    const input = new MuteStream();
+    input.unmute();
+    const output = new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+      },
+    });
+
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      useKeypress((key) => {
+        if (isEnterKey(key)) {
+          done('done');
+        }
+      });
+      return '? ok';
+    });
+
+    process.on('newListener', onNewListener);
+    try {
+      const answer = prompt({}, { input, output, signal: controller.signal });
+      input.write('\r');
+      await expect(answer).resolves.toBe('done');
+    } finally {
+      process.removeListener('newListener', onNewListener);
+      addListenerSpy.mockRestore();
+    }
+
+    expect(observedSignalListeners).toBeGreaterThan(0);
+    expect(observedAbortListeners).toBe(1);
   });
 });
