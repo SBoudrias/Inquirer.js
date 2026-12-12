@@ -156,17 +156,14 @@ type Theme = {
   style: {
     message: (text: string, status: 'idle' | 'done' | 'loading') => string;
     error: (text: string) => string;
-    help: (text: string) => string;
-    key: (text: string) => string;
-    loadingMessage: () => string;
-    waitingMessage: (enterKey: string) => string;
+    keysHelpTip: (keys: Array<[key: string, action: string]>) => string | undefined;
     validationError: string;
   };
   validationFailureMode: 'keep' | 'clear';
 };
 ```
 
-`theme.style.waitingMessage` returns the help tip shown while the prompt waits for the user to open the editor; it receives the already styled enter key (`theme.style.key('enter')`). `theme.style.loadingMessage` returns the text shown while the submitted value is being validated. Both can be used to localize the prompt. The help tip and the loading message render on the second line, under the main line — like other prompts put their help and error content.
+`theme.style.keysHelpTip` renders the help legend shown on the second line while the prompt waits for the user to open the editor (by default `"⏎ launch your editor"`), the same format the other prompts use for their key hints. `theme.style.validationError` returns the message shown when the validator rejects the submitted value without an explicit message.
 
 `theme.style.validationError` returns the message shown when the validator rejects the submitted value without an explicit message (returning `false`). It can be used to localize the prompt.
 

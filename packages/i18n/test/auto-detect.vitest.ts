@@ -169,8 +169,7 @@ describe('auto locale detection', () => {
           disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
         },
         editor: {
-          loadingMessage: () => 'Überprüfung...',
-          waitingMessage: (key) => `Drücken Sie ${key} um Ihren Editor zu öffnen.`,
+          helpLaunch: 'Editor öffnen',
           validationError: 'Sie müssen einen gültigen Wert angeben',
         },
         password: {
