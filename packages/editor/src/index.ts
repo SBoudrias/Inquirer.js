@@ -16,8 +16,6 @@ import type { PartialDeep, InquirerReadline } from '@inquirer/type';
 type EditorTheme = {
   validationFailureMode: 'keep' | 'clear';
   style: {
-    loadingMessage: () => string;
-    waitingMessage: (enterKey: string) => string;
     validationError: string;
   };
 };
@@ -25,8 +23,6 @@ type EditorTheme = {
 const editorTheme: EditorTheme = {
   validationFailureMode: 'keep',
   style: {
-    loadingMessage: () => 'Validating...',
-    waitingMessage: (enterKey) => `Press ${enterKey} to launch your preferred editor.`,
     validationError: 'You must provide a valid value',
   },
 };
@@ -126,12 +122,9 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   });
 
   const message = theme.style.message(config.message, status);
-  let helpTip = '';
-  if (status === 'loading') {
-    helpTip = theme.style.help(theme.style.loadingMessage());
-  } else if (status === 'idle') {
-    const enterKey = theme.style.key('enter');
-    helpTip = theme.style.help(theme.style.waitingMessage(enterKey));
+  let helpTip: string | undefined;
+  if (status === 'idle') {
+    helpTip = theme.style.keysHelpTip([['⏎', 'launch your editor']]);
   }
 
   let error = '';
@@ -139,5 +132,8 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     error = theme.style.error(errorMsg);
   }
 
-  return [[prefix, message, helpTip].filter(Boolean).join(' '), error];
+  return [
+    [prefix, message].filter(Boolean).join(' '),
+    [error, helpTip].filter(Boolean).join('\n'),
+  ];
 });

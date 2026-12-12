@@ -26,9 +26,7 @@ export const locale: Locale = {
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
   },
   editor: {
-    loadingMessage: () => 'Validation en cours...',
-    waitingMessage: (enterKey) =>
-      `Appuyez sur ${enterKey} pour lancer votre éditeur préféré.`,
+    helpLaunch: 'ouvrir votre éditeur',
     validationError: 'Vous devez fournir une valeur valide',
   },
   password: {

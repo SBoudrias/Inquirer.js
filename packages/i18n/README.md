@@ -125,8 +125,7 @@ const deLocale: Locale = {
     disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
   },
   editor: {
-    loadingMessage: () => 'Überprüfung...',
-    waitingMessage: (enterKey) => `Drücken Sie ${enterKey}, um Ihren Editor zu öffnen.`,
+    helpLaunch: 'Editor öffnen',
     validationError: 'Sie müssen einen gültigen Wert angeben',
   },
   password: {
