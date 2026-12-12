@@ -4,7 +4,7 @@ import type { Prompt, InquirerReadline } from '@inquirer/type';
 import MuteStream from 'mute-stream';
 import { onExit as onSignalExit } from 'signal-exit';
 import ScreenManager from './screen-manager.ts';
-import { withHooks, effectScheduler } from './hook-engine.ts';
+import { withHooks, effectScheduler, runAllCleanups } from './hook-engine.ts';
 import { AbortPromptError, CancelPromptError, ExitPromptError } from './errors.ts';
 import path from 'node:path';
 
@@ -131,10 +131,11 @@ export function createPrompt<Value, Config>(
     const promptPromise = Object.assign(
       promise
         .finally(() => {
-          cleanups.forEach((cleanup) => cleanup());
-
-          screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
-          output.end();
+          runAllCleanups(cleanups, () => {
+            cleanups.clear();
+            screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
+            output.end();
+          });
         })
         .then(() => promise),
       { cancel: () => rejectPrompt(new CancelPromptError()) },
