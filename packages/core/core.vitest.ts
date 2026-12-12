@@ -754,6 +754,72 @@ describe('createPrompt()', () => {
     expect(await getFullOutput({ raw: true })).toContain(cursorShow);
   });
 
+  it('settlement: ignores late state updates after abort and does not spawn spinner timers', async () => {
+    vi.useFakeTimers();
+
+    const renderSpy = vi.fn();
+    let triggerLoading: (() => void) | undefined;
+
+    const Prompt = (config: { message: string }) => {
+      renderSpy();
+      const [status, setStatus] = useState<'idle' | 'loading'>('idle');
+      const prefix = usePrefix({ status });
+      triggerLoading = () => setStatus('loading');
+      return `${prefix} ${config.message}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const abortController = new AbortController();
+    const { answer } = await render(
+      prompt,
+      { message: 'Question' },
+      { signal: abortController.signal },
+    );
+
+    abortController.abort();
+    await expect(answer).rejects.toThrow(AbortPromptError);
+
+    const rendersBefore = renderSpy.mock.calls.length;
+    triggerLoading?.();
+    vi.advanceTimersByTime(1000);
+
+    expect(renderSpy).toHaveBeenCalledTimes(rendersBefore);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('settlement: ignores late state updates after normal resolution', async () => {
+    vi.useFakeTimers();
+
+    const renderSpy = vi.fn();
+    let triggerLoading: (() => void) | undefined;
+
+    const Prompt = (config: { message: string }, done: (value: string) => void) => {
+      renderSpy();
+      const [status, setStatus] = useState<'idle' | 'loading' | 'done'>('idle');
+      const prefix = usePrefix({ status });
+      triggerLoading = () => setStatus('loading');
+      useKeypress((key: KeypressEvent) => {
+        if (isEnterKey(key)) {
+          setStatus('done');
+          done('ok');
+        }
+      });
+      return `${prefix} ${config.message}`;
+    };
+
+    const prompt = createPrompt(Prompt);
+    const { answer, events } = await render(prompt, { message: 'Question' });
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('ok');
+
+    const rendersBefore = renderSpy.mock.calls.length;
+    triggerLoading?.();
+    vi.advanceTimersByTime(1000);
+
+    expect(renderSpy).toHaveBeenCalledTimes(rendersBefore);
+    expect(vi.getTimerCount()).toBe(0);
+  });
   it('useEffect: only re-render once on state changes', async () => {
     const renderSpy = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {

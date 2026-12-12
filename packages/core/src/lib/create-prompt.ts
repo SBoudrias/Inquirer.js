@@ -103,30 +103,35 @@ export function createPrompt<Value, Config>(
     // then exit the store immediately so external listeners (notably
     // signal-exit's libuv Signal handles) register in the caller's async
     // context and never retain this prompt's HookStore.
-    const { clearEffects, runCycle } = withHooks(rl, (cycle) => ({
+    const { clearEffects, disposeEffects, runCycle } = withHooks(rl, (cycle) => ({
       // Clear hook effects synchronously before the prompt settles: readline
       // emits keypresses synchronously within a single data event, so a
       // microtask-deferred cleanup would let same-tick input keep driving a
       // settled prompt.
       clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
+      disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
       runCycle: AsyncResource.bind(cycle),
     }));
 
-    // The promise resolvers and effectScheduler.clearAll() are both idempotent,
+    // The promise resolvers and effectScheduler cleanups are both idempotent,
     // so repeated settlement attempts are harmless no-ops. If a hook cleanup
     // throws, the cleanup error supersedes the settlement: the answer (or
     // settlement error, e.g. AbortPromptError) is dropped in favor of
     // rejecting with the cleanup error.
-    const settlePrompt = (settle: () => void) => {
+    const settlePrompt = (settle: () => void, dispose: boolean) => {
       try {
-        clearEffects();
+        if (dispose) {
+          disposeEffects();
+        } else {
+          clearEffects();
+        }
         settle();
       } catch (error: unknown) {
         reject(error);
       }
     };
-    const resolvePrompt = (value: Value) => settlePrompt(() => resolve(value));
-    const rejectPrompt = (error: unknown) => settlePrompt(() => reject(error));
+    const resolvePrompt = (value: Value) => settlePrompt(() => resolve(value), false);
+    const rejectPrompt = (error: unknown) => settlePrompt(() => reject(error), true);
 
     const promptPromise = Object.assign(
       promise
@@ -135,6 +140,7 @@ export function createPrompt<Value, Config>(
             cleanups.clear();
             screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
             output.end();
+            disposeEffects();
           });
         })
         .then(() => promise),
