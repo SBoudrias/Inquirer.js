@@ -154,7 +154,11 @@ const expand = createPrompt(
         (choice): choice is NormalizedChoice<Value> =>
           !Separator.isSeparator(choice) && choice.key === value.toLowerCase(),
       )!;
-      return `${prefix} ${message} ${theme.style.answer(selectedChoice.name)}`;
+      return theme.style.statusLine({
+        prefix,
+        message,
+        answer: theme.style.answer(selectedChoice.name),
+      });
     }
 
     const allChoices = expanded ? choices : [...choices, helpChoice];
@@ -208,7 +212,12 @@ const expand = createPrompt(
     }
 
     return [
-      `${prefix} ${message}${shortChoices} ${value}`,
+      theme.style.statusLine({
+        prefix,
+        message,
+        defaultValue: shortChoices === '' ? undefined : shortChoices.trim(),
+        answer: value,
+      }),
       [longChoices, helpTip, error].filter(Boolean).join('\n'),
     ];
   },

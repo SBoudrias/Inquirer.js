@@ -1,5 +1,5 @@
 import { EventEmitter, PassThrough } from 'node:stream';
-import { afterEach, describe, it, expect, vi } from 'vitest';
+import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { stripVTControlCharacters } from 'node:util';
 import { setImmediate } from 'node:timers/promises';
@@ -26,6 +26,7 @@ import {
   type Status,
   type Theme,
 } from './src/index.ts';
+import { defaultTheme, type StatusLineParts } from './src/lib/theme.ts';
 import type { PartialDeep } from '@inquirer/type';
 import { cursorLeft, cursorShow, eraseLines } from '@inquirer/ansi';
 
@@ -1244,6 +1245,53 @@ describe('makeTheme()', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('done');
+  });
+
+  it('composes the main line from the named parts in order, skipping absent ones', () => {
+    const { statusLine } = defaultTheme.style;
+
+    // The canonical order, with every part present.
+    expect(
+      statusLine({
+        prefix: 'p',
+        message: 'm',
+        defaultValue: 'd',
+        answer: 'a',
+      }),
+    ).toBe('p m d a');
+
+    // Absent parts are skipped without leaving separators behind.
+    expect(statusLine({ prefix: 'p', message: 'm' })).toBe('p m');
+    expect(statusLine({ prefix: 'p', message: 'm', defaultValue: 'd' })).toBe('p m d');
+
+    // An empty-string part is rendered, not skipped: it separates the parts
+    // around it like any other part would (the default trims the trailing
+    // end of the line).
+    expect(statusLine({ prefix: 'p', message: '', defaultValue: 'd' })).toBe('p  d');
+  });
+
+  it('types StatusLineParts with every part optional', () => {
+    // The type surfaces exactly the named parts a prompt can pass.
+    expectTypeOf<StatusLineParts>().toEqualTypeOf<{
+      prefix?: string | undefined;
+      message?: string | undefined;
+      defaultValue?: string | undefined;
+      answer?: string | undefined;
+    }>();
+
+    // The slot is part of the default theme, so makeTheme() keeps it when a
+    // user theme only overrides other keys.
+    expectTypeOf(defaultTheme.style.statusLine).returns.toEqualTypeOf<string>();
+    expectTypeOf<
+      Parameters<typeof defaultTheme.style.statusLine>[0]
+    >().toEqualTypeOf<StatusLineParts>();
+
+    const theme = makeTheme({
+      style: { statusLine: () => '> line' },
+    } satisfies { style?: Partial<Theme['style']> });
+    expectTypeOf<
+      Parameters<typeof theme.style.statusLine>[0]
+    >().toEqualTypeOf<StatusLineParts>();
   });
 });
 
