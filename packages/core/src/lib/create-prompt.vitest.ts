@@ -226,3 +226,43 @@ describe('createPrompt AsyncLocalStorage isolation', () => {
     expect(observedAbortListeners).toBe(1);
   });
 });
+
+describe('createPrompt promise shape and caller filename', () => {
+  const makeOutput = () =>
+    new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+      },
+    });
+
+  it('returns a plain promise without a cancel() method', async () => {
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      useKeypress((key) => {
+        if (isEnterKey(key)) {
+          done('answered');
+        }
+      });
+      return '? ok';
+    });
+
+    const input = new MuteStream();
+    input.unmute();
+    const answer = prompt({}, { input, output: makeOutput() });
+
+    expect('cancel' in answer).toBe(false);
+
+    input.write('\r');
+    await expect(answer).resolves.toBe('answered');
+  });
+
+  it('still reports the caller filename when a prompt returns undefined', async () => {
+    // @ts-expect-error Testing invalid prompt return value at runtime.
+    const invalidPrompt = createPrompt(() => {});
+    const input = new MuteStream();
+    input.unmute();
+
+    await expect(invalidPrompt({}, { input, output: makeOutput() })).rejects.toThrow(
+      /Prompt functions must return a string\.\n\s+at .*create-prompt\.vitest\.ts/,
+    );
+  });
+});

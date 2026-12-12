@@ -18,7 +18,6 @@ import {
   isShiftKey,
   Separator,
   AbortPromptError,
-  CancelPromptError,
   ValidationError,
   HookError,
   type KeypressEvent,
@@ -498,29 +497,6 @@ describe('createPrompt()', () => {
     expect(handler).not.toHaveBeenCalled();
   });
 
-  it('useKeypress: ignores keypresses after the prompt is cancelled', async () => {
-    const handler = vi.fn();
-    const Prompt = (config: { message: string }) => {
-      useKeypress((key: KeypressEvent) => {
-        handler(key.name);
-      });
-
-      return config.message;
-    };
-
-    const prompt = createPrompt<string, { message: string }>(Prompt);
-    const { answer, events } = await render(prompt, { message: 'Question' });
-
-    // `render` types the answer as a bare promise; the runtime instance exposes
-    // the untyped `cancel()` API.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    (answer as Promise<string> & { cancel: () => void }).cancel();
-    events.keypress('down');
-
-    await expect(answer).rejects.toThrow(CancelPromptError);
-    expect(handler).not.toHaveBeenCalled();
-  });
-
   it('on already-aborted signal: runs the terminal cleanup', async () => {
     const Prompt = (config: { message: string }) => config.message;
 
@@ -536,28 +512,6 @@ describe('createPrompt()', () => {
     // closes the readline interface (screen.done() + output.end()).
     const fullOutput = await getFullOutput({ raw: true });
     expect(fullOutput).toContain(cursorShow);
-  });
-
-  it('settlement: cancels the pending initial render on cancel', async () => {
-    const Prompt = (config: { message: string }) => config.message;
-
-    const prompt = createPrompt(Prompt);
-    const input = new PassThrough();
-    const output = new PassThrough();
-
-    const answer = prompt({ message: 'Question' }, { input, output });
-
-    // The prompt settles before the deferred initial render runs.
-    // `render` types the answer as a bare promise; the runtime instance exposes
-    // the untyped `cancel()` API.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    (answer as Promise<string> & { cancel: () => void }).cancel();
-
-    await expect(answer).rejects.toThrow(CancelPromptError);
-    await setImmediate();
-    // The deferred initial render was cancelled: no keypress listeners were
-    // left attached to the input stream.
-    expect(input.listenerCount('keypress')).toBe(0);
   });
 
   it('settlement: cancels the pending initial render on abort', async () => {
@@ -580,7 +534,7 @@ describe('createPrompt()', () => {
     expect(input.listenerCount('keypress')).toBe(0);
   });
 
-  it('settlement: cancels the pending initial render on cancel with mocked timers', async () => {
+  it('settlement: cancels the pending initial render on abort with mocked timers', async () => {
     vi.useFakeTimers();
 
     const Prompt = (config: { message: string }) => config.message;
@@ -588,15 +542,16 @@ describe('createPrompt()', () => {
     const prompt = createPrompt(Prompt);
     const input = new PassThrough();
     const output = new PassThrough();
+    const abortController = new AbortController();
 
-    const answer = prompt({ message: 'Question' }, { input, output });
+    const answer = prompt(
+      { message: 'Question' },
+      { input, output, signal: abortController.signal },
+    );
 
-    // `render` types the answer as a bare promise; the runtime instance exposes
-    // the untyped `cancel()` API.
-    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-    (answer as Promise<string> & { cancel: () => void }).cancel();
+    abortController.abort();
 
-    await expect(answer).rejects.toThrow(CancelPromptError);
+    await expect(answer).rejects.toThrow(AbortPromptError);
     // `node:timers/promises` bypasses the mocked timers, so this settles the
     // real setImmediate the initial render was deferred with.
     await setImmediate();
