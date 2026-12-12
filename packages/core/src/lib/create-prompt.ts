@@ -75,7 +75,7 @@ export function createPrompt<Value, Config>(
     context = {},
   ) => {
     // Default `input` to stdin
-    const { input = process.stdin, signal } = context;
+    const { input = process.stdin, signal, keepKeypressBuffer } = context;
     const cleanups = new Set<() => void>();
 
     // Add mute capabilities to the output
@@ -245,8 +245,13 @@ export function createPrompt<Value, Config>(
       // Old-style streams (like MuteStream) have no such buffering, so the
       // render cycle starts immediately.
       //
+      // Callers that know the keystrokes buffered in their TTY are intentional
+      // type-ahead (e.g. an answer typed while a previous prompt was settling)
+      // can opt out of the flush with `context.keepKeypressBuffer`: the first
+      // render starts immediately and the buffered keys reach the prompt.
+      //
       // @see https://github.com/SBoudrias/Inquirer.js/issues/1303
-      if ('readableFlowing' in input && isTTY) {
+      if ('readableFlowing' in input && isTTY && !keepKeypressBuffer) {
         const immediate = nativeSetImmediate(startCycle);
         cleanups.add(() => nativeClearImmediate(immediate));
       } else {

@@ -780,4 +780,51 @@ describe('input prompt', () => {
       await expect(answer).resolves.toEqual(row.answer);
     });
   });
+
+  describe('type-ahead input', () => {
+    const makeTTYInput = () => {
+      const input = new PassThrough();
+      Object.defineProperty(input, 'isTTY', { value: true });
+      return input;
+    };
+    const makeOutput = () =>
+      new PassThrough({
+        write(
+          chunk: Buffer | string,
+          _encoding,
+          callback: (error?: Error | null) => void,
+        ) {
+          void chunk;
+          callback();
+        },
+      });
+
+    it('discards text typed before the prompt started by default', async () => {
+      const ttyInput = makeTTYInput();
+      ttyInput.write('Bob');
+
+      const answer = input(
+        { message: 'What is your name' },
+        { input: ttyInput, output: makeOutput() },
+      );
+      await setImmediate();
+      ttyInput.end('\r');
+
+      await expect(answer).resolves.toEqual('');
+    });
+
+    it('keeps text typed before the prompt started when keepKeypressBuffer is set', async () => {
+      const ttyInput = makeTTYInput();
+      ttyInput.write('Bob');
+
+      const answer = input(
+        { message: 'What is your name' },
+        { input: ttyInput, output: makeOutput(), keepKeypressBuffer: true },
+      );
+      await setImmediate();
+      ttyInput.end('\r');
+
+      await expect(answer).resolves.toEqual('Bob');
+    });
+  });
 });
