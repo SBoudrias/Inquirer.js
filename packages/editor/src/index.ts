@@ -122,9 +122,9 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   });
 
   const message = theme.style.message(config.message, status);
-  let helpTip = '';
+  let helpTip: string | undefined;
   if (status === 'idle') {
-    helpTip = theme.style.keysHelpTip([['⏎', 'launch your editor']]) ?? '';
+    helpTip = theme.style.keysHelpTip([['⏎', 'launch your editor']]);
   }
 
   let error = '';
