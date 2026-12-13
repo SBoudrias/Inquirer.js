@@ -2005,9 +2005,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mem-fs/ejs@npm:0.1.0":
-  version: 0.1.0
-  resolution: "@mem-fs/ejs@npm:0.1.0"
+"@mem-fs/ejs@npm:0.2.0":
+  version: 0.2.0
+  resolution: "@mem-fs/ejs@npm:0.2.0"
   dependencies:
     "@types/ejs": "npm:^3.1.5"
     ejs: "npm:^7.0.2"
@@ -2017,22 +2017,22 @@ __metadata:
   peerDependenciesMeta:
     "@types/node":
       optional: true
-  checksum: 10/cd1b5bb99c576d7ffb8f75a23fe44eeb577c6c5447e5eb4f7d1491e70797eab4b0a4d08b4dd0cba27692038dc5948709129d445a05b9dcf7d9d35027d234acdc
+  checksum: 10/412581d5a59f688f393f3f934d3ef6022c62c59ff2e6891b831342b3dd44ee3b55a88d9c44a54e8bc1f15cb360d3aee2d3f8672d9a1bc960ee67b65866588334
   languageName: node
   linkType: hard
 
-"@mem-fs/jsonc@npm:^0.1.0":
-  version: 0.1.0
-  resolution: "@mem-fs/jsonc@npm:0.1.0"
+"@mem-fs/jsonc@npm:^0.2.0":
+  version: 0.2.0
+  resolution: "@mem-fs/jsonc@npm:0.2.0"
   dependencies:
     jsonc-parser: "npm:^3.3.1"
   peerDependencies:
     "@types/node": ">=20"
-    mem-fs-editor: ">=12.2.0"
+    mem-fs-editor: ">=13.0.0"
   peerDependenciesMeta:
     "@types/node":
       optional: true
-  checksum: 10/b8a7e685fbfc3c04b0af74bdd71a422c34dd0076201a4d3bb93c47e2745abdee4b7ba3d7a6bfd24e9aa6b90980055e5e264b6519635ed891183e8f12789f3412
+  checksum: 10/2b73dd4119fc9235f880cc2dbc6dfd433c427611bfb6574e8c5692a3d1891ebb38ca903755b112f591a69b7e8b6a181b4bd8423af519f7cfcf80154b2734a369
   languageName: node
   linkType: hard
 
@@ -3517,13 +3517,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/expect@npm:^1.20.4":
-  version: 1.20.4
-  resolution: "@types/expect@npm:1.20.4"
-  checksum: 10/fa25b771c81fed431fdfe7c906ccdcb88af7aa4d06375a7798c317d8bcb2b3f78d132e358025d991ccd72083ffb743fd46e26427aa82dc69d7cdbc9b2e88ff3f
-  languageName: node
-  linkType: hard
-
 "@types/istanbul-lib-coverage@npm:*, @types/istanbul-lib-coverage@npm:^2.0.1, @types/istanbul-lib-coverage@npm:^2.0.6":
   version: 2.0.6
   resolution: "@types/istanbul-lib-coverage@npm:2.0.6"
@@ -3602,16 +3595,6 @@ __metadata:
   version: 2.0.3
   resolution: "@types/stack-utils@npm:2.0.3"
   checksum: 10/72576cc1522090fe497337c2b99d9838e320659ac57fa5560fcbdcbafcf5d0216c6b3a0a8a4ee4fdb3b1f5e3420aa4f6223ab57b82fef3578bec3206425c6cf5
-  languageName: node
-  linkType: hard
-
-"@types/vinyl@npm:^2.0.7":
-  version: 2.0.12
-  resolution: "@types/vinyl@npm:2.0.12"
-  dependencies:
-    "@types/expect": "npm:^1.20.4"
-    "@types/node": "npm:*"
-  checksum: 10/3fb407972a4f64dbb2b020bc6ca418793d66b321acb042c8712eec36cc115fc4b0e2d5eeb03efe48cda8942abd730ae13cd2fc31a2c614403e81b913a6bb38ba
   languageName: node
   linkType: hard
 
@@ -5656,13 +5639,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"first-chunk-stream@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "first-chunk-stream@npm:5.0.0"
-  checksum: 10/78454db2f34ecea32b36216b758cfec8163b8c887ed1b708aed15c857bbe1ed7cf41a166ed064ab1a4fff54496b22f8eda2ad9b9ba90f09d289f8f514d452758
-  languageName: node
-  linkType: hard
-
 "flat-cache@npm:^6.1.23":
   version: 6.1.23
   resolution: "flat-cache@npm:6.1.23"
@@ -7495,32 +7471,35 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mem-fs-editor@npm:^13.0.0":
-  version: 13.0.0
-  resolution: "mem-fs-editor@npm:13.0.0"
+"mem-fs-editor@npm:^13.1.0":
+  version: 13.1.0
+  resolution: "mem-fs-editor@npm:13.1.0"
   dependencies:
-    "@mem-fs/ejs": "npm:0.1.0"
+    "@mem-fs/ejs": "npm:0.2.0"
     debug: "npm:^4.4.3"
     deep-extend: "npm:^0.6.0"
+    mem-fs: "npm:^6.1.1"
     picomatch: "npm:^4.0.4"
     tinyglobby: "npm:^0.2.15"
     vinyl: "npm:^3.0.1"
   peerDependencies:
     "@types/node": ">=20"
-    mem-fs: ">=6.1.0"
+    "@types/vinyl": ^2.0.12
   peerDependenciesMeta:
     "@types/node":
       optional: true
-  checksum: 10/0bf7d48adc89711623bc6a0571cf8a3c04c7ed18d8aee35adb71a0c49bccc1c8c939250748ac60412c340d54690faa41e618e00c2ac6e77fde0ab851cb42db7a
+    "@types/vinyl":
+      optional: true
+  checksum: 10/382631d30c82ffc020515c8676893206c5ef4973ed587a3a84218218555fb1e2f2159c3789a25782db07ce0b93744392dc41a4a4c3b5787c16ab0941a89c64d3
   languageName: node
   linkType: hard
 
-"mem-fs@npm:^6.1.0":
-  version: 6.1.0
-  resolution: "mem-fs@npm:6.1.0"
+"mem-fs@npm:^6.1.1":
+  version: 6.1.1
+  resolution: "mem-fs@npm:6.1.1"
   dependencies:
+    strip-bom-buf: "npm:^3.0.1"
     vinyl: "npm:^3.0.1"
-    vinyl-file: "npm:^5.0.0"
   peerDependencies:
     "@types/node": ">=18"
     "@types/vinyl": ^2.0.12
@@ -7529,7 +7508,7 @@ __metadata:
       optional: true
     "@types/vinyl":
       optional: true
-  checksum: 10/3b75591d503f7690288a2eb7c38120d426a9d1e84de93e53087baf1c19ba285d1a33d9a7b4e4a8004fafac197f461c965226741aa96e69cdeaf99932b8419673
+  checksum: 10/fc7cc8b3ca83f7c31719d47ccfb646a3726a5ec6a0ce721d764a80b2c6c73f9db4fe4d9fd312556b2901ae468ec2dd0634757d599aa5972b5f415e50b9065718
   languageName: node
   linkType: hard
 
@@ -8878,13 +8857,12 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "setup-packages@workspace:tools/setup-packages"
   dependencies:
-    "@mem-fs/jsonc": "npm:^0.1.0"
+    "@mem-fs/jsonc": "npm:^0.2.0"
     "@repo/tsconfig": "workspace:*"
     "@types/semver": "npm:^7.7.1"
     clipanion: "npm:^4.0.0-rc.4"
-    jsonc-parser: "npm:^3.3.1"
-    mem-fs: "npm:^6.1.0"
-    mem-fs-editor: "npm:^13.0.0"
+    mem-fs: "npm:^6.1.1"
+    mem-fs-editor: "npm:^13.1.0"
     semver: "npm:^7.7.4"
     typanion: "npm:^3.14.0"
     type-fest: "npm:^5.5.0"
@@ -9229,22 +9207,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"strip-bom-buf@npm:^3.0.0, strip-bom-buf@npm:^3.0.1":
+"strip-bom-buf@npm:^3.0.1":
   version: 3.0.1
   resolution: "strip-bom-buf@npm:3.0.1"
   dependencies:
     is-utf8: "npm:^0.2.1"
   checksum: 10/eeee3d7bfdeec5ad901b61675145d3f0b3c5df95dfb50c3cffd0e38afa897ded90ccbd61949cf66507ec4b56d747d90cd10874b39b63affe61310c48d4f47ebf
-  languageName: node
-  linkType: hard
-
-"strip-bom-stream@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "strip-bom-stream@npm:5.0.0"
-  dependencies:
-    first-chunk-stream: "npm:^5.0.0"
-    strip-bom-buf: "npm:^3.0.0"
-  checksum: 10/ce0099e832ab1587a6dc21bac15a8aa8da612d5565e496e8e2b86d134b3a05dec5c5480ad3d17dd78eaab58417d4c3b4bf611e07121f829377b793f119a69e5b
   languageName: node
   linkType: hard
 
@@ -9971,19 +9939,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"vinyl-file@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "vinyl-file@npm:5.0.0"
-  dependencies:
-    "@types/vinyl": "npm:^2.0.7"
-    strip-bom-buf: "npm:^3.0.1"
-    strip-bom-stream: "npm:^5.0.0"
-    vinyl: "npm:^3.0.0"
-  checksum: 10/156eba602500be74e6ab920458db54dc01728699b8a3a6701b545aac5bb5e3fb8be21bcb7ba6872a87b101897bba67219ae2f91216dca1b676c5cb09cf61dcaf
-  languageName: node
-  linkType: hard
-
-"vinyl@npm:^3.0.0, vinyl@npm:^3.0.1":
+"vinyl@npm:^3.0.1":
   version: 3.0.1
   resolution: "vinyl@npm:3.0.1"
   dependencies:
