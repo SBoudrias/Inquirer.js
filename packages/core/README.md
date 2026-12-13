@@ -182,6 +182,28 @@ const todoSelect = createPrompt((config, done) => {
   // ...
 ```
 
+### Async source hook
+
+Prompts that fetch their data from an asynchronous source (an API, a database, a fuzzy search over a large list) need the same bookkeeping every time: run the fetch when the input changes, keep the previous results while a new fetch is pending, drop the results of fetches that were superseded, surface errors, and let the source cancel its work through an `AbortSignal`.
+
+`useAsyncSource` handles all of it. Pass a `source` function and the dependencies it depends on, and read the snapshot it returns:
+
+```ts
+const autocomplete = createPrompt((config, done) => {
+  const [query, setQuery] = useState('');
+
+  const { value, status, error } = useAsyncSource(
+    // Runs on mount and whenever `query` changes.
+    ({ signal }) => fetchSuggestions(config.url, query, signal),
+    [query],
+  );
+
+  // value: the latest settled results (undefined until the first fetch settles)
+  // status: 'pending' while a fetch is in flight, 'ready' or 'error' once it settled
+  // error: what the latest fetch threw or rejected with, if any
+  // ...
+```
+
 ### Rendering hooks
 
 #### Prefix / loading
