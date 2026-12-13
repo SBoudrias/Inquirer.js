@@ -874,7 +874,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@inquirer/ansi@npm:^3.0.0, @inquirer/ansi@workspace:packages/ansi":
+"@inquirer/ansi@npm:^3.0.0, @inquirer/ansi@workspace:*, @inquirer/ansi@workspace:packages/ansi":
   version: 0.0.0-use.local
   resolution: "@inquirer/ansi@workspace:packages/ansi"
   dependencies:
@@ -1105,9 +1105,14 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/i18n@workspace:packages/i18n"
   dependencies:
+    "@inquirer/ansi": "workspace:*"
     "@inquirer/core": "npm:^14.0.0"
     "@inquirer/prompts": "npm:^10.0.0"
+    "@inquirer/testing": "workspace:*"
     "@repo/tsconfig": "workspace:*"
+    "@xterm/headless": "npm:^6.0.0"
+    fast-string-width: "npm:^3.0.2"
+    fast-wrap-ansi: "npm:^0.2.0"
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
