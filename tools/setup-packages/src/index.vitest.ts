@@ -1,7 +1,7 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { parse as parseJsonc } from 'jsonc-parser';
+import { parse as parseJsonc } from '@mem-fs/jsonc';
 import { createTempDirs, writeJson } from '@repo/test-helpers';
 import { setupPackages } from './index.ts';
 import { createWorkspaceStore } from './utils/store.ts';
@@ -300,8 +300,10 @@ describe('createWorkspaceStore', () => {
     await fs.writeFile(file, '{\n  "a": 1\n}\n');
 
     const store = createWorkspaceStore(cwd);
+    // Staging values already on disk reports an empty drift (the text is
+    // byte-identical; the formatting of the two sides happens to match too).
     const staged = store.stageJSON('untracked.json', { a: 1 });
-    expect(staged).toBeUndefined();
+    expect(staged).toEqual({ kind: 'outdated', paths: [] });
 
     const modified = store.stageJSON('untracked.json', { a: 2 });
     expect(modified).toEqual({ kind: 'outdated', paths: ['a'] });
@@ -312,6 +314,19 @@ describe('createWorkspaceStore', () => {
 
     await store.commit();
     expect(await fs.readFile(file, 'utf8')).toBe('{\n  "a": 2\n}\n');
+
+    // A fresh store (the tool always creates one per run) reads the committed
+    // text from disk: staging it back drifts nowhere, and the byte-identical
+    // write is a no-op at commit (mem-fs-editor keeps the file's mtime).
+    const freshStore = createWorkspaceStore(cwd);
+    const { mtimeMs } = await fs.stat(file);
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(freshStore.stageJSON('untracked.json', { a: 2 })).toEqual({
+      kind: 'outdated',
+      paths: [],
+    });
+    await freshStore.commit();
+    expect((await fs.stat(file)).mtimeMs).toBe(mtimeMs);
 
     const missing = store.stageJSON('new.json', {});
     expect(missing).toEqual({ kind: 'missing' });

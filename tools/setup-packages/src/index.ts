@@ -26,16 +26,16 @@ export async function setupPackages({
   const store = createWorkspaceStore(cwd);
   const drift: string[] = [];
 
-  // Stage the final text of a setup file and, in check mode, report its
-  // drift: a file the rules changed is missing or outdated; an up-to-date
-  // file is left alone (not staged, so `commit()` never touches it).
+  // Stage the final text of every setup file and, in check mode, report its
+  // drift: a file the rules changed is missing or outdated. Byte-identical
+  // stages are no-ops at commit, so up-to-date files are never rewritten.
   // Ordering-insensitive value differences define drift: `yarn setup` runs
   // oxfmt after this tool, which normalizes array and key order, so a
   // differently-ordered file with the right values is not drift (write mode
   // still stages it, keeping the text normalized).
   function stageJSON(filepath: string, content: unknown) {
     const staged = store.stageJSON(filepath, content);
-    if (!staged || !check) return;
+    if (!check) return;
 
     if (staged.kind === 'missing') {
       drift.push(`${filepath} is missing`);
