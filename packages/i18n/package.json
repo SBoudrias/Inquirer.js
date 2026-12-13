@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/i18n",
-  "version": "2.1.0",
+  "version": "3.0.0",
   "description": "Internationalized Inquirer prompts - drop-in package with i18n support",
   "keywords": [
     "answer",
