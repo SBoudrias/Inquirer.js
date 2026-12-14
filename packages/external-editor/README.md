@@ -86,14 +86,13 @@ import {
 
 try {
   const editor = new ExternalEditor();
-  const text = editor.run(); // the text is also available in editor.text
+  const text = editor.run();
 
   if (editor.lastExitStatus !== 0) {
     console.log('The editor exited with a non-zero code');
   }
 
   // Do things with the text
-  editor.cleanup();
 } catch (err) {
   if (err instanceof CreateFileError) {
     console.log('Failed to create the temporary file');
@@ -172,16 +171,11 @@ setx VISUAL '"C:\Program Files\Microsoft VS Code\Code.exe" --wait'
   - `callback` (function (error?, text?))
     - `error` could be of type `ReadFileError` or `LaunchEditorError`
     - `text` (string) The contents of the file
-- `cleanup()` Removes the temporary file.
-  - Could throw `RemoveFileError`
 
 **External Editor Public Properties**
 
-- `text` (string) _readonly_ The text in the temporary file.
 - `editor.bin` (string) The editor determined from the environment.
 - `editor.args` (array) Default arguments for the bin
-- `tempFile` (string) Path to temporary file. Can be changed, but be careful as the temporary file probably already
-  exists and would need be removed manually.
 - `lastExitStatus` (number) The last exit code emitted from the editor.
 
 **Config Options**
