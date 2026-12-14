@@ -108,10 +108,18 @@ describe('usePagination', () => {
       active: 5,
       pageSize: 7,
     });
-    expect(outOfBounds.getScreen().split('\n')).toEqual(['- d', '- e', '- b', '- c']);
+    expect(outOfBounds.getScreen().split('\n')).toEqual([
+      'a2',
+      '- b',
+      '- c',
+      'c2',
+      'c3',
+      '- d',
+      '- e',
+    ]);
     outOfBounds.events.keypress('enter');
     await expect(outOfBounds.answer).resolves.toBe(
-      ['- d', '- e', '- b', '- c'].join('\n'),
+      ['a2', '- b', '- c', 'c2', 'c3', '- d', '- e'].join('\n'),
     );
   });
 });

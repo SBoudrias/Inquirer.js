@@ -372,13 +372,13 @@ describe('select() prompt pagination', () => {
         events.keypress('down');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a recipe
+              30 minutes
             Margherita Pizza
               Tomatoes, Mozzarella, Basil
               45 minutes
           ❯ Caesar Salad
               Romaine, Croutons, Parmesan
               15 minutes
-            Spaghetti Carbonara
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -386,13 +386,13 @@ describe('select() prompt pagination', () => {
         events.keypress('down');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a recipe
-            Caesar Salad
-              Romaine, Croutons, Parmesan
-              15 minutes
           ❯ Spaghetti Carbonara
               Eggs, Pecorino Romano, Pancetta
               30 minutes
             Margherita Pizza
+              Tomatoes, Mozzarella, Basil
+              45 minutes
+            Caesar Salad
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -400,13 +400,13 @@ describe('select() prompt pagination', () => {
         events.keypress('up');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a recipe
+              30 minutes
             Margherita Pizza
               Tomatoes, Mozzarella, Basil
               45 minutes
           ❯ Caesar Salad
               Romaine, Croutons, Parmesan
               15 minutes
-            Spaghetti Carbonara
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -428,13 +428,13 @@ describe('select() prompt pagination', () => {
         events.keypress('up');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a recipe
-            Caesar Salad
-              Romaine, Croutons, Parmesan
-              15 minutes
           ❯ Spaghetti Carbonara
               Eggs, Pecorino Romano, Pancetta
               30 minutes
             Margherita Pizza
+              Tomatoes, Mozzarella, Basil
+              45 minutes
+            Caesar Salad
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -495,13 +495,13 @@ describe('select() prompt pagination', () => {
         events.keypress('down');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a recipe
-              15 minutes
-           ──────────────
            ──────────────
           ❯ Spaghetti Carbonara
               Eggs, Pecorino Romano, Pancetta
               30 minutes
             Margherita Pizza
+              Tomatoes, Mozzarella, Basil
+              45 minutes
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -537,13 +537,13 @@ describe('select() prompt pagination', () => {
         events.keypress('up');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a recipe
-              15 minutes
-           ──────────────
            ──────────────
           ❯ Spaghetti Carbonara
               Eggs, Pecorino Romano, Pancetta
               30 minutes
             Margherita Pizza
+              Tomatoes, Mozzarella, Basil
+              45 minutes
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -604,13 +604,13 @@ describe('select() prompt pagination', () => {
         events.keypress('up');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a number
-            12
             1
           ❯ 2
             3
             4
             5
             6
+            7
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -618,13 +618,13 @@ describe('select() prompt pagination', () => {
         events.keypress('up');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a number
-            11
-            12
           ❯ 1
             2
             3
             4
             5
+            6
+            7
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -632,13 +632,13 @@ describe('select() prompt pagination', () => {
         events.keypress('down');
         expect(getScreen()).toMatchInlineSnapshot(`
           "? Select a number
-            12
             1
           ❯ 2
             3
             4
             5
             6
+            7
 
           ↑↓ navigate • ⏎ select"
         `);
@@ -675,13 +675,13 @@ describe('select() prompt pagination', () => {
       events.keypress('up');
       expect(getScreen()).toMatchInlineSnapshot(`
         "? Select a number
+          6
+          7
+          8
         ❯ 9
           10
           11
           12
-          1
-          2
-          3
 
         ↑↓ navigate • ⏎ select"
       `);
@@ -689,13 +689,13 @@ describe('select() prompt pagination', () => {
       events.keypress('down');
       expect(getScreen()).toMatchInlineSnapshot(`
         "? Select a number
+          6
+          7
+          8
           9
         ❯ 10
           11
           12
-          1
-          2
-          3
 
         ↑↓ navigate • ⏎ select"
       `);
