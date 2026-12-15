@@ -13,12 +13,19 @@ on:
 permissions:
   contents: read
 
-# Same rationale as main.yml: cancel superseded runs on the same PR to
-# reclaim queue capacity. This check is fast, so the saving is small, but
-# it keeps every workflow in the repo on one pattern.
+# Keep the group (it serializes duplicate triggers: a force-push often
+# fires synchronize + edited within seconds, Dependabot pushes fire twice),
+# but never cancel in progress. A canceled run leaves a red "cancelled"
+# check-run on the surviving head sha, which measured as the sole cause of
+# the 2026-11/12 "flaky commitlint" blips: 37 canceled runs in 4 weeks,
+# each with a green sibling on the same sha, several dying mid-setup-node
+# and reading as runner infra failures ("The operation was canceled",
+# "corepack not found on PATH" in the echoed script) until the canceled
+# run was rerun by hand. The job completes in ~20s, so letting duplicates
+# run out is cheaper than the blips it causes.
 concurrency:
   group: commitlint-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   commitlint:

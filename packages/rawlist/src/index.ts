@@ -266,7 +266,11 @@ export default createPrompt(
     const message = theme.style.message(config.message, status);
 
     if (status === 'done') {
-      return `${prefix} ${message} ${theme.style.answer(value)}`;
+      return theme.style.statusLine({
+        prefix,
+        message,
+        answer: theme.style.answer(value),
+      });
     }
 
     const [selectedChoice] = getSelectedChoice(value, choices);
@@ -303,7 +307,11 @@ export default createPrompt(
     }
 
     return [
-      `${prefix} ${message} ${value}`,
+      theme.style.statusLine({
+        prefix,
+        message,
+        answer: value,
+      }),
       [choicesStr, error, description].filter(Boolean).join('\n'),
     ];
   },

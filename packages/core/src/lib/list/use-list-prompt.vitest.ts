@@ -148,6 +148,116 @@ describe('useListPrompt', () => {
     await expect(answer).resolves.toBe('other1');
   });
 
+  it('keeps the cursor and live updates when a new choices batch is element-equal', async () => {
+    const batchPrompt = createPrompt<string | undefined, Record<string, never>>(
+      (_config, done) => {
+        const [batch, setBatch] = useState<ReadonlyArray<string>>([]);
+        const { active, page } = useListPrompt({
+          choices: batch,
+          pageSize: 5,
+          loop: false,
+          renderItem({ item, isActive }) {
+            if (Separator.isSeparator(item)) return '---';
+            return `${isActive ? '>' : '-'} ${item.name}`;
+          },
+        });
+
+        useKeypress((key) => {
+          if (key.name === 'a') {
+            setBatch(['first', 'target', 'last']);
+          } else if (key.name === 'e') {
+            // New array reference holding equal elements: the list store
+            // is reused (no proxy rebuild) while the cursor still resets,
+            // because the choices reference change marks a new batch.
+            setBatch(['first', 'target', 'last'].slice());
+          } else if (isDownKey(key)) {
+            active?.next().setActive();
+          } else if (key.name === 'u') {
+            active?.update({ name: 'renamed' });
+          } else if (isEnterKey(key)) {
+            done(active?.value);
+          }
+        });
+
+        return page || '(empty)';
+      },
+    );
+
+    const { answer, events, getScreen } = await render(batchPrompt, {});
+
+    expect(getScreen()).toBe('(empty)');
+
+    events.keypress('a');
+    expect(getScreen()).toBe(['> first', '- target', '- last'].join('\n'));
+
+    events.keypress('down');
+    expect(getScreen()).toBe(['- first', '> target', '- last'].join('\n'));
+
+    // Element-equal batch: the cursor resets to `first` even though the
+    // store was reused.
+    events.keypress('e');
+    expect(getScreen()).toBe(['> first', '- target', '- last'].join('\n'));
+
+    // The reused store still accepts updates.
+    events.keypress('down');
+    events.keypress('u');
+    expect(getScreen()).toBe(['- first', '> renamed', '- last'].join('\n'));
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('target');
+  });
+
+  it('rebuilds and resets the cursor when a new choices batch is not element-equal', async () => {
+    const batchPrompt = createPrompt<string | undefined, Record<string, never>>(
+      (_config, done) => {
+        const [batch, setBatch] = useState<ReadonlyArray<string>>([]);
+        const { active, page } = useListPrompt({
+          choices: batch,
+          pageSize: 5,
+          loop: false,
+          renderItem({ item, isActive }) {
+            if (Separator.isSeparator(item)) return '---';
+            return `${isActive ? '>' : '-'} ${item.name}`;
+          },
+        });
+
+        useKeypress((key) => {
+          if (key.name === 'a') {
+            setBatch(['first', 'target', 'last']);
+          } else if (key.name === 'c') {
+            // Same length, but the element at index 1 differs.
+            setBatch(['first', 'changed', 'last']);
+          } else if (key.name === 'd') {
+            // A longer batch is not element-equal either: rebuild + reset.
+            setBatch(['first', 'target', 'last', 'extra']);
+          } else if (isDownKey(key)) {
+            active?.next().setActive();
+          } else if (isEnterKey(key)) {
+            done(active?.value);
+          }
+        });
+
+        return page || '(empty)';
+      },
+    );
+
+    const { answer, events, getScreen } = await render(batchPrompt, {});
+
+    events.keypress('a');
+    events.keypress('down');
+    expect(getScreen()).toBe(['- first', '> target', '- last'].join('\n'));
+
+    events.keypress('c');
+    expect(getScreen()).toBe(['> first', '- changed', '- last'].join('\n'));
+
+    events.keypress('down');
+    events.keypress('d');
+    expect(getScreen()).toBe(['> first', '- target', '- last', '- extra'].join('\n'));
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('first');
+  });
+
   it('blocks direct choice mutation and returns isolated, cloneable data from toData()', async () => {
     const inspectPrompt = createPrompt<
       {

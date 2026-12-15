@@ -213,12 +213,13 @@ All inquirer prompts are a function taking 2 arguments. The first argument is th
 
 The context options are:
 
-| Property          | Type                    | Required | Description                                                  |
-| ----------------- | ----------------------- | -------- | ------------------------------------------------------------ |
-| input             | `NodeJS.ReadableStream` | no       | The stdin stream (defaults to `process.stdin`)               |
-| output            | `NodeJS.WritableStream` | no       | The stdout stream (defaults to `process.stdout`)             |
-| clearPromptOnDone | `boolean`               | no       | If true, we'll clear the screen after the prompt is answered |
-| signal            | `AbortSignal`           | no       | An AbortSignal to cancel prompts asynchronously              |
+| Property           | Type                    | Required | Description                                                                                                                                                                                        |
+| ------------------ | ----------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| input              | `NodeJS.ReadableStream` | no       | The stdin stream (defaults to `process.stdin`)                                                                                                                                                     |
+| output             | `NodeJS.WritableStream` | no       | The stdout stream (defaults to `process.stdout`)                                                                                                                                                   |
+| clearPromptOnDone  | `boolean`               | no       | If true, we'll clear the screen after the prompt is answered                                                                                                                                       |
+| keepKeypressBuffer | `boolean`               | no       | Keep keystrokes buffered in the TTY before the prompt started (type-ahead) instead of discarding them; only opt in if that input is known to be intentional, leftover keystrokes are usually noise |
+| signal             | `AbortSignal`           | no       | An AbortSignal to cancel prompts asynchronously                                                                                                                                                    |
 
 > [!WARNING]
 > When providing an input stream or piping `process.stdin`, it's very likely you need to call `process.stdin.setRawMode(true)`

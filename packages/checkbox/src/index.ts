@@ -249,7 +249,7 @@ export default createPrompt(
         theme.style.renderSelectedChoices(selection, allChoices),
       );
 
-      return [prefix, message, answer].filter(Boolean).join(' ');
+      return theme.style.statusLine({ prefix, message, answer });
     }
 
     const keys: [string, string][] = [
@@ -264,7 +264,7 @@ export default createPrompt(
     const helpLine = theme.style.keysHelpTip(keys);
 
     const lines = [
-      [prefix, message].filter(Boolean).join(' '),
+      theme.style.statusLine({ prefix, message }),
       page,
       ' ',
       active.description ? theme.style.description(active.description) : '',

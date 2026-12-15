@@ -38,8 +38,10 @@ describe('password prompt', () => {
     const raw = getScreen({ raw: true });
     const promptLine = stripVTControlCharacters(raw).split('\n')[0] ?? '';
     expect(promptLine).toBe('? Enter your password');
-    // One 1-indexed column for the separator space, one for the cursor itself.
-    expect(raw.endsWith(cursorTo(promptLine.length + 1))).toBe(true);
+    // The statusLine default trims the line's trailing end: with nothing typed
+    // yet, the cursor sits right after the message (the separator space
+    // between the message and the typed value appears once one is typed).
+    expect(raw.endsWith(cursorTo(promptLine.length))).toBe(true);
 
     events.type('J');
     const typedRaw = getScreen({ raw: true });

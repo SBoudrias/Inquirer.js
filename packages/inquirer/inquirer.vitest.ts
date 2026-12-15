@@ -3,6 +3,7 @@
  * Inquirer public API test
  */
 
+import { getEventListeners } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import stream from 'node:stream';
@@ -1841,6 +1842,131 @@ describe('Non-TTY checks', () => {
     input.unref();
 
     await expect(promise).resolves.toEqual({ q1: 'bar' });
+  });
+});
+
+describe('listener and subscription cleanup', () => {
+  it('cleans up process exit and abort listeners when a legacy prompt constructor throws', async () => {
+    const controller = new AbortController();
+    const localPrompt = inquirer.createPromptModule<TestQuestions>({
+      input: new stream.PassThrough(),
+      output: new stream.PassThrough(),
+      signal: controller.signal,
+    });
+
+    class ThrowingCtorPrompt {
+      constructor() {
+        throw new Error('constructor failed');
+      }
+      run() {
+        return Promise.resolve('never');
+      }
+    }
+
+    localPrompt.registerPrompt('failing', ThrowingCtorPrompt);
+
+    const exitBefore = process.listenerCount('exit');
+    const abortBefore = getEventListeners(controller.signal, 'abort').length;
+
+    await expect(
+      localPrompt([{ type: 'failing', name: 'a', message: 'Q' }]),
+    ).rejects.toThrow('constructor failed');
+
+    expect(process.listenerCount('exit')).toBe(exitBefore);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(abortBefore);
+  });
+
+  it('cleans up process exit and abort listeners when a legacy prompt run() throws synchronously', async () => {
+    const controller = new AbortController();
+    const localPrompt = inquirer.createPromptModule<TestQuestions>({
+      input: new stream.PassThrough(),
+      output: new stream.PassThrough(),
+      signal: controller.signal,
+    });
+
+    class ThrowingRunPrompt {
+      run(): Promise<string> {
+        throw new Error('sync run failed');
+      }
+    }
+
+    localPrompt.registerPrompt('failing', ThrowingRunPrompt);
+
+    const exitBefore = process.listenerCount('exit');
+    const abortBefore = getEventListeners(controller.signal, 'abort').length;
+
+    await expect(
+      localPrompt([{ type: 'failing', name: 'a', message: 'Q' }]),
+    ).rejects.toThrow('sync run failed');
+
+    expect(process.listenerCount('exit')).toBe(exitBefore);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(abortBefore);
+  });
+
+  it('cleans up module AbortSignal listeners when a prompt function throws synchronously', async () => {
+    const controller = new AbortController();
+    const localPrompt = inquirer.createPromptModule<TestQuestions>({
+      signal: controller.signal,
+    });
+
+    localPrompt.registerPrompt('failing', () => {
+      throw new Error('sync prompt failed');
+    });
+
+    const abortBefore = getEventListeners(controller.signal, 'abort').length;
+
+    await expect(
+      localPrompt([{ type: 'failing', name: 'a', message: 'Q' }]),
+    ).rejects.toThrow('sync prompt failed');
+
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(abortBefore);
+  });
+
+  it('unsubscribes from observable question sources upon synchronous and asynchronous completion', async () => {
+    const localPrompt = inquirer.createPromptModule<TestQuestions>();
+    localPrompt.registerPrompt('stub', () => Promise.resolve('ok'));
+
+    let syncUnsubscribed = 0;
+    const syncSource: Observable<Question<Answers>> = {
+      subscribe(observerOrNext) {
+        const obs =
+          typeof observerOrNext === 'function'
+            ? { next: observerOrNext }
+            : (observerOrNext ?? {});
+        obs.next?.({ type: 'stub', name: 'a', message: 'Q1' });
+        obs.complete?.();
+        return {
+          unsubscribe() {
+            syncUnsubscribed++;
+          },
+        };
+      },
+    };
+
+    await expect(localPrompt(syncSource)).resolves.toEqual({ a: 'ok' });
+    expect(syncUnsubscribed).toBe(1);
+
+    let asyncUnsubscribed = 0;
+    const asyncSource: Observable<Question<Answers>> = {
+      subscribe(observerOrNext) {
+        const obs =
+          typeof observerOrNext === 'function'
+            ? { next: observerOrNext }
+            : (observerOrNext ?? {});
+        queueMicrotask(() => {
+          obs.next?.({ type: 'stub', name: 'b', message: 'Q2' });
+          obs.complete?.();
+        });
+        return {
+          unsubscribe() {
+            asyncUnsubscribed++;
+          },
+        };
+      },
+    };
+
+    await expect(localPrompt(asyncSource)).resolves.toEqual({ b: 'ok' });
+    expect(asyncUnsubscribed).toBe(1);
   });
 });
 

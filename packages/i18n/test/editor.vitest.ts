@@ -5,10 +5,9 @@ import { screen } from '@inquirer/testing/vitest';
 import { editor } from '@inquirer/i18n/zh';
 
 describe('editor (zh)', () => {
-  it('idle state shows Chinese waiting message', async () => {
+  it('idle state shows the Chinese help legend', async () => {
     const answer = editor({ message: '请输入描述' });
-    expect(screen.getScreen()).toContain('按');
-    expect(screen.getScreen()).toContain('键启动您的首选编辑器。');
+    expect(screen.getScreen()).toContain('⏎ 启动编辑器');
 
     screen.keypress('enter');
     screen.type('内容');

@@ -332,8 +332,6 @@ export default class PromptsRunner<A extends Answers> {
       throw new Error(`Prompt for type ${question.type} not found`);
     }
 
-    let cleanupSignal: (() => void) | undefined;
-
     const promptFn: PromptFn<A> = isPromptConstructor(prompt)
       ? (q, opt) =>
           new Promise<A>((resolve, reject) => {
@@ -358,7 +356,11 @@ export default class PromptsRunner<A extends Answers> {
               process.stdout.write('\n');
             };
 
-            const onClose = () => {
+            let cleanedUp = false;
+            const cleanup = () => {
+              if (cleanedUp) return;
+              cleanedUp = true;
+              signal.removeEventListener('abort', abort);
               process.removeListener('exit', onForceClose);
               rl.removeListener('SIGINT', onForceClose);
               rl.setPrompt('');
@@ -373,28 +375,23 @@ export default class PromptsRunner<A extends Answers> {
               rl.close();
             };
 
-            // Make sure new prompt start on a newline when closing
-            process.on('exit', onForceClose);
-            rl.on('SIGINT', onForceClose);
-
-            const activePrompt = new prompt(q, rl, this.answers);
-
-            const cleanup = () => {
-              onClose();
-              cleanupSignal?.();
-            };
-
             const abort = () => {
               reject(new AbortPromptError({ cause: signal.reason }));
               cleanup();
             };
             signal.addEventListener('abort', abort);
-            cleanupSignal = () => {
-              signal.removeEventListener('abort', abort);
-              cleanupSignal = undefined;
-            };
 
-            activePrompt.run().then(resolve, reject).finally(cleanup);
+            // Make sure new prompt start on a newline when closing
+            process.on('exit', onForceClose);
+            rl.on('SIGINT', onForceClose);
+
+            try {
+              const activePrompt = new prompt(q, rl, this.answers);
+              Promise.resolve(activePrompt.run()).then(resolve, reject).finally(cleanup);
+            } catch (error: unknown) {
+              cleanup();
+              throw error;
+            }
           })
       : prompt;
 
@@ -412,15 +409,15 @@ export default class PromptsRunner<A extends Answers> {
 
     const { filter = (value) => value } = question;
     const { signal } = this.abortController;
-    return promptFn(question, { ...this.opt, signal })
-      .then(async (answer: unknown) => ({
+    try {
+      const answer: unknown = await promptFn(question, { ...this.opt, signal });
+      return {
         name: question.name,
         answer: await runAsync(filter)(answer, this.answers),
-      }))
-      .finally(() => {
-        cleanupSignal?.();
-        cleanupModuleSignal?.();
-      });
+      };
+    } finally {
+      cleanupModuleSignal?.();
+    }
   };
 
   /**

@@ -26,6 +26,7 @@ export {
   type VimNavigationParse,
   type VimNavigationState,
 } from './lib/use-vim-navigation.ts';
+export { useAsyncSource } from './lib/use-async-source.ts';
 export { makeTheme } from './lib/make-theme.ts';
 export type { Theme, Status } from './lib/theme.ts';
 export { createPrompt } from './lib/create-prompt.ts';

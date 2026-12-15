@@ -195,13 +195,15 @@ export default createPrompt(
     const helpLine = theme.style.keysHelpTip(keys);
 
     if (status === 'done') {
-      return [prefix, message, theme.style.answer(active.short)]
-        .filter(Boolean)
-        .join(' ');
+      return theme.style.statusLine({
+        prefix,
+        message,
+        answer: theme.style.answer(active.short),
+      });
     }
 
     const lines = [
-      [prefix, message].filter(Boolean).join(' '),
+      theme.style.statusLine({ prefix, message }),
       page,
       ' ',
       active.description ? theme.style.description(active.description) : '',

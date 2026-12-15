@@ -4,6 +4,48 @@ import type { Prettify } from '@inquirer/type';
 import type { Keybinding } from './key.ts';
 
 /**
+ * The named parts a prompt's main line is made of, passed to
+ * `theme.style.statusLine()`.
+ *
+ * Each value is the already-styled rendering of one element of the line. A key
+ * the prompt doesn't render is left out; an empty-string part stays (an empty
+ * string typically holds the cursor position).
+ */
+export type StatusLineParts = {
+  /**
+   * The status prefix or spinner frame, as returned by `usePrefix()`. Set by
+   * every prompt.
+   */
+  prefix?: string | undefined;
+
+  /**
+   * The styled question text, as returned by `style.message()`. Set by every
+   * prompt.
+   */
+  message?: string | undefined;
+
+  /**
+   * The styled hint of the answer submitted when the user types nothing: the
+   * `default` option (input, number), the y/n keyword hint (confirm), or the
+   * collapsed key list (expand). Absent once the prompt is done.
+   */
+  defaultValue?: string | undefined;
+
+  /**
+   * What the user has at this moment: while the prompt is active, the input
+   * being composed — the typed value (confirm, input, number, password), the
+   * pressed key (expand, rawlist), or the search query (search); once the
+   * prompt is done, the final answer as returned by `style.answer()` — the
+   * selected choice (checkbox, expand, rawlist, select, search) or the typed
+   * value (confirm, input, number, password).
+   *
+   * One part, one meaning: the user's current input, or their final answer —
+   * whichever moment the prompt is at.
+   */
+  answer?: string | undefined;
+};
+
+/**
  * Union type representing the possible statuses of a prompt.
  *
  * -   `'loading'`: The prompt is currently loading.
@@ -174,6 +216,27 @@ type DefaultTheme = {
     key: (text: string) => string;
 
     /**
+     * Renders a prompt's main line from its named parts.
+     *
+     * Each part is the already-styled rendering of one element of the line:
+     * absent parts are omitted, while an empty-string part is rendered (an
+     * empty string typically holds the cursor position).
+     *
+     * @param parts - The parts of the main line, keyed by name.
+     * @returns The rendered main line.
+     *
+     * @defaultValue
+     * ```ts
+     * (parts) =>
+     *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+     *     .filter((part) => part !== undefined)
+     *     .join(' ')
+     *     .trimEnd()
+     * ```
+     */
+    statusLine: (parts: StatusLineParts) => string;
+
+    /**
      * Renders the key-hints line (e.g. `"↑↓ navigate • ⏎ select"`): a bold
      * key followed by a dim label, joined with a dim separator.
      *
@@ -214,6 +277,11 @@ export const defaultTheme: DefaultTheme = {
     help: (text: string) => styleText('dim', text),
     highlight: (text: string) => styleText('cyan', text),
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
+    statusLine: (parts: StatusLineParts) =>
+      [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+        .filter((part) => part !== undefined)
+        .join(' ')
+        .trimEnd(),
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
         .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)

@@ -26,6 +26,7 @@ export type Context = {
   input?: NodeJS.ReadableStream;
   output?: NodeJS.WritableStream;
   clearPromptOnDone?: boolean;
+  keepKeypressBuffer?: boolean;
   signal?: AbortSignal;
 };
 
