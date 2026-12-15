@@ -365,6 +365,15 @@ describe('charsets', () => {
     expect(result).toBe(testData);
   });
 
+  it('utf8 with a few non-ASCII characters in a short text', () => {
+    const testData = 'naïve';
+    const hex = Buffer.from(testData, 'utf8').toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    const result = editor.run();
+    expect(result).toBe(testData);
+  });
+
   it('utf16', () => {
     const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
     const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
