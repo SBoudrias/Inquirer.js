@@ -986,8 +986,11 @@ __metadata:
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
+    iconv-lite: ^0.7.0
   peerDependenciesMeta:
     "@types/node":
+      optional: true
+    iconv-lite:
       optional: true
   bin:
     inquirer-demo: ./src/index.ts
@@ -1017,8 +1020,11 @@ __metadata:
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
+    iconv-lite: ^0.7.0
   peerDependenciesMeta:
     "@types/node":
+      optional: true
+    iconv-lite:
       optional: true
   languageName: unknown
   linkType: soft
@@ -1078,8 +1084,11 @@ __metadata:
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
+    iconv-lite: ^0.7.0
   peerDependenciesMeta:
     "@types/node":
+      optional: true
+    iconv-lite:
       optional: true
   languageName: unknown
   linkType: soft
@@ -1116,8 +1125,11 @@ __metadata:
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
+    iconv-lite: ^0.7.0
   peerDependenciesMeta:
     "@types/node":
+      optional: true
+    iconv-lite:
       optional: true
   languageName: unknown
   linkType: soft
@@ -1205,8 +1217,11 @@ __metadata:
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
+    iconv-lite: ^0.7.0
   peerDependenciesMeta:
     "@types/node":
+      optional: true
+    iconv-lite:
       optional: true
   languageName: unknown
   linkType: soft
@@ -6131,8 +6146,11 @@ __metadata:
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
+    iconv-lite: ^0.7.0
   peerDependenciesMeta:
     "@types/node":
+      optional: true
+    iconv-lite:
       optional: true
   languageName: unknown
   linkType: soft

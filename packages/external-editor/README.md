@@ -185,6 +185,26 @@ setx VISUAL '"C:\Program Files\Microsoft VS Code\Code.exe" --wait'
 - `mode` (number) _Optional_ Which mode to create the file with. e.g. 644
 - `dir` (string) _Optional_ Which path to store the file.
 
+## Character encodings
+
+Files edited in anything but ASCII or UTF-8 are decoded through Node's built-in
+`TextDecoder` whenever it supports the detected charset, which covers the vast
+majority of encodings (UTF-8, UTF-16, UTF-32, ISO-8859-*, windows-125x, KOI8-R,
+Shift_JIS, EUC-JP, Big5, GB18030, ISO-2022-JP, ...).
+
+`iconv-lite` is an optional peer dependency: a few charsets differ between the
+two decoders on vendor extension rows (cp949 extended Hangul in EUC-KR files,
+some Big5/GB18030 code points). When `iconv-lite` is installed, those charsets
+decode through it — byte-identical to earlier versions of this package. When it
+is not, they fall back to a best-effort `TextDecoder` decode that still gets
+the standard mappings right.
+
+Install it if you rely on legacy files using such encodings:
+
+```sh
+npm install iconv-lite
+```
+
 ## Why Synchronous?
 
 Everything is synchronous to make sure the editor has complete control of the stdin and stdout. Testing has shown

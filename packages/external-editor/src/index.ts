@@ -12,6 +12,7 @@ import os from 'node:os';
 import type { randomUUID as nodeRandomUUID } from 'node:crypto';
 import type { detect as chardetDetect } from 'chardet';
 import type iconvLite from 'iconv-lite';
+import { bestEffortDecode, decodeUtf8, nativeDecode, prefersIconv } from './charset.ts';
 import {
   CreateFileError,
   LaunchEditorError,
@@ -22,12 +23,14 @@ import { parseEditorCommand, type EditorParams } from './parse-editor-command.ts
 
 type TextDecoders = {
   detect: typeof chardetDetect;
-  iconv: typeof iconvLite;
+  iconv: typeof iconvLite | undefined;
 };
 
 // chardet, iconv-lite, and node:crypto pull ~17 modules + OpenSSL bindings and
 // are only needed when an external editor is actually launched. Load them
-// lazily so importing @inquirer/editor, @inquirer/prompts, or inquirer stays fast.
+// lazily so importing @inquirer/editor, @inquirer/prompts, or inquirer stays
+// fast. iconv-lite is an optional peer dependency: when it is not installed,
+// decodes that need it fall back to TextDecoder best-effort.
 let cachedRequire: NodeJS.Require | undefined;
 let cachedRandomUUID: typeof nodeRandomUUID | undefined;
 let cachedDecoders: TextDecoders | undefined;
@@ -53,17 +56,26 @@ function loadDecodersSync(): TextDecoders {
   const require = getRequire();
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   const { detect } = require('chardet') as { detect: typeof chardetDetect };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const iconv = require('iconv-lite') as typeof iconvLite;
+  let iconv: TextDecoders['iconv'];
+  try {
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    iconv = require('iconv-lite') as typeof iconvLite;
+  } catch {
+    // Optional peer dependency: not installed.
+    iconv = undefined;
+  }
   cachedDecoders = { detect, iconv };
   return cachedDecoders;
 }
 
 async function loadDecodersAsync(): Promise<TextDecoders> {
   if (cachedDecoders) return cachedDecoders;
-  decodersPromise ??= Promise.all([import('chardet'), import('iconv-lite')]).then(
+  decodersPromise ??= Promise.all([
+    import('chardet'),
+    import('iconv-lite').catch(() => undefined),
+  ]).then(
     ([{ detect }, iconvMod]) => {
-      cachedDecoders = { detect, iconv: iconvMod.default };
+      cachedDecoders = { detect, iconv: iconvMod?.default };
       return cachedDecoders;
     },
     (error: unknown) => {
@@ -111,12 +123,33 @@ function decodeBuffer(buffer: Buffer, { detect, iconv }: TextDecoders): string {
     encoding = 'utf8';
   }
 
-  if (!iconv.encodingExists(encoding)) {
-    // Probably a bad idea, but will at least prevent crashing
-    encoding = 'utf8';
+  // Node's built-in TextDecoder decodes most encodings byte-identically to
+  // iconv-lite, so iconv-lite (an optional peer) is only loaded for the CJK
+  // charsets where the two genuinely differ, or when a small-ICU Node build
+  // lacks a label.
+  if (iconv && prefersIconv(encoding)) {
+    if (!iconv.encodingExists(encoding)) {
+      // Probably a bad idea, but will at least prevent crashing
+      encoding = 'utf8';
+    }
+    return iconv.decode(buffer, encoding);
   }
 
-  return iconv.decode(buffer, encoding);
+  const native = nativeDecode(buffer, encoding);
+  if (native !== undefined) return native;
+
+  if (iconv) {
+    if (!iconv.encodingExists(encoding)) {
+      // Probably a bad idea, but will at least prevent crashing
+      encoding = 'utf8';
+    }
+    return iconv.decode(buffer, encoding);
+  }
+
+  // iconv-lite is not installed (optional peer): decode best-effort with
+  // TextDecoder, which only differs on vendor extension rows, and fall back
+  // to UTF-8 for the labels neither decoder supports (ISO-2022-KR/CN).
+  return bestEffortDecode(buffer, encoding) ?? decodeUtf8(buffer);
 }
 
 // The ASCII fast path: most edited answers are plain ASCII, and an all-ASCII

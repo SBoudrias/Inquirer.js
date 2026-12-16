@@ -429,6 +429,19 @@ describe('charsets', () => {
     expect(result).toBe(testData);
   });
 
+  it('EUC-KR with cp949 compound Hangul (iconv-lite path)', () => {
+    // 앉/없 need cp949 extension pairs that TextDecoder does not map; the
+    // decode must go through iconv-lite when it is installed. The text is
+    // long enough for chardet to detect EUC-KR rather than a Cyrillic
+    // single-byte charset.
+    const testData = '앉다 없다 값 삶 닭 한국어 텍스트 파일입니다';
+    const hex = Buffer.from(iconv.encode(testData, 'euc-kr')).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    const result = editor.run();
+    expect(result).toBe(testData);
+  });
+
   it('runAsync decodes empty and non-UTF-8 files lazily', async () => {
     const emptyEditor = new ExternalEditor('XXX');
     emptyEditor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, ''] };

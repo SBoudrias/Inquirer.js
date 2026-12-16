@@ -122,10 +122,14 @@
     "typescript": "^7.0.2"
   },
   "peerDependencies": {
-    "@types/node": ">=18"
+    "@types/node": ">=18",
+    "iconv-lite": "^0.7.0"
   },
   "peerDependenciesMeta": {
     "@types/node": {
+      "optional": true
+    },
+    "iconv-lite": {
       "optional": true
     }
   },
