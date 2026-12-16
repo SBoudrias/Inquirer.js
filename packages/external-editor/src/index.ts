@@ -74,8 +74,26 @@ async function loadDecodersAsync(): Promise<TextDecoders> {
   return decodersPromise;
 }
 
+const strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
+
+function isValidUtf8(buffer: Buffer): boolean {
+  try {
+    strictUtf8Decoder.decode(buffer);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 function decodeBuffer(buffer: Buffer, { detect, iconv }: TextDecoders): string {
   let encoding: string = detect(buffer) ?? 'utf8';
+
+  // Short UTF-8 texts with a few non-ASCII characters (e.g. "naïve") are
+  // sometimes guessed as a single-byte charset, which turns them into mojibake.
+  // A buffer that is well-formed UTF-8 is almost certainly UTF-8, so prefer it.
+  if (!/^utf/i.test(encoding) && !buffer.includes(0) && isValidUtf8(buffer)) {
+    encoding = 'utf8';
+  }
 
   if (!iconv.encodingExists(encoding)) {
     // Probably a bad idea, but will at least prevent crashing
