@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 // The ASCII fast path must decode all-ASCII content without ever loading
 // chardet or iconv-lite (the lazily-loaded codecs from #2509). Vitest's module
@@ -14,9 +15,10 @@ describe('ASCII fast path does not load chardet/iconv-lite', () => {
   it('run() decodes ASCII without loading the codec modules', () => {
     const testData = 'The quick brown fox jumps over the lazy dog.\n0123456789 !@#';
     const srcDir = import.meta.dirname;
+    const srcUrl = pathToFileURL(path.join(srcDir, 'index.ts')).href;
     const childScript = `
       const createRequire = (await import('node:module')).createRequire;
-      const src = await import(${JSON.stringify(path.join(srcDir, 'index.ts'))});
+      const src = await import(${JSON.stringify(srcUrl)});
       const loaded = () =>
         Object.keys(createRequire(${JSON.stringify(path.join(srcDir, 'index.ts'))}).cache)
           .filter((p) => p.includes('chardet') || p.includes('iconv-lite'));
