@@ -1189,6 +1189,33 @@ describe('search prompt', () => {
     await expect(answer).resolves.toEqual('match:a');
   });
 
+  it('picks up updated fields when source mutates and returns the same choice objects', async () => {
+    const choices: { name: string; value: string; disabled: boolean | string }[] = [
+      { name: 'Alberta', value: 'AB', disabled: false },
+      { name: 'Manitoba', value: 'MB', disabled: false },
+    ];
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      source: (term: string | undefined) => {
+        // Reuse the same choice objects, updating them for the new query.
+        for (const choice of choices) {
+          choice.disabled = term === 'x' && choice.value === 'AB' ? 'Closed' : false;
+        }
+        return choices;
+      },
+    });
+
+    expect(getScreen()).toContain('❯ Alberta');
+
+    events.type('x');
+    await nextRender();
+    expect(getScreen()).toContain('- Alberta Closed');
+    expect(getScreen()).toContain('❯ Manitoba');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('MB');
+  });
+
   it('aborts the signal passed to source when superseded, even if read lazily', async () => {
     const abortController = new AbortController();
     const capturedOpts: Array<{ signal: AbortSignal }> = [];

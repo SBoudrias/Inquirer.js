@@ -457,6 +457,19 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
     // not mistake themselves for a new batch.
     store = prevStore;
     store.source = rawChoices;
+    // The same choice object may have been mutated since the last batch
+    // (e.g. a search source that reuses its choices and flips `disabled`),
+    // so re-read every slot's data like a rebuild would.
+    for (const slot of store.slots) {
+      if (slot === undefined) continue;
+      const rawItem = rawChoices[slot.index];
+      if (Separator.isSeparator(rawItem)) continue;
+      slot.data = buildData(
+        toBaseData<Value>(rawItem),
+        isChoiceObject<Value, InputChoice>(rawItem) ? rawItem : undefined,
+        store.choiceIndexByItemIndex[slot.index]!,
+      );
+    }
   } else {
     store = buildListStore(rawChoices, ctx, buildData);
     storeRef.current = store;
