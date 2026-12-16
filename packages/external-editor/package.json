@@ -77,13 +77,8 @@
   "scripts": {
     "tsc": "tsc"
   },
-  "dependencies": {
-    "chardet": "^2.1.1",
-    "iconv-lite": "^0.7.2"
-  },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",
-    "@types/chardet": "^1.0.0",
     "@types/node": "^26.1.1",
     "typescript": "^7.0.2"
   },

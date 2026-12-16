@@ -1071,10 +1071,7 @@ __metadata:
   resolution: "@inquirer/external-editor@workspace:packages/external-editor"
   dependencies:
     "@repo/tsconfig": "workspace:*"
-    "@types/chardet": "npm:^1.0.0"
     "@types/node": "npm:^26.1.1"
-    chardet: "npm:^2.1.1"
-    iconv-lite: "npm:^0.7.2"
     typescript: "npm:^7.0.2"
   peerDependencies:
     "@types/node": ">=18"
@@ -3461,15 +3458,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/chardet@npm:^1.0.0":
-  version: 1.0.0
-  resolution: "@types/chardet@npm:1.0.0"
-  dependencies:
-    chardet: "npm:*"
-  checksum: 10/02ce0557be37fd233c6abe695d8722d822c523701bef355e7df33199296f7bb2f02322de4a1a4af9f4604b475f01da4a1b8ac4dd7e57e7532a884d3bdc745580
-  languageName: node
-  linkType: hard
-
 "@types/deep-eql@npm:*":
   version: 4.0.2
   resolution: "@types/deep-eql@npm:4.0.2"
@@ -4604,13 +4592,6 @@ __metadata:
   version: 1.0.2
   resolution: "char-regex@npm:1.0.2"
   checksum: 10/1ec5c2906adb9f84e7f6732a40baef05d7c85401b82ffcbc44b85fbd0f7a2b0c2a96f2eb9cf55cae3235dc12d4023003b88f09bcae8be9ae894f52ed746f4d48
-  languageName: node
-  linkType: hard
-
-"chardet@npm:*, chardet@npm:^2.1.1":
-  version: 2.2.0
-  resolution: "chardet@npm:2.2.0"
-  checksum: 10/78d1e5ba7bdc7db23511a194eedca805918df90a511f9c57f9cc7c1fc03702ed4ad053e485a766ace930362869269c4a731feaf460ae24bd3ed7d190cde8087d
   languageName: node
   linkType: hard
 
@@ -6020,15 +6001,6 @@ __metadata:
   dependencies:
     safer-buffer: "npm:>= 2.1.2 < 3.0.0"
   checksum: 10/24e3292dd3dadaa81d065c6f8c41b274a47098150d444b96e5f53b4638a9a71482921ea6a91a1f59bb71d9796de25e04afd05919fa64c360347ba65d3766f10f
-  languageName: node
-  linkType: hard
-
-"iconv-lite@npm:^0.7.2":
-  version: 0.7.3
-  resolution: "iconv-lite@npm:0.7.3"
-  dependencies:
-    safer-buffer: "npm:>= 2.1.2 < 3.0.0"
-  checksum: 10/b88a3f4527795c96854743bcdcdd03e0083ff5f1c072cb13d3e27c67cd276efd9a2a364922cb836538e976456f82323d645f7ea91d5bc8da1f000dc16742a0aa
   languageName: node
   linkType: hard
 

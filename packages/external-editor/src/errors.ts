@@ -24,6 +24,16 @@ export class LaunchEditorError extends Error {
   }
 }
 
+export class InvalidUtf8Error extends Error {
+  override name = 'InvalidUtf8Error';
+
+  constructor() {
+    super(
+      'The edited file is not valid UTF-8. It may have been saved in another encoding (such as UTF-16). Configure your editor to save files as UTF-8, then try again.',
+    );
+  }
+}
+
 export class ReadFileError extends Error {
   override name = 'ReadFileError';
   originalError: unknown;

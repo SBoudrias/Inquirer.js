@@ -122,6 +122,10 @@ EDITOR="emacsclient -c -a ''"
 Quotes are only special at the start of a word, and backslashes are kept as
 typed, so Windows paths need no escaping.
 
+### File encoding
+
+The edited file must be saved as UTF-8 — that is the contract. As a best effort when the editor produced another format, a file starting with a UTF-16 byte-order mark is still decoded, but that help is not guaranteed for future releases. Anything else that is not well-formed UTF-8 fails with an `InvalidUtf8Error` telling the user to re-save as UTF-8, instead of silently returning mojibake. Configure your editor to write UTF-8 — for example `vim` writes UTF-8 by default, and in VS Code check the `files.encoding` setting.
+
 ### Windows editor commands
 
 On Windows, prefer setting `$VISUAL` or `$EDITOR` to the editor executable
@@ -155,6 +159,7 @@ setx VISUAL '"C:\Program Files\Microsoft VS Code\Code.exe" --wait'
 
 - `CreateFileError` Error thrown if the temporary file could not be created.
 - `ReadFileError` Error thrown if the temporary file could not be read.
+- `InvalidUtf8Error` Error thrown if the edited file is not valid UTF-8 (saved by the editor in another encoding).
 - `RemoveFileError` Error thrown if the temporary file could not be removed during cleanup.
 - `LaunchEditorError` Error thrown if the editor could not be launched.
 
