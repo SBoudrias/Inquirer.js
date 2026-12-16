@@ -124,7 +124,7 @@ typed, so Windows paths need no escaping.
 
 ### File encoding
 
-The edited file must be saved as UTF-8. This package reads the file back with a strict UTF-8 decoder: if the editor saved it in another encoding (a legacy single-byte charset, or UTF-16), the prompt fails with an `InvalidUtf8Error` explaining how to fix it, instead of silently returning mojibake. Configure your editor to write UTF-8 — for example `vim` writes UTF-8 by default, and in VS Code check the `files.encoding` setting.
+The edited file must be saved as UTF-8. This package reads the file back with a strict UTF-8 decoder — with one exception: a file starting with a UTF-16 byte-order mark is decoded as UTF-16, since the BOM states the encoding unambiguously. Anything else (a legacy single-byte charset, or BOM-less UTF-16) fails with an `InvalidUtf8Error` explaining how to fix it, instead of silently returning mojibake. Configure your editor to write UTF-8 — for example `vim` writes UTF-8 by default, and in VS Code check the `files.encoding` setting.
 
 ### Windows editor commands
 
