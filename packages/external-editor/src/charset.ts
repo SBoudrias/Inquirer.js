@@ -3,118 +3,74 @@
 // standard encodings decode natively, and iconv-lite is only loaded when the
 // detected encoding needs it.
 //
-// TextDecoder's WHATWG tables are not always identical to iconv-lite's.
-// Every charset below was verified byte-for-byte against iconv-lite 0.7.3
-// (with Python's codecs as the tie-breaker): the single-byte charsets differ
-// only in bytes 0x80-0x9F, patched by `sbcsPatches`; UTF-8 and ISO-2022-JP
-// are exact; UTF-16/UTF-32 are decoded by small hand-rolled shims because
-// TextDecoder rejects lone surrogates and flags odd-length tails that
-// iconv-lite tolerates.
+// What ICU-based decoding cannot do is stay byte-stable across Node versions:
+// its tables change with ICU releases, so single-byte charsets decode through
+// tables embedded below (extracted from iconv-lite, verified against Python's
+// codecs) instead of TextDecoder. UTF-8 and ISO-2022-JP are spec'd by the
+// WHATWG Encoding Standard and stable, so they use TextDecoder directly.
+// UTF-16/UTF-32 are decoded by small hand-rolled shims because TextDecoder
+// rejects lone surrogates and flags odd-length tails that iconv-lite tolerates.
 //
 // Shift_JIS, EUC-JP, EUC-KR, Big5, and GB18030 genuinely diverge from
 // iconv-lite on assigned content (cp949 extended Hangul, vendor Big5 rows,
 // GB18030 PUA pairs, Shift_JIS/EUC-JP control slots), so they go through
-// iconv-lite when it is installed; without it they fall back to a
-// best-effort TextDecoder decode. All TextDecoders are constructed lazily:
-// small-ICU Node builds only support the UTF-8/UTF-16/windows-1252 subset,
-// and an unsupported label must fall back to iconv-lite rather than throw.
+// iconv-lite when it is installed; without it they fall back to a best-effort
+// TextDecoder decode.
 
-// Flat [byte, codepoint, ...] overrides where iconv-lite disagrees with
-// TextDecoder: iconv-lite decodes the ISO-8859 C1 range (0x80-0x9F) as raw
-// control characters and maps undefined windows-125x slots to U+FFFD, while
-// WHATWG maps some of those bytes to visible characters.
-const sbcsPatches: Record<string, number[]> = {
-  'iso-8859-1': [
-    0x80, 0x80, 0x82, 0x82, 0x83, 0x83, 0x84, 0x84, 0x85, 0x85, 0x86, 0x86, 0x87, 0x87,
-    0x88, 0x88, 0x89, 0x89, 0x8a, 0x8a, 0x8b, 0x8b, 0x8c, 0x8c, 0x8e, 0x8e, 0x91, 0x91,
-    0x92, 0x92, 0x93, 0x93, 0x94, 0x94, 0x95, 0x95, 0x96, 0x96, 0x97, 0x97, 0x98, 0x98,
-    0x99, 0x99, 0x9a, 0x9a, 0x9b, 0x9b, 0x9c, 0x9c, 0x9e, 0x9e, 0x9f, 0x9f,
-  ],
-  'iso-8859-9': [
-    0x80, 0x80, 0x82, 0x82, 0x83, 0x83, 0x84, 0x84, 0x85, 0x85, 0x86, 0x86, 0x87, 0x87,
-    0x88, 0x88, 0x89, 0x89, 0x8a, 0x8a, 0x8b, 0x8b, 0x8c, 0x8c, 0x91, 0x91, 0x92, 0x92,
-    0x93, 0x93, 0x94, 0x94, 0x95, 0x95, 0x96, 0x96, 0x97, 0x97, 0x98, 0x98, 0x99, 0x99,
-    0x9a, 0x9a, 0x9b, 0x9b, 0x9c, 0x9c, 0x9f, 0x9f,
-  ],
-  'windows-1250': [0x81, 0xfffd, 0x83, 0xfffd, 0x88, 0xfffd, 0x90, 0xfffd, 0x98, 0xfffd],
-  'windows-1251': [0x98, 0xfffd],
-  'windows-1252': [0x81, 0xfffd, 0x8d, 0xfffd, 0x8f, 0xfffd, 0x90, 0xfffd, 0x9d, 0xfffd],
-  'windows-1253': [
-    0x81, 0xfffd, 0x88, 0xfffd, 0x8a, 0xfffd, 0x8c, 0xfffd, 0x8d, 0xfffd, 0x8e, 0xfffd,
-    0x8f, 0xfffd, 0x90, 0xfffd, 0x98, 0xfffd, 0x9a, 0xfffd, 0x9c, 0xfffd, 0x9d, 0xfffd,
-    0x9e, 0xfffd, 0x9f, 0xfffd,
-  ],
-  'windows-1254': [
-    0x81, 0xfffd, 0x8d, 0xfffd, 0x8e, 0xfffd, 0x8f, 0xfffd, 0x90, 0xfffd, 0x9d, 0xfffd,
-    0x9e, 0xfffd,
-  ],
-  'windows-1255': [
-    0x81, 0xfffd, 0x8a, 0xfffd, 0x8c, 0xfffd, 0x8d, 0xfffd, 0x8e, 0xfffd, 0x8f, 0xfffd,
-    0x90, 0xfffd, 0x9a, 0xfffd, 0x9c, 0xfffd, 0x9d, 0xfffd, 0x9e, 0xfffd, 0x9f, 0xfffd,
-  ],
-  'windows-1257': [
-    0x81, 0xfffd, 0x83, 0xfffd, 0x88, 0xfffd, 0x8a, 0xfffd, 0x8c, 0xfffd, 0x90, 0xfffd,
-    0x98, 0xfffd, 0x9a, 0xfffd, 0x9c, 0xfffd, 0x9f, 0xfffd,
-  ],
-  'windows-1258': [
-    0x81, 0xfffd, 0x8a, 0xfffd, 0x8d, 0xfffd, 0x8e, 0xfffd, 0x8f, 0xfffd, 0x90, 0xfffd,
-    0x9a, 0xfffd, 0x9d, 0xfffd, 0x9e, 0xfffd,
-  ],
-  'windows-874': [
-    0x81, 0xfffd, 0x82, 0xfffd, 0x83, 0xfffd, 0x84, 0xfffd, 0x86, 0xfffd, 0x87, 0xfffd,
-    0x88, 0xfffd, 0x89, 0xfffd, 0x8a, 0xfffd, 0x8b, 0xfffd, 0x8c, 0xfffd, 0x8d, 0xfffd,
-    0x8e, 0xfffd, 0x8f, 0xfffd, 0x90, 0xfffd, 0x98, 0xfffd, 0x99, 0xfffd, 0x9a, 0xfffd,
-    0x9b, 0xfffd, 0x9c, 0xfffd, 0x9d, 0xfffd, 0x9e, 0xfffd, 0x9f, 0xfffd,
-  ],
+// Byte 0x80-0xFF mappings per charset (index 0 is byte 0x80), extracted from
+// iconv-lite 0.7.3. Bytes below 0x80 are ASCII in all of them. Unmapped
+// slots hold U+FFFD, matching iconv-lite.
+const sbcsTables: Record<string, string> = {
+  'iso-8859-1':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ',
+  'iso-8859-2':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f Ą˘Ł¤ĽŚ§¨ŠŞŤŹ­ŽŻ°ą˛ł´ľśˇ¸šşťź˝žżŔÁÂĂÄĹĆÇČÉĘËĚÍÎĎĐŃŇÓÔŐÖ×ŘŮÚŰÜÝŢßŕáâăäĺćçčéęëěíîďđńňóôőö÷řůúűüýţ˙',
+  'iso-8859-5':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f ЁЂЃЄЅІЇЈЉЊЋЌ­ЎЏАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюя№ёђѓєѕіїјљњћќ§ўџ',
+  'iso-8859-6':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f ���¤�������،­�������������؛���؟�ءآأؤإئابةتثجحخدذرزسشصضطظعغ�����ـفقكلمنهوىيًٌٍَُِّْ�������������',
+  'iso-8859-7':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f ‘’£€₯¦§¨©ͺ«¬­�―°±²³΄΅Ά·ΈΉΊ»Ό½ΎΏΐΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡ�ΣΤΥΦΧΨΩΪΫάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώ�',
+  'iso-8859-8':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f �¢£¤¥¦§¨©×«¬­®¯°±²³´µ¶·¸¹÷»¼½¾��������������������������������‗אבגדהוזחטיךכלםמןנסעףפץצקרשת��‎‏�',
+  'iso-8859-9':
+    '\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏĞÑÒÓÔÕÖ×ØÙÚÛÜİŞßàáâãäåæçèéêëìíîïğñòóôõö÷øùúûüışÿ',
+  'koi8-r':
+    '─│┌┐└┘├┤┬┴┼▀▄█▌▐░▒▓⌠■∙√≈≤≥ ⌡°²·÷═║╒ё╓╔╕╖╗╘╙╚╛╜╝╞╟╠╡Ё╢╣╤╥╦╧╨╩╪╫╬©юабцдефгхийклмнопярстужвьызшэщчъЮАБЦДЕФГХИЙКЛМНОПЯРСТУЖВЬЫЗШЭЩЧЪ',
+  'windows-1250':
+    '€�‚�„…†‡�‰Š‹ŚŤŽŹ�‘’“”•–—�™š›śťžź ˇ˘Ł¤Ą¦§¨©Ş«¬­®Ż°±˛ł´µ¶·¸ąş»Ľ˝ľżŔÁÂĂÄĹĆÇČÉĘËĚÍÎĎĐŃŇÓÔŐÖ×ŘŮÚŰÜÝŢßŕáâăäĺćçčéęëěíîďđńňóôőö÷řůúűüýţ˙',
+  'windows-1251':
+    'ЂЃ‚ѓ„…†‡€‰Љ‹ЊЌЋЏђ‘’“”•–—�™љ›њќћџ ЎўЈ¤Ґ¦§Ё©Є«¬­®Ї°±Ііґµ¶·ё№є»јЅѕїАБВГДЕЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯабвгдежзийклмнопрстуфхцчшщъыьэюя',
+  'windows-1252':
+    '€�‚ƒ„…†‡ˆ‰Š‹Œ�Ž��‘’“”•–—˜™š›œ�žŸ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ',
+  'windows-1253':
+    '€�‚ƒ„…†‡�‰�‹�����‘’“”•–—�™�›���� ΅Ά£¤¥¦§¨©�«¬­®―°±²³΄µ¶·ΈΉΊ»Ό½ΎΏΐΑΒΓΔΕΖΗΘΙΚΛΜΝΞΟΠΡ�ΣΤΥΦΧΨΩΪΫάέήίΰαβγδεζηθικλμνξοπρςστυφχψωϊϋόύώ�',
+  'windows-1254':
+    '€�‚ƒ„…†‡ˆ‰Š‹Œ����‘’“”•–—˜™š›œ��Ÿ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏĞÑÒÓÔÕÖ×ØÙÚÛÜİŞßàáâãäåæçèéêëìíîïğñòóôõö÷øùúûüışÿ',
+  'windows-1255':
+    '€�‚ƒ„…†‡ˆ‰�‹�����‘’“”•–—˜™�›���� ¡¢£₪¥¦§¨©×«¬­®¯°±²³´µ¶·¸¹÷»¼½¾¿ְֱֲֳִֵֶַָֹֺֻּֽ־ֿ׀ׁׂ׃װױײ׳״�������אבגדהוזחטיךכלםמןנסעףפץצקרשת��‎‏�',
+  'windows-1256':
+    '€پ‚ƒ„…†‡ˆ‰ٹ‹Œچژڈگ‘’“”•–—ک™ڑ›œ‌‍ں ،¢£¤¥¦§¨©ھ«¬­®¯°±²³´µ¶·¸¹؛»¼½¾؟ہءآأؤإئابةتثجحخدذرزسشصض×طظعغـفقكàلâمنهوçèéêëىيîïًٌٍَôُِ÷ّùْûü‎‏ے',
+  'windows-1257':
+    '€�‚�„…†‡�‰�‹�¨ˇ¸�‘’“”•–—�™�›�¯˛� �¢£¤�¦§Ø©Ŗ«¬­®Æ°±²³´µ¶·ø¹ŗ»¼½¾æĄĮĀĆÄÅĘĒČÉŹĖĢĶĪĻŠŃŅÓŌÕÖ×ŲŁŚŪÜŻŽßąįāćäåęēčéźėģķīļšńņóōõö÷ųłśūüżž˙',
+  'windows-1258':
+    '€�‚ƒ„…†‡ˆ‰�‹Œ����‘’“”•–—˜™�›œ��Ÿ ¡¢£¤¥¦§¨©ª«¬­®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂĂÄÅÆÇÈÉÊË̀ÍÎÏĐÑ̉ÓÔƠÖ×ØÙÚÛÜỮßàáâăäåæçèéêë́íîïđṇ̃óôơö÷øùúûüư₫ÿ',
+  'windows-874':
+    '€����…�����������‘’“”•–—�������� กขฃคฅฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรฤลฦวศษสหฬอฮฯะัาำิีึืฺุู����฿เแโใไๅๆ็่้๊๋์ํ๎๏๐๑๒๓๔๕๖๗๘๙๚๛����',
 };
 
-const patchMaps: Record<string, Map<number, number>> = {};
-for (const [label, pairs] of Object.entries(sbcsPatches)) {
-  const map = new Map<number, number>();
-  for (let i = 0; i < pairs.length; i += 2) {
-    map.set(pairs[i]!, pairs[i + 1]!);
-  }
-  patchMaps[label] = map;
-}
-
-// chardet's single-byte labels. Verified identical to iconv-lite outside the
-// patched bytes (windows-1256, ISO-8859-2/5/6/7/8 and KOI8-R have no patch at
-// all). Null marks labels a small-ICU build cannot decode.
-const sbcsDecoderCache: Record<string, TextDecoder | null> = {};
-
-function getSbcsDecoder(label: string): TextDecoder | null {
-  if (label in sbcsDecoderCache) return sbcsDecoderCache[label]!;
-  let decoder: TextDecoder | null;
-  try {
-    decoder = new TextDecoder(label);
-  } catch {
-    decoder = null; // small-ICU Node build: fall back to iconv-lite
-  }
-  sbcsDecoderCache[label] = decoder;
-  return decoder;
-}
+const sbcsLabels = new Set(Object.keys(sbcsTables));
 
 function decodeSbcs(buffer: Buffer, label: string): string | undefined {
-  const decoder = getSbcsDecoder(label);
-  if (!decoder) return undefined;
+  const table = sbcsTables[label];
+  if (table === undefined) return undefined;
 
-  const patch = patchMaps[label];
-  if (!patch) return decoder.decode(buffer);
-
-  // Decode runs between the patched bytes; iconv-lite's values win for them.
-  let out = '';
-  let runStart = 0;
+  const chars: string[] = [];
   for (let i = 0; i < buffer.length; i++) {
-    const patched = patch.get(buffer[i]!);
-    if (patched === undefined) continue;
-    if (i > runStart) out += decoder.decode(buffer.subarray(runStart, i));
-    out += String.fromCodePoint(patched);
-    runStart = i + 1;
+    const byte = buffer[i]!;
+    chars.push(byte < 0x80 ? String.fromCharCode(byte) : table[byte - 0x80]!);
   }
-  if (buffer.length > runStart) {
-    out += decoder.decode(buffer.subarray(runStart));
-  }
-  return out;
+  return chars.join('');
 }
 
 // ASCII per iconv-lite: bytes 0x00-0x7F map to themselves (NUL included), and
@@ -224,27 +180,6 @@ function getIso2022JpDecoder(): TextDecoder | null {
   return iso2022JpDecoder;
 }
 
-const sbcsLabels = new Set([
-  'iso-8859-1',
-  'iso-8859-2',
-  'iso-8859-5',
-  'iso-8859-6',
-  'iso-8859-7',
-  'iso-8859-8',
-  'iso-8859-9',
-  'koi8-r',
-  'windows-1250',
-  'windows-1251',
-  'windows-1252',
-  'windows-1253',
-  'windows-1254',
-  'windows-1255',
-  'windows-1256',
-  'windows-1257',
-  'windows-1258',
-  'windows-874',
-]);
-
 // chardet labels where iconv-lite and TextDecoder disagree on assigned
 // content: cp949 extended Hangul (EUC-KR), vendor Big5 rows, GB18030 PUA
 // pairs, Shift_JIS/EUC-JP control slots. With iconv-lite installed these
@@ -257,17 +192,16 @@ const iconvPreferredLabels = new Set([
   'gb18030',
 ]);
 
-// Exact native decode for every chardet label TextDecoder handles identically
-// to iconv-lite. Labels are matched case-insensitively (chardet returns
-// mixed-case labels like 'UTF-16LE' or 'Big5'). Returns undefined when
-// iconv-lite is needed: the CJK labels above, ISO-2022-KR / ISO-2022-CN
-// (which neither decoder supports), or a label a small-ICU build cannot
-// construct.
+// Exact native decode for every chardet label that decodes identically to
+// iconv-lite without ICU tables. Labels are matched case-insensitively
+// (chardet returns mixed-case labels like 'UTF-16LE' or 'Big5'). Returns
+// undefined when iconv-lite is needed: the CJK labels above, ISO-2022-KR /
+// ISO-2022-CN (which neither decoder supports), or anything unknown.
 export function nativeDecode(buffer: Buffer, encoding: string): string | undefined {
   switch (encoding.toLowerCase()) {
     case 'utf8':
-      // TextDecoder's UTF-8 matches iconv-lite exactly, including BOM
-      // stripping and invalid-sequence handling.
+      // WHATWG's UTF-8 matches iconv-lite exactly, including BOM stripping
+      // and invalid-sequence handling, and is stable across Node versions.
       return utf8Decoder.decode(buffer);
     case 'ascii':
       return decodeAscii(buffer);

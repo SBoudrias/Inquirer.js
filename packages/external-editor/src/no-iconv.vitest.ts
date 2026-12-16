@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import iconv from 'iconv-lite';
 
 // iconv-lite is an optional peer dependency. This suite verifies the decode
@@ -22,6 +23,8 @@ function runWithoutIconv(hex: string): {
   stderr: string;
 } {
   const srcDir = import.meta.dirname;
+  // import() needs a file:// URL on Windows; createRequire takes a plain path.
+  const srcUrl = pathToFileURL(path.join(srcDir, 'index.ts')).href;
   const childScript = `
     const createRequire = (await import('node:module')).createRequire;
     const require = createRequire(${JSON.stringify(path.join(srcDir, 'index.ts'))});
@@ -36,7 +39,7 @@ function runWithoutIconv(hex: string): {
       },
     });
 
-    const src = await import(${JSON.stringify(path.join(srcDir, 'index.ts'))});
+    const src = await import(${JSON.stringify(srcUrl)});
 
     const editor = new src.ExternalEditor('XXX');
     editor.editor = {
