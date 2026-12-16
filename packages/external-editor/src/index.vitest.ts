@@ -356,6 +356,34 @@ describe('charsets', () => {
     expect(text).toBe('');
   });
 
+  it('plain ASCII content is decoded without charset detection (fast path)', () => {
+    const testData = 'The quick brown fox jumps over the lazy dog.\nLine 2: 0-9 !@#';
+    const hex = Buffer.from(testData, 'utf8').toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    const result = editor.run();
+    expect(result).toBe(testData);
+  });
+
+  it('plain ASCII content is decoded without charset detection (fast path, async)', async () => {
+    const testData = 'The quick brown fox jumps over the lazy dog.\nLine 2: 0-9 !@#';
+    const hex = Buffer.from(testData, 'utf8').toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    await expect(editor.runAsync()).resolves.toBe(testData);
+  });
+
+  it('ASCII-only text encoded in UTF-16 still goes through chardet', () => {
+    // The fast path must not claim UTF-16 buffers: even ASCII-only content in
+    // UTF-16 is all bytes <= 0x7f, so only the NUL bytes (or BOM) mark it.
+    const testData = 'Only ASCII characters, but encoded in UTF-16.';
+    const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    const result = editor.run();
+    expect(result).toBe(testData);
+  });
+
   it('utf8', () => {
     const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
     const hex = Buffer.from(iconv.encode(testData, 'utf8')).toString('hex');

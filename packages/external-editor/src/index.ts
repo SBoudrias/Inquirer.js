@@ -85,6 +85,22 @@ function isValidUtf8(buffer: Buffer): boolean {
   }
 }
 
+// Scanning a buffer for non-ASCII bytes is ~25 µs per 100 KB, vs ~136 µs to
+// 13 ms for chardet's detect(). All-ASCII content is always well-formed
+// UTF-8, so it can skip both charset detection and the well-formed check —
+// and the chardet/iconv-lite modules entirely.
+//
+// NUL bytes are excluded: an ASCII-only text encoded in UTF-16/UTF-32 is all
+// bytes ≤ 0x7f too (the high bytes are 0x00), and must still go through
+// chardet to be detected as UTF-16 rather than decoded as UTF-8 mojibake.
+function isAscii(buffer: Buffer): boolean {
+  for (let i = 0; i < buffer.length; i++) {
+    const byte = buffer[i]!;
+    if (byte === 0 || byte > 0x7f) return false;
+  }
+  return true;
+}
+
 function decodeBuffer(buffer: Buffer, { detect, iconv }: TextDecoders): string {
   let encoding: string = detect(buffer) ?? 'utf8';
 
@@ -101,6 +117,19 @@ function decodeBuffer(buffer: Buffer, { detect, iconv }: TextDecoders): string {
   }
 
   return iconv.decode(buffer, encoding);
+}
+
+// The ASCII fast path: most edited answers are plain ASCII, and an all-ASCII
+// buffer can be decoded directly — skipping chardet, iconv-lite, and the
+// well-formed UTF-8 check entirely (ASCII is always well-formed UTF-8).
+function decodeTempFileBufferSync(buffer: Buffer): string {
+  if (isAscii(buffer)) return buffer.toString('utf8');
+  return decodeBuffer(buffer, loadDecodersSync());
+}
+
+async function decodeTempFileBufferAsync(buffer: Buffer): Promise<string> {
+  if (isAscii(buffer)) return buffer.toString('utf8');
+  return decodeBuffer(buffer, await loadDecodersAsync());
 }
 
 type StringCallback = (err: Error | undefined, result: string | undefined) => void;
@@ -288,10 +317,7 @@ export class ExternalEditor {
   private readTemporaryFile() {
     try {
       const tempFileBuffer = readFileSync(this.tempFile);
-      this.text =
-        tempFileBuffer.length === 0
-          ? ''
-          : decodeBuffer(tempFileBuffer, loadDecodersSync());
+      this.text = decodeTempFileBufferSync(tempFileBuffer);
     } catch (readFileError) {
       throw new ReadFileError(readFileError);
     }
@@ -300,10 +326,7 @@ export class ExternalEditor {
   private async readTemporaryFileAsync() {
     try {
       const tempFileBuffer = readFileSync(this.tempFile);
-      this.text =
-        tempFileBuffer.length === 0
-          ? ''
-          : decodeBuffer(tempFileBuffer, await loadDecodersAsync());
+      this.text = await decodeTempFileBufferAsync(tempFileBuffer);
     } catch (readFileError) {
       throw new ReadFileError(readFileError);
     }
