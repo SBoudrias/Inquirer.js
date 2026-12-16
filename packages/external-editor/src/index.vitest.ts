@@ -9,13 +9,13 @@ import {
 } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import os from 'node:os';
-import iconv from 'iconv-lite';
 import path from 'node:path';
 import {
   edit,
   editAsync,
   ExternalEditor,
   CreateFileError,
+  InvalidUtf8Error,
   LaunchEditorError,
 } from './index.ts';
 import { parseEditorCommand } from './parse-editor-command.ts';
@@ -356,7 +356,7 @@ describe('charsets', () => {
     expect(text).toBe('');
   });
 
-  it('plain ASCII content is decoded without charset detection (fast path)', () => {
+  it('plain ASCII content', () => {
     const testData = 'The quick brown fox jumps over the lazy dog.\nLine 2: 0-9 !@#';
     const hex = Buffer.from(testData, 'utf8').toString('hex');
     const editor = new ExternalEditor('XXX');
@@ -365,7 +365,7 @@ describe('charsets', () => {
     expect(result).toBe(testData);
   });
 
-  it('plain ASCII content is decoded without charset detection (fast path, async)', async () => {
+  it('plain ASCII content (async)', async () => {
     const testData = 'The quick brown fox jumps over the lazy dog.\nLine 2: 0-9 !@#';
     const hex = Buffer.from(testData, 'utf8').toString('hex');
     const editor = new ExternalEditor('XXX');
@@ -373,28 +373,8 @@ describe('charsets', () => {
     await expect(editor.runAsync()).resolves.toBe(testData);
   });
 
-  it('ASCII-only text encoded in UTF-16 still goes through chardet', () => {
-    // The fast path must not claim UTF-16 buffers: even ASCII-only content in
-    // UTF-16 is all bytes <= 0x7f, so only the NUL bytes (or BOM) mark it.
-    const testData = 'Only ASCII characters, but encoded in UTF-16.';
-    const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
-    const editor = new ExternalEditor('XXX');
-    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
-    const result = editor.run();
-    expect(result).toBe(testData);
-  });
-
   it('utf8', () => {
     const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
-    const hex = Buffer.from(iconv.encode(testData, 'utf8')).toString('hex');
-    const editor = new ExternalEditor('XXX');
-    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
-    const result = editor.run();
-    expect(result).toBe(testData);
-  });
-
-  it('utf8 with a few non-ASCII characters in a short text', () => {
-    const testData = 'naïve';
     const hex = Buffer.from(testData, 'utf8').toString('hex');
     const editor = new ExternalEditor('XXX');
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
@@ -402,42 +382,113 @@ describe('charsets', () => {
     expect(result).toBe(testData);
   });
 
-  it('utf16', () => {
+  it('utf8 with a few non-ASCII characters in a short text', () => {
+    const testData = 'naïve café';
+    const hex = Buffer.from(testData, 'utf8').toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    const result = editor.run();
+    expect(result).toBe(testData);
+  });
+
+  it('utf8 with a BOM', () => {
+    // A UTF-8 BOM must not break the decode (it is valid UTF-8).
+    const hex = Buffer.concat([
+      Buffer.from([0xef, 0xbb, 0xbf]),
+      Buffer.from('BOM header', 'utf8'),
+    ]).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    const result = editor.run();
+    expect(result).toContain('BOM header');
+  });
+
+  it('utf8 (async)', async () => {
     const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
-    const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
+    const hex = Buffer.from(testData, 'utf8').toString('hex');
     const editor = new ExternalEditor('XXX');
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
-    const result = editor.run();
-    expect(result).toBe(testData);
+    await expect(editor.runAsync()).resolves.toBe(testData);
   });
+});
 
-  it('win1252', () => {
-    const testData = 'Testing 1 2 3 ! @ #';
-    const hex = Buffer.from(iconv.encode(testData, 'win1252')).toString('hex');
+describe('non-UTF-8 content is rejected', () => {
+  it('invalid UTF-8 byte sequence (run)', () => {
+    // 0xff is never valid anywhere in UTF-8.
+    const hex = Buffer.concat([
+      Buffer.from('broken ', 'utf8'),
+      Buffer.from([0xff, 0xfe, 0xfd]),
+    ]).toString('hex');
     const editor = new ExternalEditor('XXX');
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
-    const result = editor.run();
-    expect(result).toBe(testData);
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
   });
 
-  it('Big5', () => {
-    const testData = '能 脊 胼 胯 臭 臬 舀 舐 航 舫 舨 般 芻 茫 荒 荔';
-    const hex = Buffer.from(iconv.encode(testData, 'Big5')).toString('hex');
+  it('invalid UTF-8 byte sequence (runAsync)', async () => {
+    const hex = Buffer.concat([
+      Buffer.from('broken ', 'utf8'),
+      Buffer.from([0xff, 0xfe, 0xfd]),
+    ]).toString('hex');
     const editor = new ExternalEditor('XXX');
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
-    const result = editor.run();
-    expect(result).toBe(testData);
+    await expect(editor.runAsync()).rejects.toBeInstanceOf(InvalidUtf8Error);
   });
 
-  it('runAsync decodes empty and non-UTF-8 files lazily', async () => {
-    const emptyEditor = new ExternalEditor('XXX');
-    emptyEditor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, ''] };
-    await expect(emptyEditor.runAsync()).resolves.toBe('');
+  it('invalid UTF-8 byte sequence names the fix in the message', () => {
+    const hex = Buffer.from([0xff, 0xfe, 0xfd, 0xfc]).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(/UTF-8/);
+  });
 
-    const testData = 'काचं शक्नोम्यत्तुम् । नोपहिनस्ति माम् ॥';
-    const hex = Buffer.from(iconv.encode(testData, 'utf16')).toString('hex');
-    const utf16Editor = new ExternalEditor('XXX');
-    utf16Editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
-    await expect(utf16Editor.runAsync()).resolves.toBe(testData);
+  it('a legacy single-byte charset is rejected (Latin-1 text)', () => {
+    // "naïve" saved by an editor in Latin-1: the ï is 0xef alone, which is
+    // a UTF-8 lead byte with no continuation — not well-formed UTF-8.
+    const latin1 = Buffer.from('na' + String.fromCharCode(0xef) + 've', 'latin1');
+    const hex = latin1.toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
+  });
+
+  it('ASCII text encoded in UTF-16LE is rejected', () => {
+    // "Hi" in UTF-16LE: interleaved NUL bytes mark the encoding.
+    const hex = Buffer.from([0x48, 0x00, 0x69, 0x00]).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
+  });
+
+  it('ASCII text encoded in UTF-16 (with BOM) is rejected', () => {
+    // UTF-16LE BOM + "Hi": FF FE is also not valid UTF-8, and the NULs
+    // mark it regardless.
+    const hex = Buffer.from([0xff, 0xfe, 0x48, 0x00, 0x69, 0x00]).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
+  });
+
+  it('non-ASCII text encoded in UTF-16LE is rejected', () => {
+    // Realistic UTF-16 content contains ASCII (here a space), which in UTF-16
+    // interleaves NUL bytes and marks the encoding. Only pathological UTF-16
+    // text (every code point above U+07FF, no ASCII at all) has no NUL byte
+    // — such a buffer is indistinguishable from valid UTF-8 and decodes
+    // best-effort rather than rejecting.
+    const hex = Buffer.from('का ॐ', 'utf16le').toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
+  });
+
+  it('content with an embedded NUL byte is rejected', () => {
+    // A NUL byte in a UTF-8 file means binary content, not an answer.
+    const hex = Buffer.concat([
+      Buffer.from('before', 'utf8'),
+      Buffer.from([0x00]),
+      Buffer.from('after', 'utf8'),
+    ]).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
   });
 });
