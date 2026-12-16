@@ -275,9 +275,11 @@ export default class PromptsRunner<A extends Answers> {
     let choices;
     if (Array.isArray(resolvedChoices)) {
       choices = resolvedChoices.map((choice: unknown) => {
+        // Primitive choices (the README documents numbers) keep their raw
+        // value, but the prompts render and search the name as a string.
         const choiceObj =
           typeof choice !== 'object' || choice == null
-            ? { name: choice, value: choice }
+            ? { name: String(choice), value: choice }
             : {
                 ...choice,
                 value:
