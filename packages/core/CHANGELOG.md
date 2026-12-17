@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [14.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcore%4014.0.0...%40inquirer%2Fcore%4014.0.1) (2026-12-17)
+
+### Bug Fixes
+
+- **@inquirer/core:** refresh choice data when reusing an equal batch ([#2558](https://github.com/SBoudrias/Inquirer.js/issues/2558)) ([513be1f](https://github.com/SBoudrias/Inquirer.js/commit/513be1f2184ffd90e9c72eda581593a6bb662e99))
+
 # [14.0.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcore%4013.0.0...%40inquirer%2Fcore%4014.0.0) (2026-12-13)
 
 - fix(@inquirer/core)!: remove prompt.cancel() and drop CallSite array (#2530) ([ea11759](https://github.com/SBoudrias/Inquirer.js/commit/ea1175908c747cddbdfb8de4ba7580fdded53694)), closes [#2530](https://github.com/SBoudrias/Inquirer.js/issues/2530)

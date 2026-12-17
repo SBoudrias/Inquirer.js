@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fpassword%407.0.0...%40inquirer%2Fpassword%407.0.1) (2026-12-17)
+
+**Note:** Version bump only for package @inquirer/password
+
 # [7.0.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fpassword%406.0.0...%40inquirer%2Fpassword%407.0.0) (2026-12-13)
 
 ### Features

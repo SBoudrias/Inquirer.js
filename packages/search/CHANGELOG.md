@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fsearch%406.0.0...%40inquirer%2Fsearch%406.0.1) (2026-12-17)
+
+### Bug Fixes
+
+- **@inquirer/core:** refresh choice data when reusing an equal batch ([#2558](https://github.com/SBoudrias/Inquirer.js/issues/2558)) ([513be1f](https://github.com/SBoudrias/Inquirer.js/commit/513be1f2184ffd90e9c72eda581593a6bb662e99))
+
 # [6.0.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fsearch%405.0.0...%40inquirer%2Fsearch%406.0.0) (2026-12-13)
 
 ### Features

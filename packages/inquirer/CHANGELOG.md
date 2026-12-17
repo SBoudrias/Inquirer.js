@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.0.1](https://github.com/SBoudrias/Inquirer.js/compare/inquirer%4016.0.0...inquirer%4016.0.1) (2026-12-17)
+
+### Bug Fixes
+
+- **inquirer:** stringify the names of primitive choices ([#2556](https://github.com/SBoudrias/Inquirer.js/issues/2556)) ([6ff71da](https://github.com/SBoudrias/Inquirer.js/commit/6ff71da10fadcc4a567a0d078f5826fb5b6b3728))
+
 ## [16.0.0](https://github.com/SBoudrias/Inquirer.js/compare/inquirer%4015.0.0...inquirer%4015.0.1) (2026-12-13)
 
 ### Bug Fixes

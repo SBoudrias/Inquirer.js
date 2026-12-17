@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/select",
-  "version": "7.0.0",
+  "version": "7.0.1",
   "description": "Inquirer select/list prompt",
   "keywords": [
     "answer",
@@ -74,7 +74,7 @@
   },
   "dependencies": {
     "@inquirer/ansi": "^3.0.0",
-    "@inquirer/core": "^14.0.0",
+    "@inquirer/core": "^14.0.1",
     "@inquirer/figures": "^3.0.0",
     "@inquirer/type": "^5.1.0"
   },

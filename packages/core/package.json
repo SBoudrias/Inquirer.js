@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/core",
-  "version": "14.0.0",
+  "version": "14.0.1",
   "description": "Core Inquirer prompt API",
   "keywords": [
     "answer",
