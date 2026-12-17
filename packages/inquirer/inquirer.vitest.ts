@@ -999,6 +999,46 @@ describe('promptModule(...)', () => {
     expect(answers).toEqual({ name: undefined });
   });
 
+  it('should accept numeric choices like the README documents', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'select',
+        name: 'year',
+        message: 'Year?',
+        choices: [2024, 2025, 2026],
+      },
+    ]);
+
+    await screen.next();
+    // Type-to-search compares against the choice names.
+    screen.type('x');
+    screen.keypress('down');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ year: 2025 });
+    expect(screen.getScreen()).toBe('✔ Year? 2025');
+  });
+
+  it('should render the answer of a numeric rawlist choice', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'rawlist',
+        name: 'year',
+        message: 'Year?',
+        choices: [2024, 2025, 2026],
+      },
+    ]);
+
+    await screen.next();
+    screen.type('2');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ year: 2025 });
+    expect(screen.getScreen()).toBe('✔ Year? 2025');
+  });
+
   it('should expose the Reactive interface', async () => {
     const spy = vi.fn();
 
