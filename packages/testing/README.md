@@ -203,7 +203,7 @@ The `screen` object provides:
 
 ### Mocking Third-Party Prompts
 
-All `@inquirer/*` prompts are mocked automatically. To mock a third-party or custom prompt package, use `wrapPrompt` in your own mock call:
+All `@inquirer/*` prompts are mocked automatically. Only the prompt packages installed in your project are mocked — a package that is not installed (Jest would otherwise fail to resolve it at import time) is skipped, so you only need to install the prompt packages your tests actually use. To mock a third-party or custom prompt package, use `wrapPrompt` in your own mock call:
 
 #### Vitest
 
