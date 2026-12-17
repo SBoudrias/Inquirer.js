@@ -60,9 +60,9 @@ const mockPackage = (name: string) => {
 // Mock @inquirer/prompts barrel re-exports (covers `import { input } from '@inquirer/prompts'` style).
 // Jest's module mock for individual packages doesn't propagate through barrel re-exports.
 // Only prompt functions are wrapped; other exports (like Separator) are passed through.
-const mockPromptsBarrel = () => {
+const mockPromptsBarrel = (name: string) => {
   try {
-    const actual = jest.requireActual('@inquirer/prompts');
+    const actual = jest.requireActual(name);
     return wrapActualPromptsBarrel(screenInstance, actual);
   } catch {
     return {};
@@ -72,9 +72,9 @@ const mockPromptsBarrel = () => {
 // Mock the external editor to capture typed input instead of spawning a real editor.
 // Buffers all screen.type() calls and submits on screen.keypress('enter'), matching
 // the interaction pattern of other prompts (type → enter).
-const mockEditor = () => {
+const mockEditor = (name: string) => {
   try {
-    jest.requireActual('@inquirer/external-editor');
+    jest.requireActual(name);
   } catch {
     return {};
   }
@@ -85,17 +85,20 @@ const mockEditor = () => {
   });
 };
 
-const optionalMockFactories: [name: string, factory: () => Record<string, unknown>][] = [
-  ['@inquirer/input', () => mockPackage('@inquirer/input')],
-  ['@inquirer/select', () => mockPackage('@inquirer/select')],
-  ['@inquirer/confirm', () => mockPackage('@inquirer/confirm')],
-  ['@inquirer/checkbox', () => mockPackage('@inquirer/checkbox')],
-  ['@inquirer/password', () => mockPackage('@inquirer/password')],
-  ['@inquirer/expand', () => mockPackage('@inquirer/expand')],
-  ['@inquirer/rawlist', () => mockPackage('@inquirer/rawlist')],
-  ['@inquirer/number', () => mockPackage('@inquirer/number')],
-  ['@inquirer/search', () => mockPackage('@inquirer/search')],
-  ['@inquirer/editor', () => mockPackage('@inquirer/editor')],
+const optionalMockFactories: [
+  name: string,
+  factory: (name: string) => Record<string, unknown>,
+][] = [
+  ['@inquirer/input', mockPackage],
+  ['@inquirer/select', mockPackage],
+  ['@inquirer/confirm', mockPackage],
+  ['@inquirer/checkbox', mockPackage],
+  ['@inquirer/password', mockPackage],
+  ['@inquirer/expand', mockPackage],
+  ['@inquirer/rawlist', mockPackage],
+  ['@inquirer/number', mockPackage],
+  ['@inquirer/search', mockPackage],
+  ['@inquirer/editor', mockPackage],
   ['@inquirer/prompts', mockPromptsBarrel],
   ['@inquirer/external-editor', mockEditor],
 ];
@@ -107,7 +110,7 @@ for (const [name, factory] of optionalMockFactories) {
     // Optional peer not installed (or not accessible under PnP): skip its mock.
     continue;
   }
-  jest.doMock(name, factory);
+  jest.doMock(name, () => factory(name));
 }
 
 // Re-export Screen class and KeypressEvent type for advanced use cases
