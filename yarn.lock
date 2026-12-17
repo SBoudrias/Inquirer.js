@@ -2021,9 +2021,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mem-fs/jsonc@npm:^0.2.0":
-  version: 0.2.0
-  resolution: "@mem-fs/jsonc@npm:0.2.0"
+"@mem-fs/jsonc@npm:^0.2.1":
+  version: 0.2.1
+  resolution: "@mem-fs/jsonc@npm:0.2.1"
   dependencies:
     jsonc-parser: "npm:^3.3.1"
   peerDependencies:
@@ -2032,7 +2032,7 @@ __metadata:
   peerDependenciesMeta:
     "@types/node":
       optional: true
-  checksum: 10/2b73dd4119fc9235f880cc2dbc6dfd433c427611bfb6574e8c5692a3d1891ebb38ca903755b112f591a69b7e8b6a181b4bd8423af519f7cfcf80154b2734a369
+  checksum: 10/d5b9177cde6557896cacea0579f19b958d1f5533542ace67fee2df3e18161f6e5e52d257aae445984877979992725df2d9c8cd863e33e638b47e56bce0c18192
   languageName: node
   linkType: hard
 
@@ -7471,9 +7471,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mem-fs-editor@npm:^13.1.0":
-  version: 13.1.0
-  resolution: "mem-fs-editor@npm:13.1.0"
+"mem-fs-editor@npm:^13.2.0":
+  version: 13.2.0
+  resolution: "mem-fs-editor@npm:13.2.0"
   dependencies:
     "@mem-fs/ejs": "npm:0.2.0"
     debug: "npm:^4.4.3"
@@ -7490,7 +7490,7 @@ __metadata:
       optional: true
     "@types/vinyl":
       optional: true
-  checksum: 10/382631d30c82ffc020515c8676893206c5ef4973ed587a3a84218218555fb1e2f2159c3789a25782db07ce0b93744392dc41a4a4c3b5787c16ab0941a89c64d3
+  checksum: 10/811dc9247e0bd0c59edad1a7526907785251f6066d5d7b7ad6989d8a9b25fdc9069f1addcb5c8376694f34c42670caad8da655bed31b718f43783b5a309b24b9
   languageName: node
   linkType: hard
 
@@ -8857,12 +8857,12 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "setup-packages@workspace:tools/setup-packages"
   dependencies:
-    "@mem-fs/jsonc": "npm:^0.2.0"
+    "@mem-fs/jsonc": "npm:^0.2.1"
     "@repo/tsconfig": "workspace:*"
     "@types/semver": "npm:^7.7.1"
     clipanion: "npm:^4.0.0-rc.4"
     mem-fs: "npm:^6.1.1"
-    mem-fs-editor: "npm:^13.1.0"
+    mem-fs-editor: "npm:^13.2.0"
     semver: "npm:^7.7.4"
     typanion: "npm:^3.14.0"
     type-fest: "npm:^5.5.0"
