@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   useKeypress,
+  useVimNavigation,
   usePrefix,
   makeTheme,
   isUpKey,
@@ -155,6 +156,8 @@ export default createPrompt(
     }
 
     const [errorMsg, setError] = useState<string>();
+    // Digits toggle items by number, so they are not collected as counts.
+    const parseVimMotion = useVimNavigation(keybindings, { allowCount: false });
 
     useKeypress(async (key, rl) => {
       // Checkbox handles keys directly rather than editing a line buffer;
@@ -165,6 +168,21 @@ export default createPrompt(
       }
 
       if (status !== 'idle') return;
+
+      const vimMotion = parseVimMotion(key);
+      if (vimMotion) {
+        if (vimMotion.type !== 'pending') {
+          if (errorMsg) {
+            setError(undefined);
+          }
+          const target =
+            vimMotion.type === 'first'
+              ? choices.find((choice) => choice.isSelectable())
+              : choices.findLast((choice) => choice.isSelectable());
+          target?.setActive();
+        }
+        return;
+      }
 
       if (isEnterKey(key)) {
         setStatus('loading');
@@ -238,6 +256,7 @@ export default createPrompt(
       ['↑↓', 'navigate'],
       ['space', 'select'],
     ];
+    if (keybindings.includes('vim')) keys.push(['gg/G', 'first/last']);
     if (shortcuts.all) keys.push([shortcuts.all, 'all']);
     if (shortcuts.invert) keys.push([shortcuts.invert, 'invert']);
     keys.push(['⏎', 'submit']);
