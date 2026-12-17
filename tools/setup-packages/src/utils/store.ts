@@ -1,4 +1,3 @@
-import path from 'node:path';
 import { create as createMemFs } from 'mem-fs';
 import { create as createEditor, type MemFsEditorFile } from 'mem-fs-editor';
 import { jsonc } from '@mem-fs/jsonc';
@@ -54,8 +53,7 @@ export function createWorkspaceStore(cwd = process.cwd()) {
 
     /** Files matching the glob patterns, relative to `cwd` and POSIX-style. */
     async glob(patterns: string[]): Promise<string[]> {
-      const files = await editor.globAsync(patterns);
-      return files.map((file) => path.relative(cwd, file).replaceAll(path.sep, '/'));
+      return editor.globAsync(patterns, { relative: true });
     },
 
     /** Persist every file staged so far. */

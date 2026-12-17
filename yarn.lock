@@ -1827,7 +1827,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@mem-fs/jsonc@npm:^0.2.0":
+"@mem-fs/jsonc@npm:^0.2.1":
   version: 0.2.1
   resolution: "@mem-fs/jsonc@npm:0.2.1"
   dependencies:
@@ -6765,7 +6765,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"mem-fs-editor@npm:^13.1.0":
+"mem-fs-editor@npm:^13.2.0":
   version: 13.2.0
   resolution: "mem-fs-editor@npm:13.2.0"
   dependencies:
@@ -8076,13 +8076,13 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "setup-packages@workspace:tools/setup-packages"
   dependencies:
-    "@mem-fs/jsonc": "npm:^0.2.0"
+    "@mem-fs/jsonc": "npm:^0.2.1"
     "@repo/test-helpers": "workspace:*"
     "@repo/tsconfig": "workspace:*"
     "@types/semver": "npm:^7.7.1"
     clipanion: "npm:^4.0.0-rc.4"
     mem-fs: "npm:^6.1.1"
-    mem-fs-editor: "npm:^13.1.0"
+    mem-fs-editor: "npm:^13.2.0"
     semver: "npm:^7.7.4"
     typanion: "npm:^3.14.0"
     type-fest: "npm:^6.0.3"
