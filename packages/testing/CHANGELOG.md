@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.3](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Ftesting%404.0.2...%40inquirer%2Ftesting%404.0.3) (2026-12-17)
+
+### Bug Fixes
+
+- **@inquirer/testing:** skip mocking unresolvable optional prompt packages ([#2559](https://github.com/SBoudrias/Inquirer.js/issues/2559)) ([693887a](https://github.com/SBoudrias/Inquirer.js/commit/693887a78ac00cae401e77cbee6ead74fb425528))
+
 ## [4.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Ftesting%404.0.1...%40inquirer%2Ftesting%404.0.2) (2026-12-17)
 
 **Note:** Version bump only for package @inquirer/testing
