@@ -1,26 +1,26 @@
 import path from 'node:path';
 import { subset, validRange } from 'semver';
 import type { PackageJson } from 'type-fest';
-import { fileExists } from '../utils/fs.ts';
 import { isJsonObject } from '../utils/jsonc.ts';
+import type { WorkspaceStore } from '../utils/store.ts';
 
 /**
  * Normalize the fields every workspace package shares: default structures,
  * the engines.node floor, and the root metadata mirrored on public packages.
  */
-export async function applyMetadataRules(
+export function applyMetadataRules(
   pkg: PackageJson,
   {
     rootPkg,
     dir,
-    cwd = process.cwd(),
+    store,
   }: {
     rootPkg: Pick<PackageJson, 'author' | 'license' | 'repository' | 'keywords'> & {
       engines: { node: string };
     };
     dir: string;
-    // Workspace root `dir` (a POSIX-style package path) is relative to.
-    cwd?: string;
+    // Workspace store `dir` (a POSIX-style package path) is resolved against.
+    store: WorkspaceStore;
   },
 ) {
   pkg.devDependencies ??= {};
@@ -53,7 +53,7 @@ export async function applyMetadataRules(
   pkg.publishConfig = { access: 'public' };
 
   const repoUrl = githubUrl(rootPkg.repository);
-  if (repoUrl && (await fileExists(path.resolve(cwd, dir, 'README.md')))) {
+  if (repoUrl && store.exists(path.posix.join(dir, 'README.md'))) {
     // GitHub serves `blob/HEAD` from the default branch, whatever its name.
     pkg.homepage = `${repoUrl}/blob/HEAD/${dir}/README.md`;
   }
