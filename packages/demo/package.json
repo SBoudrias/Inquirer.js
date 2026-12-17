@@ -84,7 +84,6 @@
     "@inquirer/prompts": "^10.0.1"
   },
   "devDependencies": {
-    "@inquirer/testing": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@types/node": "^26.1.1",
     "typescript": "^7.0.2"

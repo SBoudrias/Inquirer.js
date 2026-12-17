@@ -114,7 +114,6 @@
   },
   "devDependencies": {
     "@inquirer/ansi": "workspace:*",
-    "@inquirer/testing": "workspace:*",
     "@repo/tsconfig": "workspace:*",
     "@xterm/headless": "^6.0.0",
     "fast-string-width": "^3.0.2",
