@@ -39,10 +39,15 @@ export function wrapPrompt<Value, Config>(
 }
 
 // Mock individual prompt packages (covers `import input from '@inquirer/input'` style).
-// All prompt packages are optional peer dependencies, so factories silently skip
-// packages that aren't installed in the consumer's project. `__esModule` marks the
-// mock as an ES module so its `default` export resolves under Jest's CJS interop;
-// the factories stay synchronous — Jest doesn't await module factories.
+// All prompt packages are optional peer dependencies, and `jest.mock()` resolves the
+// module name when it is called — before the factory runs, so a factory try/catch
+// cannot help — which throws at import time when the consumer hasn't installed the
+// package (including under Yarn PnP, where an unprovided peer is unresolvable).
+// Instead, each mock is registered with the non-hoisted `jest.doMock()` only when
+// `require.resolve` (the same resolver Jest uses) finds the package; packages the
+// consumer doesn't have are left untouched. `__esModule` marks the mock as an ES
+// module so its `default` export resolves under Jest's CJS interop; the factories
+// stay synchronous — Jest doesn't await module factories.
 const mockPackage = (name: string) => {
   try {
     const actual = jest.requireActual(name);
@@ -52,35 +57,24 @@ const mockPackage = (name: string) => {
   }
 };
 
-jest.mock('@inquirer/input', () => mockPackage('@inquirer/input'));
-jest.mock('@inquirer/select', () => mockPackage('@inquirer/select'));
-jest.mock('@inquirer/confirm', () => mockPackage('@inquirer/confirm'));
-jest.mock('@inquirer/checkbox', () => mockPackage('@inquirer/checkbox'));
-jest.mock('@inquirer/password', () => mockPackage('@inquirer/password'));
-jest.mock('@inquirer/expand', () => mockPackage('@inquirer/expand'));
-jest.mock('@inquirer/rawlist', () => mockPackage('@inquirer/rawlist'));
-jest.mock('@inquirer/number', () => mockPackage('@inquirer/number'));
-jest.mock('@inquirer/search', () => mockPackage('@inquirer/search'));
-jest.mock('@inquirer/editor', () => mockPackage('@inquirer/editor'));
-
 // Mock @inquirer/prompts barrel re-exports (covers `import { input } from '@inquirer/prompts'` style).
 // Jest's module mock for individual packages doesn't propagate through barrel re-exports.
 // Only prompt functions are wrapped; other exports (like Separator) are passed through.
-jest.mock('@inquirer/prompts', () => {
+const mockPromptsBarrel = (name: string) => {
   try {
-    const actual = jest.requireActual('@inquirer/prompts');
+    const actual = jest.requireActual(name);
     return wrapActualPromptsBarrel(screenInstance, actual);
   } catch {
     return {};
   }
-});
+};
 
 // Mock the external editor to capture typed input instead of spawning a real editor.
 // Buffers all screen.type() calls and submits on screen.keypress('enter'), matching
 // the interaction pattern of other prompts (type → enter).
-jest.mock('@inquirer/external-editor', () => {
+const mockEditor = (name: string) => {
   try {
-    jest.requireActual('@inquirer/external-editor');
+    jest.requireActual(name);
   } catch {
     return {};
   }
@@ -89,7 +83,35 @@ jest.mock('@inquirer/external-editor', () => {
     type: () => jest.spyOn(screenInstance, 'type'),
     keypress: () => jest.spyOn(screenInstance, 'keypress'),
   });
-});
+};
+
+const optionalMockFactories: [
+  name: string,
+  factory: (name: string) => Record<string, unknown>,
+][] = [
+  ['@inquirer/input', mockPackage],
+  ['@inquirer/select', mockPackage],
+  ['@inquirer/confirm', mockPackage],
+  ['@inquirer/checkbox', mockPackage],
+  ['@inquirer/password', mockPackage],
+  ['@inquirer/expand', mockPackage],
+  ['@inquirer/rawlist', mockPackage],
+  ['@inquirer/number', mockPackage],
+  ['@inquirer/search', mockPackage],
+  ['@inquirer/editor', mockPackage],
+  ['@inquirer/prompts', mockPromptsBarrel],
+  ['@inquirer/external-editor', mockEditor],
+];
+
+for (const [name, factory] of optionalMockFactories) {
+  try {
+    require.resolve(name);
+  } catch {
+    // Optional peer not installed (or not accessible under PnP): skip its mock.
+    continue;
+  }
+  jest.doMock(name, () => factory(name));
+}
 
 // Re-export Screen class and KeypressEvent type for advanced use cases
 export { Screen, type KeypressEvent } from './screen.ts';
