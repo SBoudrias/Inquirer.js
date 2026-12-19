@@ -157,7 +157,7 @@ export default createPrompt(
     };
 
     useKeypress(async (key, rl) => {
-      if (submission.status === 'validating') {
+      if (submission.status === 'validating' || (status === 'loading' && isTabKey(key))) {
         rl.clearLine(0);
         rl.write(searchTerm);
         return;
