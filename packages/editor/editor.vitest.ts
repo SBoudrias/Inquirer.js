@@ -458,8 +458,9 @@ describe('editor prompt', () => {
       const stdin = Object.assign(new PassThrough(), { isTTY: true });
       const controller = new AbortController();
       const unhandled = withUnhandledRejections();
+      const validate = vi.fn(() => true);
       const answer = editor(
-        { message: 'Add a description' },
+        { message: 'Add a description', validate },
         { input: stdin, output: new PassThrough(), signal: controller.signal },
       );
 
@@ -476,6 +477,9 @@ describe('editor prompt', () => {
       await setImmediate();
       await setImmediate();
       expect(unhandled()).toEqual([]);
+      // The prompt settled while the editor was open, so the edited text is
+      // moot: it is not validated.
+      expect(validate).not.toHaveBeenCalled();
     },
   );
 

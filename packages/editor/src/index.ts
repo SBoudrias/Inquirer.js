@@ -78,7 +78,16 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       rl.removeListener('close', onClose);
     }
 
-    if (!rlState.closed) rl.resume();
+    if (!rlState.closed) {
+      rl.resume();
+    } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
+      // The readline closed because the prompt settled while the editor was
+      // open (aborted, or EOF on a TTY): the edited text has nowhere to go.
+      // Piped stdin ending is the other close case: the prompt stays alive
+      // and settles with the edited text on its own.
+      return;
+    }
+
     setStatus('loading');
 
     // Validation can fail two ways — the validator returning false/an error
