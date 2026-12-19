@@ -88,6 +88,29 @@ describe('search prompt', () => {
     expect(terms.at(-1)).toBe('Quebec');
   });
 
+  it.each([{ initial: ['Alberta'] }, { initial: [] }])(
+    'keeps the pending query on tab with initial results $initial',
+    async ({ initial }) => {
+      const { promise, resolve } = Promise.withResolvers<Array<string>>();
+      const source = vi.fn((term: string | undefined) => (term ? promise : initial));
+      const { answer, events, nextRender } = await render(search, {
+        message: 'Select a Canadian province',
+        source,
+      });
+
+      events.type('Que');
+      await nextRender();
+      events.keypress('tab');
+      events.type('bec');
+      expect(source).toHaveBeenLastCalledWith('Quebec', expect.anything());
+
+      resolve(['Quebec']);
+      await nextRender();
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('Quebec');
+    },
+  );
+
   // Surface the prompt status in the message text: the default theme only
   // distinguishes `loading` through the spinner prefix (delayed 300ms), while
   // these tests assert the status painted at the moment a keystroke-triggered
