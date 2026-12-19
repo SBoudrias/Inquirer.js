@@ -216,6 +216,9 @@ export default class PromptsRunner<A extends Answers> {
 
   async run(questions: PromptSession<A>, answers?: Partial<A>): Promise<A> {
     this.abortController = new AbortController();
+    const signal = this.opt.signal
+      ? AbortSignal.any([this.abortController.signal, this.opt.signal])
+      : this.abortController.signal;
     const processController = createObservableController<AnswerEvent>();
     this.process = processController.observable;
 
@@ -223,9 +226,9 @@ export default class PromptsRunner<A extends Answers> {
     this.answers = typeof answers === 'object' ? { ...answers } : {};
 
     try {
-      for await (const question of this.getQuestions(questions)) {
+      for await (const question of this.getQuestions(questions, signal)) {
         if (await this.shouldRun(question)) {
-          const answer = await this.fetchAnswer(question);
+          const answer = await this.fetchAnswer(question, signal);
           _.set(this.answers, answer.name, answer.answer);
           processController.next(answer);
         }
@@ -244,11 +247,12 @@ export default class PromptsRunner<A extends Answers> {
 
   private async *getQuestions(
     questions: PromptSession<A>,
+    signal: AbortSignal,
   ): AsyncGenerator<Question<A>, void> {
     if (isQuestionArray(questions)) {
       yield* questions;
     } else if (isObservableLike(questions)) {
-      yield* observableToAsyncIterable(questions);
+      yield* observableToAsyncIterable(questions, signal);
     } else if (isQuestionMap(questions)) {
       // Case: Called with a set of { name: question }
       for (const [name, question] of Object.entries(questions)) {
@@ -326,7 +330,7 @@ export default class PromptsRunner<A extends Answers> {
     return wrappedQuestion;
   };
 
-  private fetchAnswer = async (rawQuestion: Question<A>) => {
+  private fetchAnswer = async (rawQuestion: Question<A>, signal: AbortSignal) => {
     const question = await this.prepareQuestion(rawQuestion);
     const prompt = this.prompts[question.type];
 
@@ -397,29 +401,12 @@ export default class PromptsRunner<A extends Answers> {
           })
       : prompt;
 
-    let cleanupModuleSignal: (() => void) | undefined;
-    const { signal: moduleSignal } = this.opt;
-    if (moduleSignal?.aborted) {
-      this.abortController.abort(moduleSignal.reason);
-    } else if (moduleSignal) {
-      const abort = () => this.abortController.abort(moduleSignal.reason);
-      moduleSignal.addEventListener('abort', abort);
-      cleanupModuleSignal = () => {
-        moduleSignal.removeEventListener('abort', abort);
-      };
-    }
-
     const { filter = (value) => value } = question;
-    const { signal } = this.abortController;
-    try {
-      const answer: unknown = await promptFn(question, { ...this.opt, signal });
-      return {
-        name: question.name,
-        answer: await runAsync(filter)(answer, this.answers),
-      };
-    } finally {
-      cleanupModuleSignal?.();
-    }
+    const answer: unknown = await promptFn(question, { ...this.opt, signal });
+    return {
+      name: question.name,
+      answer: await runAsync(filter)(answer, this.answers),
+    };
   };
 
   /**
