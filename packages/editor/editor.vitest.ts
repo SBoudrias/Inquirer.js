@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ExitPromptError } from '@inquirer/core';
+import { AbortPromptError, ExitPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import { editAsync } from '@inquirer/external-editor';
 import editor from './src/index.ts';
@@ -443,6 +443,60 @@ describe('editor prompt', () => {
     await setImmediate();
     await setImmediate();
     await setImmediate();
+    expect(unhandled()).toEqual([]);
+  });
+
+  it.each([
+    ['exits', () => resolveEdit('value from editor')],
+    ['fails', () => rejectEdit(new Error('Editor crashed'))],
+  ])(
+    'keeps the process alive when aborted while the editor is open (editor %s)',
+    async (_, finish) => {
+      // An abort closes the readline while it is paused for the editor. When
+      // the editor then returns, resuming the closed readline would throw an
+      // unhandled ERR_USE_AFTER_CLOSE out of the fire-and-forget startEditor().
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const controller = new AbortController();
+      const unhandled = withUnhandledRejections();
+      const validate = vi.fn(() => true);
+      const answer = editor(
+        { message: 'Add a description', validate },
+        { input: stdin, output: new PassThrough(), signal: controller.signal },
+      );
+
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write('\r'); // Launch the editor.
+      await setImmediate();
+      expect(editAsync).toHaveBeenCalledTimes(1);
+
+      const onAbort = expect(answer).rejects.toThrow(AbortPromptError);
+      controller.abort();
+      await onAbort;
+
+      finish();
+      await setImmediate();
+      await setImmediate();
+      expect(unhandled()).toEqual([]);
+      // The prompt settled while the editor was open, so the edited text is
+      // moot: it is not validated.
+      expect(validate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('resolves when piped stdin ends while the editor is open', async () => {
+    const stdin = new PassThrough();
+    const unhandled = withUnhandledRejections();
+    const answer = editor(
+      { message: 'Add a description' },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    stdin.end('\n'); // Launch the editor, then the pipe closes the readline.
+    await setImmediate();
+    expect(editAsync).toHaveBeenCalledTimes(1);
+
+    resolveEdit('value from editor');
+    await expect(answer).resolves.toEqual('value from editor');
     expect(unhandled()).toEqual([]);
   });
 

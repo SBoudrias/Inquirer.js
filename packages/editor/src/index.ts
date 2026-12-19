@@ -55,21 +55,39 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   const prefix = usePrefix({ status, theme });
 
   async function startEditor(rl: InquirerReadline) {
+    // The readline can close while the editor is open: the prompt was aborted
+    // through its signal, or piped stdin ended. Resuming a closed readline
+    // throws ERR_USE_AFTER_CLOSE, so only resume it if it is still open.
+    const rlState = { closed: false };
+    const onClose = () => {
+      rlState.closed = true;
+    };
+    rl.on('close', onClose);
     rl.pause();
 
     let answer: string;
     try {
       answer = await editAsync(value, { postfix, ...fileProps });
     } catch (error: unknown) {
-      // Only the external editor failed here, so the readline is guaranteed
-      // to still be open (it stays paused across editAsync): resume it so the
-      // user can retry, and surface the error.
-      rl.resume();
+      // Only the external editor failed here: resume the readline so the user
+      // can retry, and surface the error.
+      if (!rlState.closed) rl.resume();
       setError(String(error));
+      return;
+    } finally {
+      rl.removeListener('close', onClose);
+    }
+
+    if (!rlState.closed) {
+      rl.resume();
+    } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
+      // The readline closed because the prompt settled while the editor was
+      // open (aborted, or EOF on a TTY): the edited text has nowhere to go.
+      // Piped stdin ending is the other close case: the prompt stays alive
+      // and settles with the edited text on its own.
       return;
     }
 
-    rl.resume();
     setStatus('loading');
 
     // Validation can fail two ways — the validator returning false/an error
