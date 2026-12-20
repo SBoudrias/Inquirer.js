@@ -227,11 +227,12 @@ type DefaultTheme = {
      *
      * @defaultValue
      * ```ts
-     * (parts) =>
-     *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+     * (parts) => {
+     *   const line = [parts.prefix, parts.message, parts.defaultValue, parts.answer]
      *     .filter((part) => part !== undefined)
-     *     .join(' ')
-     *     .trimEnd()
+     *     .join(' ');
+     *   return parts.answer ? line : line.trimEnd();
+     * }
      * ```
      */
     statusLine: (parts: StatusLineParts) => string;
@@ -277,11 +278,14 @@ export const defaultTheme: DefaultTheme = {
     help: (text: string) => styleText('dim', text),
     highlight: (text: string) => styleText('cyan', text),
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
-    statusLine: (parts: StatusLineParts) =>
-      [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+    statusLine: (parts: StatusLineParts) => {
+      const line = [parts.prefix, parts.message, parts.defaultValue, parts.answer]
         .filter((part) => part !== undefined)
-        .join(' ')
-        .trimEnd(),
+        .join(' ');
+      // A non-empty answer ends the line with what the user typed: trimming it
+      // would drop typed trailing spaces and leave the cursor short of them.
+      return parts.answer ? line : line.trimEnd();
+    },
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
         .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)

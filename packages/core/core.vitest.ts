@@ -1367,6 +1367,11 @@ describe('makeTheme()', () => {
     // around it like any other part would (the default trims the trailing
     // end of the line).
     expect(statusLine({ prefix: 'p', message: '', defaultValue: 'd' })).toBe('p  d');
+
+    // The answer is what the user typed: its trailing spaces stay, so the
+    // cursor lands after them.
+    expect(statusLine({ prefix: 'p', message: 'm', answer: 'a  ' })).toBe('p m a  ');
+    expect(statusLine({ prefix: 'p', message: 'm', answer: '' })).toBe('p m');
   });
 
   it('types StatusLineParts with every part optional', () => {
