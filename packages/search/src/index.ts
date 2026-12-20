@@ -171,8 +171,10 @@ export default createPrompt(
             setSubmission({ status: 'done', error: undefined });
             done(active.value);
           } else if (active.name === searchTerm) {
-            // The line event cleared readline's line; restore the rejected
-            // term so the user can fix it instead of retyping it.
+            // The line event cleared readline's line, unless keys pressed while
+            // validating restored it; clear first so restoring the rejected term
+            // does not duplicate it.
+            rl.clearLine(0);
             rl.write(searchTerm);
             setSubmission({
               status: 'idle',

@@ -241,6 +241,37 @@ describe('search prompt', () => {
     await expect(answer).rejects.toThrow();
   });
 
+  it('restores an exact-match query without duplicating it after validation fails despite ignored input', async () => {
+    const controller = new AbortController();
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<boolean>();
+    const source = vi.fn(getListSearch(PROVINCES));
+    const { answer, events, nextRender } = await render(
+      search,
+      {
+        message: 'Select a Canadian province',
+        initialValue: 'Alberta',
+        source,
+        validate: () => validation,
+      },
+      { signal: controller.signal },
+    );
+
+    events.keypress('enter');
+    events.type('ignored');
+    resolveValidation(false);
+    await nextRender();
+
+    events.keypress('backspace');
+    expect(source).toHaveBeenLastCalledWith('Albert', expect.anything());
+
+    events.type('ax');
+    expect(source).toHaveBeenLastCalledWith('Albertax', expect.anything());
+
+    controller.abort();
+    await expect(answer).rejects.toThrow();
+  });
+
   it('allows to search', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a Canadian province',
