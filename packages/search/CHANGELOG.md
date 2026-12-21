@@ -3,6 +3,13 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [6.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fsearch%406.0.1...%40inquirer%2Fsearch%406.0.2) (2026-12-21)
+
+### Bug Fixes
+
+- **@inquirer/search:** clear readline line before restoring rejected query ([#2565](https://github.com/SBoudrias/Inquirer.js/issues/2565)) ([dc076c8](https://github.com/SBoudrias/Inquirer.js/commit/dc076c8d7ee65e210f75ec9e4f8eef8476d4c837))
+- **@inquirer/search:** keep the query on Tab while results are pending ([#2563](https://github.com/SBoudrias/Inquirer.js/issues/2563)) ([86a61d6](https://github.com/SBoudrias/Inquirer.js/commit/86a61d6583bc697c7950ed20906314ebfa813fe4))
+
 ## [6.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fsearch%406.0.0...%40inquirer%2Fsearch%406.0.1) (2026-12-17)
 
 ### Bug Fixes

@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/editor",
-  "version": "7.0.1",
+  "version": "7.0.2",
   "description": "Inquirer multiline editor prompt",
   "keywords": [
     "answer",
@@ -73,7 +73,7 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^14.0.1",
+    "@inquirer/core": "^14.0.2",
     "@inquirer/external-editor": "^5.0.0",
     "@inquirer/type": "^5.1.0"
   },

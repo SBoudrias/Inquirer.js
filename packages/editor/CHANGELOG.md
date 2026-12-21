@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Feditor%407.0.1...%40inquirer%2Feditor%407.0.2) (2026-12-21)
+
+### Bug Fixes
+
+- **@inquirer/editor:** don't resume a closed readline after the editor exits ([#2562](https://github.com/SBoudrias/Inquirer.js/issues/2562)) ([43dc3b4](https://github.com/SBoudrias/Inquirer.js/commit/43dc3b4a70dd5ad8c850d6d73eb2d2a47e5c2d47))
+
 ## [7.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Feditor%407.0.0...%40inquirer%2Feditor%407.0.1) (2026-12-17)
 
 **Note:** Version bump only for package @inquirer/editor

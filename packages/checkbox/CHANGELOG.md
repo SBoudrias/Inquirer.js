@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcheckbox%407.0.1...%40inquirer%2Fcheckbox%407.0.2) (2026-12-21)
+
+**Note:** Version bump only for package @inquirer/checkbox
+
 ## [7.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcheckbox%407.0.0...%40inquirer%2Fcheckbox%407.0.1) (2026-12-17)
 
 **Note:** Version bump only for package @inquirer/checkbox

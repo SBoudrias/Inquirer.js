@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.0.2](https://github.com/SBoudrias/Inquirer.js/compare/inquirer%4016.0.1...inquirer%4016.0.2) (2026-12-21)
+
+### Bug Fixes
+
+- **inquirer:** abort while waiting for observable questions ([#2564](https://github.com/SBoudrias/Inquirer.js/issues/2564)) ([3928beb](https://github.com/SBoudrias/Inquirer.js/commit/3928beb77ffe63871d4b626824d15c865427798b))
+
 ## [16.0.1](https://github.com/SBoudrias/Inquirer.js/compare/inquirer%4016.0.0...inquirer%4016.0.1) (2026-12-17)
 
 ### Bug Fixes

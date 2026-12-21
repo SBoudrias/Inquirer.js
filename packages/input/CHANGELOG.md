@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Finput%407.0.1...%40inquirer%2Finput%407.0.2) (2026-12-21)
+
+### Bug Fixes
+
+- **@inquirer/core:** keep typed trailing spaces on the prompt line ([#2566](https://github.com/SBoudrias/Inquirer.js/issues/2566)) ([0b5845b](https://github.com/SBoudrias/Inquirer.js/commit/0b5845bff7239729acde8b63ccd3dd8ca3c31521))
+
 ## [7.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Finput%407.0.0...%40inquirer%2Finput%407.0.1) (2026-12-17)
 
 **Note:** Version bump only for package @inquirer/input
