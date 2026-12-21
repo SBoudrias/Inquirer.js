@@ -86,14 +86,13 @@ import {
 
 try {
   const editor = new ExternalEditor();
-  const text = editor.run(); // the text is also available in editor.text
+  const text = editor.run();
 
   if (editor.lastExitStatus !== 0) {
     console.log('The editor exited with a non-zero code');
   }
 
   // Do things with the text
-  editor.cleanup();
 } catch (err) {
   if (err instanceof CreateFileError) {
     console.log('Failed to create the temporary file');
@@ -122,6 +121,10 @@ EDITOR="emacsclient -c -a ''"
 
 Quotes are only special at the start of a word, and backslashes are kept as
 typed, so Windows paths need no escaping.
+
+### File encoding
+
+The edited file must be saved as UTF-8 — that is the contract. As a best effort when the editor produced another format, a file starting with a UTF-16 byte-order mark is still decoded, but that help is not guaranteed for future releases. Anything else that is not well-formed UTF-8 fails with an `InvalidUtf8Error` telling the user to re-save as UTF-8, instead of silently returning mojibake. Configure your editor to write UTF-8 — for example `vim` writes UTF-8 by default, and in VS Code check the `files.encoding` setting.
 
 ### Windows editor commands
 
@@ -156,6 +159,7 @@ setx VISUAL '"C:\Program Files\Microsoft VS Code\Code.exe" --wait'
 
 - `CreateFileError` Error thrown if the temporary file could not be created.
 - `ReadFileError` Error thrown if the temporary file could not be read.
+- `InvalidUtf8Error` Error thrown if the edited file is not valid UTF-8 (saved by the editor in another encoding).
 - `RemoveFileError` Error thrown if the temporary file could not be removed during cleanup.
 - `LaunchEditorError` Error thrown if the editor could not be launched.
 
@@ -172,16 +176,11 @@ setx VISUAL '"C:\Program Files\Microsoft VS Code\Code.exe" --wait'
   - `callback` (function (error?, text?))
     - `error` could be of type `ReadFileError` or `LaunchEditorError`
     - `text` (string) The contents of the file
-- `cleanup()` Removes the temporary file.
-  - Could throw `RemoveFileError`
 
 **External Editor Public Properties**
 
-- `text` (string) _readonly_ The text in the temporary file.
 - `editor.bin` (string) The editor determined from the environment.
 - `editor.args` (array) Default arguments for the bin
-- `tempFile` (string) Path to temporary file. Can be changed, but be careful as the temporary file probably already
-  exists and would need be removed manually.
 - `lastExitStatus` (number) The last exit code emitted from the editor.
 
 **Config Options**

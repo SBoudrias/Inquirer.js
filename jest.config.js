@@ -1,7 +1,8 @@
 // Jest runs the *.jest.ts suites (the vitest suites are *.vitest.ts —
 // see CONTRIBUTING.md). Tests run through SWC emitting CommonJS: the Jest
-// adapter (@inquirer/testing/jest) uses jest.mock() hoisting, which only
-// exists for CommonJS modules.
+// adapter (@inquirer/testing/jest) mocks prompts with jest.doMock(), which
+// only intercepts CommonJS require() — native ESM imports bypass the mock
+// registry.
 /** @type {import('jest').Config} */
 export default {
   testMatch: ['<rootDir>/packages/**/*.jest.ts'],

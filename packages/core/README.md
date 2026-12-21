@@ -182,6 +182,28 @@ const todoSelect = createPrompt((config, done) => {
   // ...
 ```
 
+### Async source hook
+
+Prompts that fetch their data from an asynchronous source (an API, a database, a fuzzy search over a large list) need the same bookkeeping every time: run the fetch when the input changes, keep the previous results while a new fetch is pending, drop the results of fetches that were superseded, surface errors, and let the source cancel its work through an `AbortSignal`.
+
+`useAsyncSource` handles all of it. Pass a `source` function and the dependencies it depends on, and read the snapshot it returns:
+
+```ts
+const autocomplete = createPrompt((config, done) => {
+  const [query, setQuery] = useState('');
+
+  const { value, status, error } = useAsyncSource(
+    // Runs on mount and whenever `query` changes.
+    ({ signal }) => fetchSuggestions(config.url, query, signal),
+    [query],
+  );
+
+  // value: the latest settled results (undefined until the first fetch settles)
+  // status: 'pending' while a fetch is in flight, 'ready' or 'error' once it settled
+  // error: what the latest fetch threw or rejected with, if any
+  // ...
+```
+
 ### Rendering hooks
 
 #### Prefix / loading
@@ -410,6 +432,40 @@ const answer = await input({
   message: 'My question',
 });
 ```
+
+### Context options
+
+Every prompt created through `createPrompt()` takes a second, optional argument: the context, a bag of caller-environment options (input/output streams, cancellation, …). It's separate from the config on purpose — it configures _where_ the prompt runs, not _what_ it asks.
+
+```ts
+const answer = await input(
+  { message: 'My question' },
+  {
+    input: process.stdin,
+    output: process.stdout,
+    signal: AbortSignal.timeout(5000),
+    clearPromptOnDone: false,
+    keepKeypressBuffer: false,
+  },
+);
+```
+
+| Property           | Type                    | Required | Description                                                                         |
+| ------------------ | ----------------------- | -------- | ----------------------------------------------------------------------------------- |
+| input              | `NodeJS.ReadableStream` | no       | The stdin stream (defaults to `process.stdin`)                                      |
+| output             | `NodeJS.WritableStream` | no       | The stdout stream (defaults to `process.stdout`)                                    |
+| clearPromptOnDone  | `boolean`               | no       | If true, clear the screen after the prompt is answered                              |
+| keepKeypressBuffer | `boolean`               | no       | Keep keystrokes that were buffered in a TTY _before_ the prompt started (see below) |
+| signal             | `AbortSignal`           | no       | An AbortSignal to cancel the prompt asynchronously                                  |
+
+#### `keepKeypressBuffer`
+
+When a prompt starts on a TTY, keystrokes the user typed _before_ the prompt existed are usually stale leftovers (a stray Enter dismissing a previous prompt, arrows pressed while the terminal wasn't under the prompt's control). By default those buffered keys are flushed and discarded, so the prompt starts with a clean slate.
+
+If your program knows that buffered input is intentional type-ahead — for example the user typed their answer while a previous prompt was finishing — set `keepKeypressBuffer: true` and the prompt will read from the existing keystroke buffer instead of discarding it.
+
+> [!WARNING]
+> Only opt in when the pre-prompt keystrokes are genuinely intentional. In the wild, a TTY buffer holding leftover keystrokes is far more often noise the user doesn't want replayed into your prompt — the default discard exists for a reason.
 
 ## Key utilities
 

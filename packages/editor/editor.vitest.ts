@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { ExitPromptError } from '@inquirer/core';
+import { AbortPromptError, ExitPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import { editAsync } from '@inquirer/external-editor';
 import editor from './src/index.ts';
@@ -60,7 +60,10 @@ describe('editor prompt', () => {
     });
 
     expect(getScreen()).toMatchInlineSnapshot(
-      `"? Add a description Press <enter> to launch your preferred editor."`,
+      `
+      "? Add a description
+      ⏎ launch your editor"
+    `,
     );
     expect(editAsync).not.toHaveBeenCalled();
 
@@ -170,8 +173,9 @@ describe('editor prompt', () => {
     events.type('foo'); // Ignored events while validation runs
     await editPromise;
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > You must provide a valid value"
+      "? Add a description
+      > You must provide a valid value
+      ⏎ launch your editor"
     `);
 
     expect(editAsync).toHaveBeenCalledOnce();
@@ -183,8 +187,9 @@ describe('editor prompt', () => {
     // Test user defined error message
     await editorAction(undefined, '2');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > "2" is not an allowed value"
+      "? Add a description
+      > "2" is not an allowed value
+      ⏎ launch your editor"
     `);
 
     events.keypress('enter');
@@ -223,8 +228,9 @@ describe('editor prompt', () => {
     expect(editAsync).toHaveBeenLastCalledWith('', { postfix: '.txt' });
     await editorAction(undefined, 'foo bar');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > You must provide a valid value"
+      "? Add a description
+      > You must provide a valid value
+      ⏎ launch your editor"
     `);
 
     events.keypress('enter');
@@ -266,8 +272,9 @@ describe('editor prompt', () => {
     expect(editAsync).toHaveBeenLastCalledWith('default value', { postfix: '.txt' });
     await editorAction(undefined, 'foo bar');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > You must provide a valid value"
+      "? Add a description
+      > You must provide a valid value
+      ⏎ launch your editor"
     `);
 
     events.keypress('enter');
@@ -297,7 +304,7 @@ describe('editor prompt', () => {
     await editorAction(undefined, 'value from editor');
 
     // The prompt is now in the loading state, waiting on validate()
-    expect(getScreen()).toMatchInlineSnapshot(`"? Add a description Validating..."`);
+    expect(getScreen()).toMatchInlineSnapshot(`"? Add a description"`);
 
     // Neither enter nor typed input should launch the editor again
     events.type('foo');
@@ -320,8 +327,9 @@ describe('editor prompt', () => {
 
     await editorAction(new Error('$EDITOR failed!'), '');
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > Error: $EDITOR failed!"
+      "? Add a description
+      > Error: $EDITOR failed!
+      ⏎ launch your editor"
     `);
 
     expect(editAsync).toHaveBeenCalledOnce();
@@ -335,18 +343,19 @@ describe('editor prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Add a description"`);
   });
 
-  it('displays custom waitingMessage', async () => {
+  it('displays a custom help legend', async () => {
     const { answer, events, getScreen } = await render(editor, {
       message: 'Add a description',
       theme: {
         style: {
-          waitingMessage: (enterKey: string) => `Hit ${enterKey} to continue`,
+          keysHelpTip: () => 'hit enter to edit',
         },
       },
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Hit <enter> to continue"
+      "? Add a description
+      hit enter to edit"
     `);
 
     expect(editAsync).not.toHaveBeenCalled();
@@ -357,38 +366,6 @@ describe('editor prompt', () => {
     await editorAction(undefined, 'test value with waiting message');
 
     await expect(answer).resolves.toEqual('test value with waiting message');
-    expect(getScreen()).toMatchInlineSnapshot(`"✔ Add a description"`);
-  });
-
-  it('displays custom loadingMessage', async () => {
-    let resolveValidation: () => void;
-    const { answer, events, getScreen } = await render(editor, {
-      message: 'Add a description',
-      theme: {
-        style: {
-          loadingMessage: () => 'Loading...',
-        },
-      },
-      validate: () =>
-        new Promise<boolean>((resolve) => {
-          resolveValidation = () => resolve(true);
-        }),
-    });
-
-    expect(editAsync).not.toHaveBeenCalled();
-    events.keypress('enter');
-
-    // Trigger the editor callback; validation starts and loadingMessage should appear
-    const editPromise = editorAction(undefined, 'test value with loading message');
-    events.type('foo'); // Ignored events while validation runs
-    await editPromise;
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Loading..."
-    `);
-
-    resolveValidation!();
-
-    await expect(answer).resolves.toEqual('test value with loading message');
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Add a description"`);
   });
 
@@ -410,8 +387,9 @@ describe('editor prompt', () => {
     events.type('foo'); // Ignored events while validation runs
     await editPromise;
     expect(getScreen()).toMatchInlineSnapshot(`
-      "? Add a description Press <enter> to launch your preferred editor.
-      > Nope"
+      "? Add a description
+      > Nope
+      ⏎ launch your editor"
     `);
 
     events.keypress('enter');
@@ -465,6 +443,60 @@ describe('editor prompt', () => {
     await setImmediate();
     await setImmediate();
     await setImmediate();
+    expect(unhandled()).toEqual([]);
+  });
+
+  it.each([
+    ['exits', () => resolveEdit('value from editor')],
+    ['fails', () => rejectEdit(new Error('Editor crashed'))],
+  ])(
+    'keeps the process alive when aborted while the editor is open (editor %s)',
+    async (_, finish) => {
+      // An abort closes the readline while it is paused for the editor. When
+      // the editor then returns, resuming the closed readline would throw an
+      // unhandled ERR_USE_AFTER_CLOSE out of the fire-and-forget startEditor().
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const controller = new AbortController();
+      const unhandled = withUnhandledRejections();
+      const validate = vi.fn(() => true);
+      const answer = editor(
+        { message: 'Add a description', validate },
+        { input: stdin, output: new PassThrough(), signal: controller.signal },
+      );
+
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write('\r'); // Launch the editor.
+      await setImmediate();
+      expect(editAsync).toHaveBeenCalledTimes(1);
+
+      const onAbort = expect(answer).rejects.toThrow(AbortPromptError);
+      controller.abort();
+      await onAbort;
+
+      finish();
+      await setImmediate();
+      await setImmediate();
+      expect(unhandled()).toEqual([]);
+      // The prompt settled while the editor was open, so the edited text is
+      // moot: it is not validated.
+      expect(validate).not.toHaveBeenCalled();
+    },
+  );
+
+  it('resolves when piped stdin ends while the editor is open', async () => {
+    const stdin = new PassThrough();
+    const unhandled = withUnhandledRejections();
+    const answer = editor(
+      { message: 'Add a description' },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    stdin.end('\n'); // Launch the editor, then the pipe closes the readline.
+    await setImmediate();
+    expect(editAsync).toHaveBeenCalledTimes(1);
+
+    resolveEdit('value from editor');
+    await expect(answer).resolves.toEqual('value from editor');
     expect(unhandled()).toEqual([]);
   });
 

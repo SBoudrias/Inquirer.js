@@ -3,6 +3,7 @@
  * Inquirer public API test
  */
 
+import { getEventListeners } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import stream from 'node:stream';
@@ -395,6 +396,68 @@ describe('promptModule(...)', () => {
         { name: 'q1', answer: true },
         { name: 'q2', answer: false },
       ]);
+    });
+
+    it('stops waiting for the first Observable question on ui.close()', async () => {
+      const leaky = createLeakyQuestionSource();
+      const promise = promptModule(leaky.questions);
+      const onError = vi.fn();
+      promise.ui.process.subscribe({ error: onError });
+
+      promise.ui.close();
+      leaky.emitComplete();
+
+      await expect(promise).rejects.toThrow(AbortPromptError);
+      expect(onError).toHaveBeenCalledWith(expect.any(AbortPromptError));
+      expect(leaky.unsubscribeCount()).toBe(1);
+    });
+
+    it('aborts between Observable questions and preserves the reason', async () => {
+      const controller = new AbortController();
+      const localPrompt = createTestPromptModule({ signal: controller.signal });
+      const questions = new Subject<Question>();
+      const promise = localPrompt(questions);
+      const events = promise.ui.process[Symbol.asyncIterator]();
+      questions.next({ type: 'stub', name: 'q1', message: 'message' });
+      await expect(events.next()).resolves.toEqual({
+        done: false,
+        value: { name: 'q1', answer: 'bar' },
+      });
+
+      controller.abort('cancelled');
+
+      expect(questions.observed).toBe(false);
+      await expect(promise).rejects.toMatchObject({
+        name: 'AbortPromptError',
+        cause: 'cancelled',
+      });
+      await expect(events.next()).rejects.toThrow(AbortPromptError);
+    });
+
+    it('does not subscribe to Observable questions when already aborted', async () => {
+      const localPrompt = createTestPromptModule({ signal: AbortSignal.abort() });
+      const questions = new Subject<Question>();
+      const subscribe = vi.spyOn(questions, 'subscribe');
+      const promise = localPrompt(questions);
+      questions.complete();
+
+      await expect(promise).rejects.toThrow(AbortPromptError);
+      expect(subscribe).not.toHaveBeenCalled();
+    });
+
+    it('rejects if the Observable teardown throws during cancellation', async () => {
+      const failure = new Error('Teardown failed');
+      const questions: Observable<Question> = {
+        subscribe: () => ({
+          unsubscribe() {
+            throw failure;
+          },
+        }),
+      };
+      const promise = promptModule(questions);
+      promise.ui.close();
+
+      await expect(promise).rejects.toBe(failure);
     });
 
     it('rejects when an Observable question source errors', async () => {
@@ -1022,6 +1085,46 @@ describe('promptModule(...)', () => {
       },
     ]);
     expect(answers).toEqual({ name: undefined });
+  });
+
+  it('should accept numeric choices like the README documents', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'select',
+        name: 'year',
+        message: 'Year?',
+        choices: [2024, 2025, 2026],
+      },
+    ]);
+
+    await screen.next();
+    // Type-to-search compares against the choice names.
+    screen.type('x');
+    screen.keypress('down');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ year: 2025 });
+    expect(screen.getScreen()).toBe('✔ Year? 2025');
+  });
+
+  it('should render the answer of a numeric rawlist choice', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'rawlist',
+        name: 'year',
+        message: 'Year?',
+        choices: [2024, 2025, 2026],
+      },
+    ]);
+
+    await screen.next();
+    screen.type('2');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ year: 2025 });
+    expect(screen.getScreen()).toBe('✔ Year? 2025');
   });
 
   it('should expose the Reactive interface', async () => {
@@ -2172,6 +2275,131 @@ describe('Non-TTY checks', () => {
     input.unref();
 
     await expect(promise).resolves.toEqual({ q1: 'bar' });
+  });
+});
+
+describe('listener and subscription cleanup', () => {
+  it('cleans up process exit and abort listeners when a legacy prompt constructor throws', async () => {
+    const controller = new AbortController();
+    const localPrompt = inquirer.createPromptModule<TestQuestions>({
+      input: new stream.PassThrough(),
+      output: new stream.PassThrough(),
+      signal: controller.signal,
+    });
+
+    class ThrowingCtorPrompt {
+      constructor() {
+        throw new Error('constructor failed');
+      }
+      run() {
+        return Promise.resolve('never');
+      }
+    }
+
+    localPrompt.registerPrompt('failing', ThrowingCtorPrompt);
+
+    const exitBefore = process.listenerCount('exit');
+    const abortBefore = getEventListeners(controller.signal, 'abort').length;
+
+    await expect(
+      localPrompt([{ type: 'failing', name: 'a', message: 'Q' }]),
+    ).rejects.toThrow('constructor failed');
+
+    expect(process.listenerCount('exit')).toBe(exitBefore);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(abortBefore);
+  });
+
+  it('cleans up process exit and abort listeners when a legacy prompt run() throws synchronously', async () => {
+    const controller = new AbortController();
+    const localPrompt = inquirer.createPromptModule<TestQuestions>({
+      input: new stream.PassThrough(),
+      output: new stream.PassThrough(),
+      signal: controller.signal,
+    });
+
+    class ThrowingRunPrompt {
+      run(): Promise<string> {
+        throw new Error('sync run failed');
+      }
+    }
+
+    localPrompt.registerPrompt('failing', ThrowingRunPrompt);
+
+    const exitBefore = process.listenerCount('exit');
+    const abortBefore = getEventListeners(controller.signal, 'abort').length;
+
+    await expect(
+      localPrompt([{ type: 'failing', name: 'a', message: 'Q' }]),
+    ).rejects.toThrow('sync run failed');
+
+    expect(process.listenerCount('exit')).toBe(exitBefore);
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(abortBefore);
+  });
+
+  it('cleans up module AbortSignal listeners when a prompt function throws synchronously', async () => {
+    const controller = new AbortController();
+    const localPrompt = inquirer.createPromptModule<TestQuestions>({
+      signal: controller.signal,
+    });
+
+    localPrompt.registerPrompt('failing', () => {
+      throw new Error('sync prompt failed');
+    });
+
+    const abortBefore = getEventListeners(controller.signal, 'abort').length;
+
+    await expect(
+      localPrompt([{ type: 'failing', name: 'a', message: 'Q' }]),
+    ).rejects.toThrow('sync prompt failed');
+
+    expect(getEventListeners(controller.signal, 'abort')).toHaveLength(abortBefore);
+  });
+
+  it('unsubscribes from observable question sources upon synchronous and asynchronous completion', async () => {
+    const localPrompt = inquirer.createPromptModule<TestQuestions>();
+    localPrompt.registerPrompt('stub', () => Promise.resolve('ok'));
+
+    let syncUnsubscribed = 0;
+    const syncSource: Observable<Question<Answers>> = {
+      subscribe(observerOrNext) {
+        const obs =
+          typeof observerOrNext === 'function'
+            ? { next: observerOrNext }
+            : (observerOrNext ?? {});
+        obs.next?.({ type: 'stub', name: 'a', message: 'Q1' });
+        obs.complete?.();
+        return {
+          unsubscribe() {
+            syncUnsubscribed++;
+          },
+        };
+      },
+    };
+
+    await expect(localPrompt(syncSource)).resolves.toEqual({ a: 'ok' });
+    expect(syncUnsubscribed).toBe(1);
+
+    let asyncUnsubscribed = 0;
+    const asyncSource: Observable<Question<Answers>> = {
+      subscribe(observerOrNext) {
+        const obs =
+          typeof observerOrNext === 'function'
+            ? { next: observerOrNext }
+            : (observerOrNext ?? {});
+        queueMicrotask(() => {
+          obs.next?.({ type: 'stub', name: 'b', message: 'Q2' });
+          obs.complete?.();
+        });
+        return {
+          unsubscribe() {
+            asyncUnsubscribed++;
+          },
+        };
+      },
+    };
+
+    await expect(localPrompt(asyncSource)).resolves.toEqual({ b: 'ok' });
+    expect(asyncUnsubscribed).toBe(1);
   });
 });
 

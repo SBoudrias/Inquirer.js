@@ -223,6 +223,9 @@ export default class PromptsRunner<A extends Answers> {
 
   async run(questions: PromptSession<A>, answers?: Partial<A>): Promise<A> {
     this.abortController = new AbortController();
+    const signal = this.opt.signal
+      ? AbortSignal.any([this.abortController.signal, this.opt.signal])
+      : this.abortController.signal;
     const processController = createObservableController<AnswerEvent>();
     this.process = processController.observable;
 
@@ -230,14 +233,14 @@ export default class PromptsRunner<A extends Answers> {
     this.answers = typeof answers === 'object' ? { ...answers } : {};
 
     try {
-      for await (const question of this.getQuestions(questions)) {
+      for await (const question of this.getQuestions(questions, signal)) {
         const { ask, display } = await this.evaluateWhen(question);
         if (ask) {
-          const answer = await this.fetchAnswer(question);
+          const answer = await this.fetchAnswer(question, signal);
           _.set(this.answers, answer.name, answer.answer);
           processController.next(answer);
         } else if (display) {
-          await this.displaySkipped(question);
+          await this.displaySkipped(question, signal);
         }
       }
 
@@ -254,11 +257,12 @@ export default class PromptsRunner<A extends Answers> {
 
   private async *getQuestions(
     questions: PromptSession<A>,
+    signal: AbortSignal,
   ): AsyncGenerator<Question<A>, void> {
     if (isQuestionArray(questions)) {
       yield* questions;
     } else if (isObservableLike(questions)) {
-      yield* observableToAsyncIterable(questions);
+      yield* observableToAsyncIterable(questions, signal);
     } else if (isQuestionMap(questions)) {
       // Case: Called with a set of { name: question }
       for (const [name, question] of Object.entries(questions)) {
@@ -285,9 +289,11 @@ export default class PromptsRunner<A extends Answers> {
     let choices;
     if (Array.isArray(resolvedChoices)) {
       choices = resolvedChoices.map((choice: unknown) => {
+        // Primitive choices (the README documents numbers) keep their raw
+        // value, but the prompts render and search the name as a string.
         const choiceObj =
           typeof choice !== 'object' || choice == null
-            ? { name: choice, value: choice }
+            ? { name: String(choice), value: choice }
             : {
                 ...choice,
                 value:
@@ -334,15 +340,13 @@ export default class PromptsRunner<A extends Answers> {
     return wrappedQuestion;
   };
 
-  private fetchAnswer = async (rawQuestion: Question<A>) => {
+  private fetchAnswer = async (rawQuestion: Question<A>, signal: AbortSignal) => {
     const question = await this.prepareQuestion(rawQuestion);
     const prompt = this.prompts[question.type];
 
     if (prompt == null) {
       throw new Error(`Prompt for type ${question.type} not found`);
     }
-
-    let cleanupSignal: (() => void) | undefined;
 
     const promptFn: PromptFn<A> = isPromptConstructor(prompt)
       ? (q, opt) =>
@@ -368,7 +372,11 @@ export default class PromptsRunner<A extends Answers> {
               process.stdout.write('\n');
             };
 
-            const onClose = () => {
+            let cleanedUp = false;
+            const cleanup = () => {
+              if (cleanedUp) return;
+              cleanedUp = true;
+              signal.removeEventListener('abort', abort);
               process.removeListener('exit', onForceClose);
               rl.removeListener('SIGINT', onForceClose);
               rl.setPrompt('');
@@ -383,54 +391,32 @@ export default class PromptsRunner<A extends Answers> {
               rl.close();
             };
 
-            // Make sure new prompt start on a newline when closing
-            process.on('exit', onForceClose);
-            rl.on('SIGINT', onForceClose);
-
-            const activePrompt = new prompt(q, rl, this.answers);
-
-            const cleanup = () => {
-              onClose();
-              cleanupSignal?.();
-            };
-
             const abort = () => {
               reject(new AbortPromptError({ cause: signal.reason }));
               cleanup();
             };
             signal.addEventListener('abort', abort);
-            cleanupSignal = () => {
-              signal.removeEventListener('abort', abort);
-              cleanupSignal = undefined;
-            };
 
-            activePrompt.run().then(resolve, reject).finally(cleanup);
+            // Make sure new prompt start on a newline when closing
+            process.on('exit', onForceClose);
+            rl.on('SIGINT', onForceClose);
+
+            try {
+              const activePrompt = new prompt(q, rl, this.answers);
+              Promise.resolve(activePrompt.run()).then(resolve, reject).finally(cleanup);
+            } catch (error: unknown) {
+              cleanup();
+              throw error;
+            }
           })
       : prompt;
 
-    let cleanupModuleSignal: (() => void) | undefined;
-    const { signal: moduleSignal } = this.opt;
-    if (moduleSignal?.aborted) {
-      this.abortController.abort(moduleSignal.reason);
-    } else if (moduleSignal) {
-      const abort = () => this.abortController.abort(moduleSignal.reason);
-      moduleSignal.addEventListener('abort', abort);
-      cleanupModuleSignal = () => {
-        moduleSignal.removeEventListener('abort', abort);
-      };
-    }
-
     const { filter = (value) => value } = question;
-    const { signal } = this.abortController;
-    return promptFn(question, { ...this.opt, signal })
-      .then(async (answer: unknown) => ({
-        name: question.name,
-        answer: await runAsync(filter)(answer, this.answers),
-      }))
-      .finally(() => {
-        cleanupSignal?.();
-        cleanupModuleSignal?.();
-      });
+    const answer: unknown = await promptFn(question, { ...this.opt, signal });
+    return {
+      name: question.name,
+      answer: await runAsync(filter)(answer, this.answers),
+    };
   };
 
   /**
@@ -440,11 +426,18 @@ export default class PromptsRunner<A extends Answers> {
     this.abortController.abort();
   };
 
-  private displaySkipped = async (question: Question<A>): Promise<void> => {
+  private displaySkipped = async (
+    question: Question<A>,
+    signal: AbortSignal,
+  ): Promise<void> => {
     const [message, defaultValue] = await Promise.all([
       fetchAsyncQuestionProperty(question, 'message', this.answers),
       fetchAsyncQuestionProperty(question, 'default', this.answers),
     ]);
+
+    if (signal.aborted) {
+      throw new AbortPromptError({ cause: signal.reason });
+    }
 
     const existingAnswer = _.get(this.answers, question.name);
     const value = existingAnswer !== undefined ? existingAnswer : defaultValue;

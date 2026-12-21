@@ -163,9 +163,12 @@ export default createPrompt(
     }
 
     return [
-      [prefix, message, defaultStr, formattedValue]
-        .filter((v) => v !== undefined)
-        .join(' '),
+      theme.style.statusLine({
+        prefix,
+        message,
+        defaultValue: defaultStr,
+        answer: formattedValue,
+      }),
       error,
     ];
   },

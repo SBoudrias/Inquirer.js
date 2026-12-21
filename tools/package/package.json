@@ -1,6 +1,6 @@
 {
   "name": "@sboudrias/package",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "keywords": [
     "cli",
     "lint",
@@ -47,7 +47,7 @@
   },
   "dependencies": {
     "clipanion": "^4.0.0-rc.4",
-    "globby": "^16.2.0",
+    "globby": "^17.0.0",
     "jsonc-parser": "^3.3.1",
     "semver": "^7.7.4",
     "typanion": "^3.14.0",

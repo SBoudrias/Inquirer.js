@@ -26,8 +26,7 @@ export const locale: Locale = {
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
   },
   editor: {
-    loadingMessage: () => 'Validando...',
-    waitingMessage: (enterKey) => `Presione ${enterKey} para lanzar su editor preferido.`,
+    helpLaunch: 'abrir el editor',
     validationError: 'Debe proporcionar un valor válido',
   },
   password: {

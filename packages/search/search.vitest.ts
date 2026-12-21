@@ -1,4 +1,5 @@
 import { describe, it, expect, expectTypeOf, vi } from 'vitest';
+import { AbortPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import search, { Separator } from './src/index.ts';
 
@@ -87,6 +88,29 @@ describe('search prompt', () => {
     await expect(answer).resolves.toEqual('Quebec');
     expect(terms.at(-1)).toBe('Quebec');
   });
+
+  it.each([{ initial: ['Alberta'] }, { initial: [] }])(
+    'keeps the pending query on tab with initial results $initial',
+    async ({ initial }) => {
+      const { promise, resolve } = Promise.withResolvers<Array<string>>();
+      const source = vi.fn((term: string | undefined) => (term ? promise : initial));
+      const { answer, events, nextRender } = await render(search, {
+        message: 'Select a Canadian province',
+        source,
+      });
+
+      events.type('Que');
+      await nextRender();
+      events.keypress('tab');
+      events.type('bec');
+      expect(source).toHaveBeenLastCalledWith('Quebec', expect.anything());
+
+      resolve(['Quebec']);
+      await nextRender();
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('Quebec');
+    },
+  );
 
   // Surface the prompt status in the message text: the default theme only
   // distinguishes `loading` through the spinner prefix (delayed 300ms), while
@@ -216,6 +240,37 @@ describe('search prompt', () => {
     expect(source).toHaveBeenLastCalledWith('Albertax', expect.anything());
     controller.abort();
     await expect(answer).rejects.toThrow();
+  });
+
+  it('restores an exact-match query without duplicating it after validation fails despite ignored input', async () => {
+    const controller = new AbortController();
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<boolean>();
+    const source = vi.fn(getListSearch(PROVINCES));
+    const { answer, events, nextRender } = await render(
+      search,
+      {
+        message: 'Select a Canadian province',
+        initialValue: 'Alberta',
+        source,
+        validate: () => validation,
+      },
+      { signal: controller.signal },
+    );
+
+    events.keypress('enter');
+    events.type('ignored');
+    resolveValidation(false);
+    await nextRender();
+
+    events.keypress('backspace');
+    expect(source).toHaveBeenLastCalledWith('Albert', expect.anything());
+
+    events.type('ax');
+    expect(source).toHaveBeenLastCalledWith('Albertax', expect.anything());
+
+    controller.abort();
+    await expect(answer).rejects.toThrow(AbortPromptError);
   });
 
   it('allows to search', async () => {
@@ -1114,6 +1169,173 @@ describe('search prompt', () => {
       await send(row.settle);
       await expect(answer).resolves.toEqual(row.answer);
     });
+  });
+
+  it('resets the active cursor to the first selectable choice when source returns unchanged results', async () => {
+    const choices = [
+      new Separator('~ Group ~'),
+      { name: 'Disabled First', value: 'disabled', disabled: true },
+      { name: 'Alberta', value: 'AB' },
+      { name: 'Manitoba', value: 'MB' },
+    ];
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      source: () => choices,
+    });
+
+    expect(getScreen()).toContain('❯ Alberta');
+    events.keypress('down');
+    expect(getScreen()).toContain('❯ Manitoba');
+
+    // Typing triggers a new fetch that returns the same constant array;
+    // the active cursor must reset to the first selectable choice.
+    events.type('x');
+    await nextRender();
+    expect(getScreen()).toContain('❯ Alberta');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('AB');
+  });
+
+  it('resets the active cursor when an async source returns unchanged results', async () => {
+    const choices = ['Alberta', 'Manitoba', 'Quebec'];
+    let resolveNext: ((items: string[]) => void) | undefined;
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      source: (term: string | undefined) => {
+        if (!term) return choices;
+        return new Promise<string[]>((resolve) => {
+          resolveNext = resolve;
+        });
+      },
+    });
+
+    events.keypress('down');
+    expect(getScreen()).toContain('❯ Manitoba');
+
+    events.type('x');
+    await nextRender();
+    resolveNext!(choices);
+    await nextRender();
+
+    expect(getScreen()).toContain('❯ Alberta');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('Alberta');
+  });
+
+  it('picks up updated elements when source mutates and returns the same array reference', async () => {
+    const buffer: string[] = [];
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select an item',
+      source: (term: string | undefined) => {
+        buffer.length = 0;
+        buffer.push(term ? `match:${term}` : 'initial');
+        return buffer;
+      },
+    });
+
+    expect(getScreen()).toContain('❯ initial');
+
+    events.type('a');
+    await nextRender();
+    expect(getScreen()).toContain('❯ match:a');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('match:a');
+  });
+
+  it('picks up updated fields when source mutates and returns the same choice objects', async () => {
+    const choices: { name: string; value: string; disabled: boolean | string }[] = [
+      { name: 'Alberta', value: 'AB', disabled: false },
+      { name: 'Manitoba', value: 'MB', disabled: false },
+    ];
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      source: (term: string | undefined) => {
+        // Reuse the same choice objects, updating them for the new query.
+        for (const choice of choices) {
+          choice.disabled = term === 'x' && choice.value === 'AB' ? 'Closed' : false;
+        }
+        return choices;
+      },
+    });
+
+    expect(getScreen()).toContain('❯ Alberta');
+
+    events.type('x');
+    await nextRender();
+    expect(getScreen()).toContain('- Alberta Closed');
+    expect(getScreen()).toContain('❯ Manitoba');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('MB');
+  });
+
+  it('aborts the signal passed to source when superseded, even if read lazily', async () => {
+    const abortController = new AbortController();
+    const capturedOpts: Array<{ signal: AbortSignal }> = [];
+    const eagerSignals: AbortSignal[] = [];
+
+    const { answer, events, nextRender } = await render(
+      search,
+      {
+        message: 'Select an item',
+        source: (term: string | undefined, opt: { signal: AbortSignal }) => {
+          capturedOpts.push(opt);
+          if (term === 'a') {
+            eagerSignals.push(opt.signal);
+          }
+          return [term ?? 'initial'];
+        },
+      },
+      { signal: abortController.signal },
+    );
+
+    // First call did not read opt.signal yet; typing supersedes it.
+    events.type('a');
+    await nextRender();
+    expect(capturedOpts[0]!.signal.aborted).toBe(true);
+    expect(eagerSignals[0]!.aborted).toBe(false);
+
+    // Typing again supersedes the eager-read call too.
+    events.type('b');
+    await nextRender();
+    expect(eagerSignals[0]!.aborted).toBe(true);
+
+    abortController.abort();
+    await expect(answer).rejects.toThrow();
+    expect(capturedOpts.at(-1)!.signal.aborted).toBe(true);
+  });
+
+  it('does not apply default on a later batch after an empty initial fetch', async () => {
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      default: 'QC',
+      source: (term: string | undefined) => (term ? PROVINCES : []),
+    });
+
+    events.type('a');
+    await nextRender();
+    expect(getScreen()).toContain('❯ Alberta');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('AB');
+  });
+
+  it('skips a disabled choice when resolving the default option', async () => {
+    const choices = [
+      { name: 'Disabled Ontario', value: 'ON', disabled: true },
+      { name: 'Active Ontario', value: 'ON' },
+    ];
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a province',
+      default: 'ON',
+      source: () => choices,
+    });
+
+    expect(getScreen()).toContain('❯ Active Ontario');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('ON');
   });
 });
 

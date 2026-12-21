@@ -3,6 +3,28 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.0.3](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%403.0.2...%40inquirer%2Fi18n%403.0.3) (2026-12-21)
+
+**Note:** Version bump only for package @inquirer/i18n
+
+## [3.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%403.0.1...%40inquirer%2Fi18n%403.0.2) (2026-12-17)
+
+**Note:** Version bump only for package @inquirer/i18n
+
+## [3.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%403.0.0...%40inquirer%2Fi18n%403.0.1) (2026-12-17)
+
+**Note:** Version bump only for package @inquirer/i18n
+
+# [3.0.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%402.0.0...%40inquirer%2Fi18n%402.1.0) (2026-12-13)
+
+### Features
+
+- **@inquirer/editor:** render the help tip on the second line ([#2526](https://github.com/SBoudrias/Inquirer.js/issues/2526)) ([9416b6c](https://github.com/SBoudrias/Inquirer.js/commit/9416b6cfa8675c1ed9b76e5715f0e30cfd8fbf4e))
+
+### Performance Improvements
+
+- defer Intl.Segmenter, external-editor codecs, and i18n Intl fallback ([#2509](https://github.com/SBoudrias/Inquirer.js/issues/2509)) ([711f618](https://github.com/SBoudrias/Inquirer.js/commit/711f618c6152a1abe949b26a4e1142fd26452bd5))
+
 # [2.0.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fi18n%401.5.1...%40inquirer%2Fi18n%402.0.0) (2026-12-06)
 
 - chore!: drop Node.js 20 support (#2450) ([f85df48](https://github.com/SBoudrias/Inquirer.js/commit/f85df484211f68124285d5a4bfb69b2eea95a118)), closes [#2450](https://github.com/SBoudrias/Inquirer.js/issues/2450) [#2370](https://github.com/SBoudrias/Inquirer.js/issues/2370) [#2449](https://github.com/SBoudrias/Inquirer.js/issues/2449) [#2164](https://github.com/SBoudrias/Inquirer.js/issues/2164) [#2431](https://github.com/SBoudrias/Inquirer.js/issues/2431)

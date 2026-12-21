@@ -107,6 +107,12 @@ function translatePasswordLabel(strings: Locale['password'], label: string): str
   return label;
 }
 
+/** Translate the editor prompt's built-in help labels. */
+function translateEditorLabel(strings: Locale['editor'], label: string): string {
+  if (label === 'launch your editor') return strings.helpLaunch;
+  return label;
+}
+
 /**
  * Factory function that creates localized prompt wrappers for a given locale.
  *
@@ -187,12 +193,13 @@ export function createLocalizedPrompts(locale: Locale) {
     editor(this: void, config: EditorConfig, context?: Context) {
       const localeTheme = {
         style: {
-          loadingMessage: locale.editor.loadingMessage,
-          waitingMessage: locale.editor.waitingMessage,
+          keysHelpTip: localizedKeysHelpTip(resolveKeysHelpTip(config.theme), (label) =>
+            translateEditorLabel(locale.editor, label),
+          ),
           validationError: locale.editor.validationError,
         },
       };
-      const theme = makeTheme(localeTheme, config.theme);
+      const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 
       return editorPrompt({ ...config, theme }, context);
     },

@@ -34,8 +34,7 @@ const demo = async () => {
       },
       theme: {
         style: {
-          loadingMessage: () => 'Loading...',
-          waitingMessage: (enterKey: string) => `Press ${enterKey} to write stuff`,
+          keysHelpTip: () => 'press enter to write stuff',
         },
       },
     }),

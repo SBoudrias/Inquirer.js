@@ -2,7 +2,7 @@ import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect } from 'vitest';
-import { ExitPromptError } from '@inquirer/core';
+import { ExitPromptError, type Theme } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import input from './src/index.ts';
 
@@ -140,9 +140,9 @@ describe('input prompt', () => {
   });
 
   it.each([
-    { message: 'ABCDEF', columns: 9, expected: '? ABCDEF\n' },
-    { message: '界界界', columns: 9, expected: '? 界界界\n' },
-    { message: '界界界', columns: 5, expected: '? 界\n界界\n' },
+    { message: 'ABCDEF', columns: 8, expected: '? ABCDEF\n' },
+    { message: '界界界', columns: 8, expected: '? 界界界\n' },
+    { message: '界界界', columns: 5, expected: '? 界\n界界' },
     { message: '界界界界界界', columns: 7, expected: '? 界界\n界界界\n界' },
   ])(
     'wraps "$message" in $columns terminal columns',
@@ -177,14 +177,14 @@ describe('input prompt', () => {
       columns: 5,
       typed: '界',
       validate: undefined as ((v: string) => string | boolean) | undefined,
-      cursorUps: 2,
+      cursorUps: 1,
     },
     {
       message: '界界界',
       columns: 5,
       typed: '界',
       validate: (v: string) => v.length > 1 || 'err below',
-      cursorUps: 2,
+      cursorUps: 1,
     },
     {
       message: 'ABCDE',
@@ -632,6 +632,31 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mike"`);
   });
 
+  it('moves the cursor past trailing spaces typed in the answer', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'What is your name',
+    });
+    // The cursor's 1-based column, read from the last cursor-move sequence
+    // (CSI <n> G) of the raw render.
+    const cursorColumn = () =>
+      getScreen({ raw: true })
+        .split('\u001B[')
+        .findLast((part) => /^\d+G/.test(part))
+        ?.match(/^(\d+)G/)?.[1];
+
+    events.type('John');
+    expect(cursorColumn()).toBe(String('? What is your name John'.length + 1));
+
+    events.type('  ');
+    expect(cursorColumn()).toBe(String('? What is your name John  '.length + 1));
+
+    events.type('Doe');
+    expect(cursorColumn()).toBe(String('? What is your name John  Doe'.length + 1));
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John  Doe');
+  });
+
   it('is theme-able', async () => {
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Answer must be: 2',
@@ -778,6 +803,62 @@ describe('input prompt', () => {
 
       await send(row.settle);
       await expect(answer).resolves.toEqual(row.answer);
+    });
+  });
+
+  describe('theme.style.statusLine', () => {
+    it('joins the parts with a custom separator', async () => {
+      const { answer, events, getScreen } = await render(input, {
+        message: 'What is your name',
+        default: 'John',
+        theme: {
+          style: {
+            statusLine: ({
+              prefix,
+              message,
+              defaultValue,
+              answer,
+            }: Parameters<Theme['style']['statusLine']>[0]) =>
+              [prefix, message, defaultValue, answer]
+                .filter((part) => part !== undefined)
+                .join('='),
+          },
+        },
+      });
+
+      expect(getScreen()).toBe('?=What is your name=(John)=');
+
+      events.type('D');
+      expect(getScreen()).toBe('?=What is your name=D');
+
+      events.type('oe');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('Doe');
+      expect(getScreen()).toBe('✔=What is your name=Doe');
+    });
+
+    it('reorders and drops parts', async () => {
+      const { answer, events, getScreen } = await render(input, {
+        message: 'What is your name',
+        default: 'John',
+        theme: {
+          style: {
+            statusLine: ({
+              message,
+              answer,
+              prefix,
+            }: Parameters<Theme['style']['statusLine']>[0]) =>
+              `${answer ?? ''} / ${message} [${prefix ?? ''}]`,
+          },
+        },
+      });
+
+      expect(getScreen()).toBe('/ What is your name [?]');
+
+      events.type('Doe');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('Doe');
+      expect(getScreen()).toBe('Doe / What is your name [✔]');
     });
   });
 });

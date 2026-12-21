@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/input",
-  "version": "6.0.0",
+  "version": "7.0.2",
   "description": "Inquirer input text prompt",
   "keywords": [
     "answer",
@@ -73,8 +73,8 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^13.0.0",
-    "@inquirer/type": "^5.0.0"
+    "@inquirer/core": "^14.0.2",
+    "@inquirer/type": "^5.1.0"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",

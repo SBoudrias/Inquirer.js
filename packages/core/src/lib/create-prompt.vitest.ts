@@ -1,7 +1,15 @@
-import { Writable } from 'node:stream';
-import { describe, expect, it } from 'vitest';
+import { PassThrough, Writable } from 'node:stream';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { describe, expect, it, vi } from 'vitest';
 import MuteStream from 'mute-stream';
-import { createPrompt, isEnterKey, useKeypress, useState } from '../index.ts';
+import {
+  createPrompt,
+  HookError,
+  isEnterKey,
+  useKeypress,
+  useRef,
+  useState,
+} from '../index.ts';
 
 describe('createPrompt cursor sync', () => {
   it('writes once per rendering keystroke and still syncs cursor-only moves', async () => {
@@ -85,5 +93,176 @@ describe('createPrompt cursor sync', () => {
 
     input.write('\r');
     await expect(answer).resolves.toBe('a much longer prompt');
+  });
+});
+
+describe('createPrompt type-ahead input', () => {
+  // A TTY input with data written before the prompt starts, like keystrokes
+  // a user typed while the terminal wasn't under our control yet. A plain
+  // PassThrough lacks isTTY, so the prompt treats it as a TTY via the flag.
+  const makeTTYInput = () => {
+    const input = new PassThrough();
+    Object.defineProperty(input, 'isTTY', { value: true });
+    return input;
+  };
+
+  const makeOutput = () =>
+    new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+      },
+    });
+
+  const textPrompt = createPrompt<string, Record<string, never>>((_config, done) => {
+    const [value, setValue] = useState('');
+    useKeypress((key, rl) => {
+      if (isEnterKey(key)) {
+        done(value);
+      } else {
+        setValue(rl.line);
+      }
+    });
+    return `? ${value}`;
+  });
+
+  it('discards keystrokes buffered before the prompt starts by default', async () => {
+    const input = makeTTYInput();
+    input.write('a'); // Typed before the prompt existed.
+
+    const answer = textPrompt({}, { input, output: makeOutput() });
+    await sleep(10);
+    input.end('\r');
+
+    await expect(answer).resolves.toBe('');
+  });
+
+  it('keeps buffered keystrokes when keepKeypressBuffer is set', async () => {
+    const input = makeTTYInput();
+    input.write('a');
+
+    const answer = textPrompt(
+      {},
+      { input, output: makeOutput(), keepKeypressBuffer: true },
+    );
+    await sleep(10);
+    input.end('\r');
+
+    await expect(answer).resolves.toBe('a');
+  });
+
+  it('keeps buffered keystrokes when keepKeypressBuffer is explicitly false for a non-TTY input', async () => {
+    // Non-TTY inputs never defer the first render, so pre-buffered data is
+    // already processed even with the option unset; the explicit flag must
+    // not change that.
+    const input = new PassThrough();
+    input.write('a');
+
+    const answer = textPrompt(
+      {},
+      { input, output: makeOutput(), keepKeypressBuffer: false },
+    );
+    await sleep(10);
+    input.end('\r');
+
+    await expect(answer).resolves.toBe('a');
+  });
+});
+
+describe('createPrompt AsyncLocalStorage isolation', () => {
+  it('registers signal-exit and abort listeners outside the hook store context', async () => {
+    const assertOutsideHookStore = () => {
+      expect(() => useRef(0)).toThrow(HookError);
+    };
+
+    let observedSignalListeners = 0;
+    const onNewListener = (event: string | symbol) => {
+      if (event === 'SIGINT') {
+        observedSignalListeners += 1;
+        assertOutsideHookStore();
+      }
+    };
+
+    let observedAbortListeners = 0;
+    const controller = new AbortController();
+    const origAddEventListener = controller.signal.addEventListener.bind(
+      controller.signal,
+    );
+    const addListenerSpy = vi
+      .spyOn(controller.signal, 'addEventListener')
+      .mockImplementation((...args) => {
+        observedAbortListeners += 1;
+        assertOutsideHookStore();
+        return origAddEventListener(...args);
+      });
+
+    const input = new MuteStream();
+    input.unmute();
+    const output = new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+      },
+    });
+
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      useKeypress((key) => {
+        if (isEnterKey(key)) {
+          done('done');
+        }
+      });
+      return '? ok';
+    });
+
+    process.on('newListener', onNewListener);
+    try {
+      const answer = prompt({}, { input, output, signal: controller.signal });
+      input.write('\r');
+      await expect(answer).resolves.toBe('done');
+    } finally {
+      process.removeListener('newListener', onNewListener);
+      addListenerSpy.mockRestore();
+    }
+
+    expect(observedSignalListeners).toBeGreaterThan(0);
+    expect(observedAbortListeners).toBe(1);
+  });
+});
+
+describe('createPrompt promise shape and caller filename', () => {
+  const makeOutput = () =>
+    new Writable({
+      write(_chunk, _encoding, callback) {
+        callback();
+      },
+    });
+
+  it('returns a plain promise without a cancel() method', async () => {
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      useKeypress((key) => {
+        if (isEnterKey(key)) {
+          done('answered');
+        }
+      });
+      return '? ok';
+    });
+
+    const input = new MuteStream();
+    input.unmute();
+    const answer = prompt({}, { input, output: makeOutput() });
+
+    expect('cancel' in answer).toBe(false);
+
+    input.write('\r');
+    await expect(answer).resolves.toBe('answered');
+  });
+
+  it('still reports the caller filename when a prompt returns undefined', async () => {
+    // @ts-expect-error Testing invalid prompt return value at runtime.
+    const invalidPrompt = createPrompt(() => {});
+    const input = new MuteStream();
+    input.unmute();
+
+    await expect(invalidPrompt({}, { input, output: makeOutput() })).rejects.toThrow(
+      /Prompt functions must return a string\.\n\s+at .*create-prompt\.vitest\.ts/,
+    );
   });
 });

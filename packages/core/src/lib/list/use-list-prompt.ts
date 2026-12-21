@@ -186,6 +186,17 @@ function getChoiceSlot<Value, Extra extends object>(
   return undefined;
 }
 
+function sameElements(
+  prev: ReadonlyArray<unknown>,
+  next: ReadonlyArray<unknown>,
+): boolean {
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i++) {
+    if (!Object.is(prev[i], next[i])) return false;
+  }
+  return true;
+}
+
 function findFirstSelectableSlot<Value, Extra extends object>(
   slots: ReadonlyArray<ChoiceSlot<Value, Extra> | undefined>,
 ): ChoiceSlot<Value, Extra> | undefined {
@@ -432,23 +443,50 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
     return context;
   }, []);
 
-  let store = storeRef.current;
-  let sourceChanged = false;
-  if (!store || store.source !== rawChoices) {
-    sourceChanged = true;
+  const prevStore = storeRef.current;
+  const isNewBatch = prevStore === undefined || prevStore.source !== rawChoices;
+  const elementsEqual =
+    isNewBatch && prevStore !== undefined && sameElements(prevStore.source, rawChoices);
+
+  let store: ListStore<InputChoice, Extra>;
+  if (!isNewBatch) {
+    store = prevStore;
+  } else if (elementsEqual) {
+    // Element-equal batch: keep the built store (no proxy rebuild) but
+    // track the new reference, so later re-renders of the same batch do
+    // not mistake themselves for a new batch.
+    store = prevStore;
+    store.source = rawChoices;
+    // The same choice object may have been mutated since the last batch
+    // (e.g. a search source that reuses its choices and flips `disabled`),
+    // so re-read every slot's data like a rebuild would.
+    for (const slot of store.slots) {
+      if (slot === undefined) continue;
+      const rawItem = rawChoices[slot.index];
+      if (Separator.isSeparator(rawItem)) continue;
+      slot.data = buildData(
+        toBaseData<Value>(rawItem),
+        isChoiceObject<Value, InputChoice>(rawItem) ? rawItem : undefined,
+        store.choiceIndexByItemIndex[slot.index]!,
+      );
+    }
+  } else {
     store = buildListStore(rawChoices, ctx, buildData);
     storeRef.current = store;
-    ctx.store = store;
   }
+  ctx.store = store;
   ctx.loop = loop;
 
   const { items, slots, choices, choiceIndexByItemIndex } = store;
 
-  if (sourceChanged) {
-    const picked = options.initialActive?.(choices);
+  // A new choices reference is a new batch even when its elements are
+  // equal: the list store is reused, but `initialActive` still runs so
+  // a fresh batch resets the cursor.
+  if (isNewBatch) {
+    const picked = options.initialActive?.(store.choices);
     activeSlotRef.current = picked
       ? getChoiceSlot(picked)
-      : findFirstSelectableSlot(slots);
+      : findFirstSelectableSlot(store.slots);
   }
 
   const currentSlot = activeSlotRef.current;

@@ -10,28 +10,20 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
 import type { randomUUID as nodeRandomUUID } from 'node:crypto';
-import type { detect as chardetDetect } from 'chardet';
-import type iconvLite from 'iconv-lite';
 import {
   CreateFileError,
+  InvalidUtf8Error,
   LaunchEditorError,
   ReadFileError,
   RemoveFileError,
 } from './errors.ts';
 import { parseEditorCommand, type EditorParams } from './parse-editor-command.ts';
 
-type TextDecoders = {
-  detect: typeof chardetDetect;
-  iconv: typeof iconvLite;
-};
-
-// chardet, iconv-lite, and node:crypto pull ~17 modules + OpenSSL bindings and
-// are only needed when an external editor is actually launched. Load them
-// lazily so importing @inquirer/editor, @inquirer/prompts, or inquirer stays fast.
+// node:crypto pulls ~17 modules + OpenSSL bindings and is only needed when an
+// external editor is actually launched. Load it lazily so importing
+// @inquirer/editor, @inquirer/prompts, or inquirer stays fast.
 let cachedRequire: NodeJS.Require | undefined;
 let cachedRandomUUID: typeof nodeRandomUUID | undefined;
-let cachedDecoders: TextDecoders | undefined;
-let decodersPromise: Promise<TextDecoders> | undefined;
 
 function getRequire(): NodeJS.Require {
   return (cachedRequire ??= createRequire(import.meta.url));
@@ -48,41 +40,36 @@ function getRandomUUID(): string {
   return cachedRandomUUID();
 }
 
-function loadDecodersSync(): TextDecoders {
-  if (cachedDecoders) return cachedDecoders;
-  const require = getRequire();
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const { detect } = require('chardet') as { detect: typeof chardetDetect };
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  const iconv = require('iconv-lite') as typeof iconvLite;
-  cachedDecoders = { detect, iconv };
-  return cachedDecoders;
-}
+const strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
+const utf16leDecoder = new TextDecoder('utf-16le');
+const utf16beDecoder = new TextDecoder('utf-16be');
 
-async function loadDecodersAsync(): Promise<TextDecoders> {
-  if (cachedDecoders) return cachedDecoders;
-  decodersPromise ??= Promise.all([import('chardet'), import('iconv-lite')]).then(
-    ([{ detect }, iconvMod]) => {
-      cachedDecoders = { detect, iconv: iconvMod.default };
-      return cachedDecoders;
-    },
-    (error: unknown) => {
-      decodersPromise = undefined;
-      throw error;
-    },
-  );
-  return decodersPromise;
-}
-
-function decodeBuffer(buffer: Buffer, { detect, iconv }: TextDecoders): string {
-  let encoding: string = detect(buffer) ?? 'utf8';
-
-  if (!iconv.encodingExists(encoding)) {
-    // Probably a bad idea, but will at least prevent crashing
-    encoding = 'utf8';
+// Decoding treats the edited file as UTF-8. A leading byte-order mark is the
+// one non-heuristic signal honored before that: a BOM'd UTF-16 file decodes
+// through Node's built-in TextDecoder, so an editor save in UTF-16 still
+// round-trips. Everything else — a buffer that is not well-formed UTF-8
+// (another charset, or BOM-less UTF-16) — is rejected with a clear error
+// instead of being silently decoded into mojibake: editors must save the
+// file as UTF-8.
+function decodeTempFileBuffer(buffer: Buffer): string {
+  if (buffer[0] === 0xff && buffer[1] === 0xfe) {
+    // FF FE 00 00 is a UTF-32LE BOM. Node has no built-in UTF-32 decoder,
+    // and decoding those bytes as UTF-16LE would be mojibake — reject.
+    if (buffer[2] === 0 && buffer[3] === 0) throw new InvalidUtf8Error();
+    return utf16leDecoder.decode(buffer);
   }
-
-  return iconv.decode(buffer, encoding);
+  if (buffer[0] === 0xfe && buffer[1] === 0xff) {
+    return utf16beDecoder.decode(buffer);
+  }
+  // NUL bytes get the same rejection: a UTF-8 answer never contains one, and
+  // a NUL marks binary content or a BOM-less UTF-16/UTF-32 text (whose ASCII
+  // letters otherwise decode to interleaved NULs rather than throwing).
+  if (buffer.includes(0)) throw new InvalidUtf8Error();
+  try {
+    return strictUtf8Decoder.decode(buffer);
+  } catch {
+    throw new InvalidUtf8Error();
+  }
 }
 
 type StringCallback = (err: Error | undefined, result: string | undefined) => void;
@@ -98,7 +85,13 @@ export type FileOptions = {
 /** @deprecated Use FileOptions */
 export type IFileOptions = FileOptions;
 
-export { CreateFileError, LaunchEditorError, ReadFileError, RemoveFileError };
+export {
+  CreateFileError,
+  InvalidUtf8Error,
+  LaunchEditorError,
+  ReadFileError,
+  RemoveFileError,
+};
 
 export function edit(text = '', fileOptions?: FileOptions): string {
   return new ExternalEditor(text, fileOptions).run();
@@ -171,8 +164,21 @@ export class ExternalEditor {
   }
 
   public runAsync(callback?: StringCallback): Promise<string> {
-    this.createTempFile();
     const promise = new Promise<void>((resolve, reject) => {
+      try {
+        this.createTempFile();
+      } catch (createFileError) {
+        // Report creation failures through the promise (and the callback
+        // below) instead of throwing synchronously, so callers only have
+        // one error channel to handle.
+        reject(
+          createFileError instanceof Error
+            ? createFileError
+            : new Error(String(createFileError)),
+        );
+        return;
+      }
+
       try {
         const editorProcess = spawn(this.editor.bin, this.editorArgs(), {
           shell: false,
@@ -189,8 +195,8 @@ export class ExternalEditor {
         reject(new LaunchEditorError(launchError));
       }
     })
-      .then(async () => {
-        await this.readTemporaryFileAsync();
+      .then(() => {
+        this.readTemporaryFile();
         return this.text;
       })
       .finally(() => {
@@ -234,6 +240,18 @@ export class ExternalEditor {
       }
       writeFileSync(this.tempFile, this.text, opt);
     } catch (createFileError) {
+      // The temp directory may already exist when writing the file fails.
+      // Remove it so a failed run does not leak an empty directory, and
+      // keep the creation error if that removal also fails.
+      if (this.tempDir) {
+        try {
+          rmSync(this.tempDir, { force: true, recursive: true });
+        } catch {
+          // Nothing useful to add to the creation error below.
+        }
+        this.tempFile = '';
+        this.tempDir = '';
+      }
       throw new CreateFileError(createFileError);
     }
   }
@@ -243,26 +261,14 @@ export class ExternalEditor {
   }
 
   private readTemporaryFile() {
+    // Decoding errors (InvalidUtf8Error) carry their own actionable message,
+    // so only filesystem failures get wrapped in ReadFileError.
+    let tempFileBuffer: Buffer;
     try {
-      const tempFileBuffer = readFileSync(this.tempFile);
-      this.text =
-        tempFileBuffer.length === 0
-          ? ''
-          : decodeBuffer(tempFileBuffer, loadDecodersSync());
+      tempFileBuffer = readFileSync(this.tempFile);
     } catch (readFileError) {
       throw new ReadFileError(readFileError);
     }
-  }
-
-  private async readTemporaryFileAsync() {
-    try {
-      const tempFileBuffer = readFileSync(this.tempFile);
-      this.text =
-        tempFileBuffer.length === 0
-          ? ''
-          : decodeBuffer(tempFileBuffer, await loadDecodersAsync());
-    } catch (readFileError) {
-      throw new ReadFileError(readFileError);
-    }
+    this.text = decodeTempFileBuffer(tempFileBuffer);
   }
 }

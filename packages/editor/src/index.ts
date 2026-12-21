@@ -16,8 +16,6 @@ import type { PartialDeep, InquirerReadline } from '@inquirer/type';
 type EditorTheme = {
   validationFailureMode: 'keep' | 'clear';
   style: {
-    loadingMessage: () => string;
-    waitingMessage: (enterKey: string) => string;
     validationError: string;
   };
 };
@@ -25,8 +23,6 @@ type EditorTheme = {
 const editorTheme: EditorTheme = {
   validationFailureMode: 'keep',
   style: {
-    loadingMessage: () => 'Validating...',
-    waitingMessage: (enterKey) => `Press ${enterKey} to launch your preferred editor.`,
     validationError: 'You must provide a valid value',
   },
 };
@@ -59,21 +55,39 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   const prefix = usePrefix({ status, theme });
 
   async function startEditor(rl: InquirerReadline) {
+    // The readline can close while the editor is open: the prompt was aborted
+    // through its signal, or piped stdin ended. Resuming a closed readline
+    // throws ERR_USE_AFTER_CLOSE, so only resume it if it is still open.
+    const rlState = { closed: false };
+    const onClose = () => {
+      rlState.closed = true;
+    };
+    rl.on('close', onClose);
     rl.pause();
 
     let answer: string;
     try {
       answer = await editAsync(value, { postfix, ...fileProps });
     } catch (error: unknown) {
-      // Only the external editor failed here, so the readline is guaranteed
-      // to still be open (it stays paused across editAsync): resume it so the
-      // user can retry, and surface the error.
-      rl.resume();
+      // Only the external editor failed here: resume the readline so the user
+      // can retry, and surface the error.
+      if (!rlState.closed) rl.resume();
       setError(String(error));
+      return;
+    } finally {
+      rl.removeListener('close', onClose);
+    }
+
+    if (!rlState.closed) {
+      rl.resume();
+    } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
+      // The readline closed because the prompt settled while the editor was
+      // open (aborted, or EOF on a TTY): the edited text has nowhere to go.
+      // Piped stdin ending is the other close case: the prompt stays alive
+      // and settles with the edited text on its own.
       return;
     }
 
-    rl.resume();
     setStatus('loading');
 
     // Validation can fail two ways — the validator returning false/an error
@@ -126,12 +140,9 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   });
 
   const message = theme.style.message(config.message, status);
-  let helpTip = '';
-  if (status === 'loading') {
-    helpTip = theme.style.help(theme.style.loadingMessage());
-  } else if (status === 'idle') {
-    const enterKey = theme.style.key('enter');
-    helpTip = theme.style.help(theme.style.waitingMessage(enterKey));
+  let helpTip: string | undefined;
+  if (status === 'idle') {
+    helpTip = theme.style.keysHelpTip([['⏎', 'launch your editor']]);
   }
 
   let error = '';
@@ -139,5 +150,8 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     error = theme.style.error(errorMsg);
   }
 
-  return [[prefix, message, helpTip].filter(Boolean).join(' '), error];
+  return [
+    theme.style.statusLine({ prefix, message }),
+    [error, helpTip].filter(Boolean).join('\n'),
+  ];
 });

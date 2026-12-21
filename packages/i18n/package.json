@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/i18n",
-  "version": "2.0.0",
+  "version": "3.0.3",
   "description": "Internationalized Inquirer prompts - drop-in package with i18n support",
   "keywords": [
     "answer",
@@ -109,11 +109,15 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^13.0.0",
-    "@inquirer/prompts": "^9.0.0"
+    "@inquirer/core": "^14.0.2",
+    "@inquirer/prompts": "^10.0.2"
   },
   "devDependencies": {
+    "@inquirer/ansi": "workspace:*",
     "@repo/tsconfig": "workspace:*",
+    "@xterm/headless": "^6.0.0",
+    "fast-string-width": "^3.0.2",
+    "fast-wrap-ansi": "^0.2.0",
     "typescript": "^7.0.2"
   },
   "peerDependencies": {

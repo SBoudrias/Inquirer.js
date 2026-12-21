@@ -1,3 +1,5 @@
+import { AbortPromptError } from '@inquirer/core';
+
 type NextHandler<T> = (value: T) => void;
 type ErrorHandler = (error: unknown) => void;
 type CompleteHandler = () => void;
@@ -299,15 +301,28 @@ export function isObservableLike<T>(
   );
 }
 
-export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterable<T> {
+export function observableToAsyncIterable<T>(
+  source: Observable<T>,
+  signal?: AbortSignal,
+): AsyncIterable<T> {
   return {
     [Symbol.asyncIterator](): AsyncIterator<T> {
       const values: Array<QueueItem<T>> = [];
       const pending: Array<PendingIterator<T>> = [];
-      let completed = false;
-      let errored = false;
+      let completed = false as boolean;
+      let errored = false as boolean;
       let thrownError: Error | undefined;
       let subscription: SubscriptionLike | undefined;
+
+      const unsubscribe = () => {
+        signal?.removeEventListener('abort', abort);
+        if (!subscription) {
+          return;
+        }
+        const sub = subscription;
+        subscription = undefined;
+        sub.unsubscribe();
+      };
 
       const resolvePending = (result: IteratorResult<T>) => {
         while (pending.length > 0) {
@@ -315,11 +330,22 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
         }
       };
 
-      const rejectPending = (error: unknown) => {
+      const fail = (error: unknown) => {
+        values.length = 0;
+        errored = true;
+        thrownError = toError(error);
+        try {
+          unsubscribe();
+        } catch (cleanupError: unknown) {
+          // A throwing teardown must reject the read, not escape the abort listener.
+          thrownError = toError(cleanupError);
+        }
         while (pending.length > 0) {
-          pending.shift()?.reject(error);
+          pending.shift()?.reject(thrownError);
         }
       };
+
+      const abort = () => fail(new AbortPromptError({ cause: signal?.reason }));
 
       const iterator: AsyncIterator<T> = {
         next() {
@@ -343,12 +369,18 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
         return() {
           completed = true;
           values.length = 0;
-          subscription?.unsubscribe();
+          unsubscribe();
           resolvePending({ done: true, value: undefined });
           return Promise.resolve({ done: true, value: undefined });
         },
       };
 
+      if (signal?.aborted) {
+        abort();
+        return iterator;
+      }
+
+      signal?.addEventListener('abort', abort);
       try {
         subscription = source.subscribe({
           next(value) {
@@ -369,11 +401,7 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
               return;
             }
 
-            values.length = 0;
-            errored = true;
-            thrownError = toError(error);
-            rejectPending(thrownError);
-            subscription?.unsubscribe();
+            fail(error);
           },
           complete() {
             if (completed || errored) {
@@ -382,13 +410,16 @@ export function observableToAsyncIterable<T>(source: Observable<T>): AsyncIterab
 
             completed = true;
             resolvePending({ done: true, value: undefined });
+            unsubscribe();
           },
         });
+        // If `source.subscribe()` completed or errored synchronously before
+        // returning its subscription, run teardown now that we hold it.
+        if (completed || errored) {
+          unsubscribe();
+        }
       } catch (error: unknown) {
-        values.length = 0;
-        errored = true;
-        thrownError = toError(error);
-        rejectPending(thrownError);
+        fail(error);
       }
 
       return iterator;
