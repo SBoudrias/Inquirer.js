@@ -636,17 +636,22 @@ describe('input prompt', () => {
     const { answer, events, getScreen } = await render(input, {
       message: 'What is your name',
     });
-    // Each render ends by moving the cursor to its 1-based column (CSI <n> G).
-    const cursorColumn = () => getScreen({ raw: true }).split('\u001B[').at(-1);
+    // The cursor's 1-based column, read from the last cursor-move sequence
+    // (CSI <n> G) of the raw render.
+    const cursorColumn = () =>
+      getScreen({ raw: true })
+        .split('\u001B[')
+        .findLast((part) => /^\d+G/.test(part))
+        ?.match(/^(\d+)G/)?.[1];
 
     events.type('John');
-    expect(cursorColumn()).toBe(`${'? What is your name John'.length + 1}G`);
+    expect(cursorColumn()).toBe(String('? What is your name John'.length + 1));
 
     events.type('  ');
-    expect(cursorColumn()).toBe(`${'? What is your name John  '.length + 1}G`);
+    expect(cursorColumn()).toBe(String('? What is your name John  '.length + 1));
 
     events.type('Doe');
-    expect(cursorColumn()).toBe(`${'? What is your name John  Doe'.length + 1}G`);
+    expect(cursorColumn()).toBe(String('? What is your name John  Doe'.length + 1));
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('John  Doe');
