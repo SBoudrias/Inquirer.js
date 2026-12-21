@@ -2146,6 +2146,30 @@ describe('AbortSignal support', () => {
     promise.ui.close();
     await expect(promise).rejects.toThrow(AbortPromptError);
   });
+
+  it('displayed skipped questions can be aborted by module signal', async () => {
+    const abortController = new AbortController();
+    const localPrompt = createTestPromptModule({
+      signal: abortController.signal,
+    });
+
+    const promise = localPrompt({
+      type: 'input',
+      name: 'q1',
+      message: 'message',
+      default() {
+        abortController.abort('cancelled');
+        return 'foo';
+      },
+      when: { ask: false, display: true },
+    });
+
+    await expect(promise).rejects.toMatchObject({
+      name: 'AbortPromptError',
+      cause: 'cancelled',
+    });
+    expect(await screen.getFullOutput()).toBe('');
+  });
 });
 
 describe('Non-TTY checks', () => {
