@@ -229,7 +229,7 @@ type DefaultTheme = {
      * ```ts
      * (parts) =>
      *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-     *     .filter((part) => part !== undefined && part !== '')
+     *     .filter((part): part is string => typeof part === 'string' && part.length > 0)
      *     .join(' ')
      * ```
      */
@@ -278,7 +278,7 @@ export const defaultTheme: DefaultTheme = {
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
     statusLine: (parts: StatusLineParts) =>
       [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-        .filter((part) => part !== undefined && part !== '')
+        .filter((part): part is string => typeof part === 'string' && part.length > 0)
         .join(' '),
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
