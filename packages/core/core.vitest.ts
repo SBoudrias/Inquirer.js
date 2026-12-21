@@ -1346,7 +1346,7 @@ describe('makeTheme()', () => {
     await expect(answer).resolves.toEqual('done');
   });
 
-  it('composes the main line from the named parts in order, skipping absent ones', () => {
+  it('composes the main line from the named parts in order, skipping absent and empty ones', () => {
     const { statusLine } = defaultTheme.style;
 
     // The canonical order, with every part present.
@@ -1363,10 +1363,14 @@ describe('makeTheme()', () => {
     expect(statusLine({ prefix: 'p', message: 'm' })).toBe('p m');
     expect(statusLine({ prefix: 'p', message: 'm', defaultValue: 'd' })).toBe('p m d');
 
-    // An empty-string part is rendered, not skipped: it separates the parts
-    // around it like any other part would (the default trims the trailing
-    // end of the line).
-    expect(statusLine({ prefix: 'p', message: '', defaultValue: 'd' })).toBe('p  d');
+    // An empty-string part is skipped like an absent one: a prompt passes
+    // `answer: ''` until the user types, and that leaves no trailing space.
+    expect(statusLine({ prefix: 'p', message: '', defaultValue: 'd' })).toBe('p d');
+
+    // The answer is what the user typed: its trailing spaces stay, so the
+    // cursor lands after them.
+    expect(statusLine({ prefix: 'p', message: 'm', answer: 'a  ' })).toBe('p m a  ');
+    expect(statusLine({ prefix: 'p', message: 'm', answer: '' })).toBe('p m');
   });
 
   it('types StatusLineParts with every part optional', () => {

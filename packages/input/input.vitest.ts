@@ -632,6 +632,31 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mike"`);
   });
 
+  it('moves the cursor past trailing spaces typed in the answer', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'What is your name',
+    });
+    // The cursor's 1-based column, read from the last cursor-move sequence
+    // (CSI <n> G) of the raw render.
+    const cursorColumn = () =>
+      getScreen({ raw: true })
+        .split('\u001B[')
+        .findLast((part) => /^\d+G/.test(part))
+        ?.match(/^(\d+)G/)?.[1];
+
+    events.type('John');
+    expect(cursorColumn()).toBe(String('? What is your name John'.length + 1));
+
+    events.type('  ');
+    expect(cursorColumn()).toBe(String('? What is your name John  '.length + 1));
+
+    events.type('Doe');
+    expect(cursorColumn()).toBe(String('? What is your name John  Doe'.length + 1));
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John  Doe');
+  });
+
   it('is theme-able', async () => {
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Answer must be: 2',
