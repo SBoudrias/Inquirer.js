@@ -372,6 +372,68 @@ describe('promptModule(...)', () => {
       ]);
     });
 
+    it('stops waiting for the first Observable question on ui.close()', async () => {
+      const leaky = createLeakyQuestionSource();
+      const promise = promptModule(leaky.questions);
+      const onError = vi.fn();
+      promise.ui.process.subscribe({ error: onError });
+
+      promise.ui.close();
+      leaky.emitComplete();
+
+      await expect(promise).rejects.toThrow(AbortPromptError);
+      expect(onError).toHaveBeenCalledWith(expect.any(AbortPromptError));
+      expect(leaky.unsubscribeCount()).toBe(1);
+    });
+
+    it('aborts between Observable questions and preserves the reason', async () => {
+      const controller = new AbortController();
+      const localPrompt = createTestPromptModule({ signal: controller.signal });
+      const questions = new Subject<Question>();
+      const promise = localPrompt(questions);
+      const events = promise.ui.process[Symbol.asyncIterator]();
+      questions.next({ type: 'stub', name: 'q1', message: 'message' });
+      await expect(events.next()).resolves.toEqual({
+        done: false,
+        value: { name: 'q1', answer: 'bar' },
+      });
+
+      controller.abort('cancelled');
+
+      expect(questions.observed).toBe(false);
+      await expect(promise).rejects.toMatchObject({
+        name: 'AbortPromptError',
+        cause: 'cancelled',
+      });
+      await expect(events.next()).rejects.toThrow(AbortPromptError);
+    });
+
+    it('does not subscribe to Observable questions when already aborted', async () => {
+      const localPrompt = createTestPromptModule({ signal: AbortSignal.abort() });
+      const questions = new Subject<Question>();
+      const subscribe = vi.spyOn(questions, 'subscribe');
+      const promise = localPrompt(questions);
+      questions.complete();
+
+      await expect(promise).rejects.toThrow(AbortPromptError);
+      expect(subscribe).not.toHaveBeenCalled();
+    });
+
+    it('rejects if the Observable teardown throws during cancellation', async () => {
+      const failure = new Error('Teardown failed');
+      const questions: Observable<Question> = {
+        subscribe: () => ({
+          unsubscribe() {
+            throw failure;
+          },
+        }),
+      };
+      const promise = promptModule(questions);
+      promise.ui.close();
+
+      await expect(promise).rejects.toBe(failure);
+    });
+
     it('rejects when an Observable question source errors', async () => {
       const questions = new Subject<Question>();
       const error = new Error('Question source failed');
