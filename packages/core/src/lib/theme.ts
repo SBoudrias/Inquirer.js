@@ -7,9 +7,9 @@ import type { Keybinding } from './key.ts';
  * The named parts a prompt's main line is made of, passed to
  * `theme.style.statusLine()`.
  *
- * Each value is the already-styled rendering of one element of the line. A part
- * the prompt doesn't render is absent or an empty string, and is left out of
- * the line.
+ * Each value is the already-styled rendering of one element of the line. A key
+ * the prompt doesn't render is left out; an empty-string part stays (an empty
+ * string typically holds the cursor position).
  */
 export type StatusLineParts = {
   /**
@@ -219,8 +219,8 @@ type DefaultTheme = {
      * Renders a prompt's main line from its named parts.
      *
      * Each part is the already-styled rendering of one element of the line:
-     * absent and empty-string parts are omitted, so a part a prompt doesn't
-     * render leaves no separator behind.
+     * absent parts are omitted, while an empty-string part is rendered (an
+     * empty string typically holds the cursor position).
      *
      * @param parts - The parts of the main line, keyed by name.
      * @returns The rendered main line.
@@ -229,8 +229,9 @@ type DefaultTheme = {
      * ```ts
      * (parts) =>
      *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-     *     .filter((part): part is string => typeof part === 'string' && part.length > 0)
+     *     .filter((part) => part !== undefined)
      *     .join(' ')
+     *     .trimEnd()
      * ```
      */
     statusLine: (parts: StatusLineParts) => string;
@@ -278,8 +279,9 @@ export const defaultTheme: DefaultTheme = {
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
     statusLine: (parts: StatusLineParts) =>
       [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-        .filter((part): part is string => typeof part === 'string' && part.length > 0)
-        .join(' '),
+        .filter((part) => part !== undefined)
+        .join(' ')
+        .trimEnd(),
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
         .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
