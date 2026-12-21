@@ -7,9 +7,9 @@ import type { Keybinding } from './key.ts';
  * The named parts a prompt's main line is made of, passed to
  * `theme.style.statusLine()`.
  *
- * Each value is the already-styled rendering of one element of the line. A key
- * the prompt doesn't render is left out; an empty-string part stays (an empty
- * string typically holds the cursor position).
+ * Each value is the already-styled rendering of one element of the line. A part
+ * the prompt doesn't render is absent or an empty string, and is left out of
+ * the line.
  */
 export type StatusLineParts = {
   /**
@@ -219,20 +219,18 @@ type DefaultTheme = {
      * Renders a prompt's main line from its named parts.
      *
      * Each part is the already-styled rendering of one element of the line:
-     * absent parts are omitted, while an empty-string part is rendered (an
-     * empty string typically holds the cursor position).
+     * absent and empty-string parts are omitted, so a part a prompt doesn't
+     * render leaves no separator behind.
      *
      * @param parts - The parts of the main line, keyed by name.
      * @returns The rendered main line.
      *
      * @defaultValue
      * ```ts
-     * (parts) => {
-     *   const line = [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-     *     .filter((part) => part !== undefined)
-     *     .join(' ');
-     *   return parts.answer ? line : line.trimEnd();
-     * }
+     * (parts) =>
+     *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+     *     .filter((part) => part !== undefined && part !== '')
+     *     .join(' ')
      * ```
      */
     statusLine: (parts: StatusLineParts) => string;
@@ -278,14 +276,10 @@ export const defaultTheme: DefaultTheme = {
     help: (text: string) => styleText('dim', text),
     highlight: (text: string) => styleText('cyan', text),
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
-    statusLine: (parts: StatusLineParts) => {
-      const line = [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-        .filter((part) => part !== undefined)
-        .join(' ');
-      // A non-empty answer ends the line with what the user typed: trimming it
-      // would drop typed trailing spaces and leave the cursor short of them.
-      return parts.answer ? line : line.trimEnd();
-    },
+    statusLine: (parts: StatusLineParts) =>
+      [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+        .filter((part) => part !== undefined && part !== '')
+        .join(' '),
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
         .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)
