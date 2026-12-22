@@ -80,6 +80,16 @@ async function fetchAsyncQuestionProperty<
   return propGetter as RawValue;
 }
 
+/**
+ * Whether the `disabled` property of a choice is a function of the answers. It must be
+ * resolved before reaching the prompts, which would see any function as truthy.
+ */
+function isDisabledGetter(
+  disabled: unknown,
+): disabled is (answers: Answers) => boolean | string {
+  return typeof disabled === 'function';
+}
+
 export interface PromptBase {
   /**
    * Runs the prompt.
@@ -292,6 +302,9 @@ export default class PromptsRunner<A extends Answers> {
                     : 'name' in choice
                       ? choice.name
                       : undefined,
+                ...('disabled' in choice && isDisabledGetter(choice.disabled)
+                  ? { disabled: choice.disabled(this.answers) }
+                  : {}),
               };
 
         if ('value' in choiceObj && Array.isArray(defaultValue)) {
