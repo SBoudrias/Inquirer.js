@@ -57,7 +57,8 @@ type SearchConfig<Value = string> = {
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
 // Submission flow state, separate from the source subscription: a pending
-// or rejected `validate()` run. Clear errors on a query edit or selection change.
+// or rejected `validate()` run. The error clears on a query edit or a
+// selection change.
 type SubmissionState = {
   status: 'idle' | 'validating' | 'done';
   error: string | undefined;
@@ -203,9 +204,9 @@ export default createPrompt(
           rl.clearLine(0);
           rl.write(searchTerm);
         }
-        const next = isUpKey(key) ? active?.prev() : active?.next();
-        if (next && next !== active) {
-          next.setActive();
+        const target = isUpKey(key) ? active?.prev() : active?.next();
+        if (target && target !== active) {
+          target.setActive();
           clearValidationError();
         }
       } else {
