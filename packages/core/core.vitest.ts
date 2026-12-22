@@ -1237,6 +1237,28 @@ describe('Error handling', () => {
     await expect(answer).rejects.toThrow('Error in async keypress handler');
   });
 
+  it('surface errors from async useKeypress handlers after piped stdin ends', async () => {
+    const validation = Promise.withResolvers<void>();
+    const prompt = createPrompt(() => {
+      useKeypress(async () => {
+        await validation.promise;
+      });
+
+      return 'Question';
+    });
+
+    const input = new PassThrough();
+    const output = new PassThrough();
+    output.resume();
+    const answer = prompt({ message: 'Question' }, { input, output });
+
+    input.end('\r');
+    await setImmediate();
+    validation.reject(new Error('Error in async keypress handler'));
+
+    await expect(answer).rejects.toThrow('Error in async keypress handler');
+  });
+
   it('surface errors in useEffect cleanup functions', async () => {
     const prompt = createPrompt((_config: object, done: (value: string) => void) => {
       useEffect(() => {
