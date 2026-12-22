@@ -895,6 +895,35 @@ describe('search prompt', () => {
     await expect(answer).resolves.toEqual('dist/index.js');
   });
 
+  it.each(['up', 'down'] as const)(
+    'shows the new selection after moving %s from a rejected match',
+    async (key) => {
+      const places = key === 'up' ? ['Yorkshire', 'York'] : ['York', 'Yorkshire'];
+      const source = vi.fn(() => places);
+      const { answer, events, getScreen, nextRender } = await render(search, {
+        message: 'Select a place',
+        initialValue: 'York',
+        default: 'York',
+        source,
+        validate: (value: string) => value !== 'York' || 'York is unavailable',
+      });
+
+      events.keypress('enter');
+      await nextRender();
+      expect(getScreen()).toContain('York is unavailable');
+
+      // Moving past the end leaves the rejected choice active.
+      events.keypress(key === 'up' ? 'down' : 'up');
+      expect(getScreen()).toContain('York is unavailable');
+
+      events.keypress(key);
+      expect(getScreen()).toContain('❯ Yorkshire');
+      expect(source).toHaveBeenCalledTimes(1);
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('Yorkshire');
+    },
+  );
+
   it('handles validation errors', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a Canadian province',
