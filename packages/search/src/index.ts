@@ -57,7 +57,7 @@ type SearchConfig<Value = string> = {
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
 // Submission flow state, separate from the source subscription: a pending
-// or rejected `validate()` run. The error clears with the next query edit.
+// or rejected `validate()` run. Clear errors on a query edit or selection change.
 type SubmissionState = {
   status: 'idle' | 'validating' | 'done';
   error: string | undefined;
@@ -145,15 +145,17 @@ export default createPrompt(
       }
     }, []);
 
-    // A query edit supersedes any validation error: clearing it in the
-    // same batched render as the term change keeps the error off the
-    // screen from the keystroke's echo render on. Returning `prev`
-    // unchanged when there is no error makes the update a no-op bail.
-    const updateSearchTerm = (next: string) => {
-      setSearchTerm(next);
+    // Clear the rejected choice's error in the same render as the edit
+    // or cursor movement so the newly active choice is visible.
+    const clearValidationError = () => {
       setSubmission((prev) =>
         prev.error === undefined ? prev : { ...prev, error: undefined },
       );
+    };
+
+    const updateSearchTerm = (next: string) => {
+      setSearchTerm(next);
+      clearValidationError();
     };
 
     useKeypress(async (key, rl) => {
@@ -201,10 +203,10 @@ export default createPrompt(
           rl.clearLine(0);
           rl.write(searchTerm);
         }
-        if (isUpKey(key)) {
-          active?.prev().setActive();
-        } else {
-          active?.next().setActive();
+        const next = isUpKey(key) ? active?.prev() : active?.next();
+        if (next && next !== active) {
+          next.setActive();
+          clearValidationError();
         }
       } else {
         updateSearchTerm(rl.line);
