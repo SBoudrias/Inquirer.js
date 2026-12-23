@@ -499,7 +499,7 @@ type PromptConfig = {
 export default createPrompt<string, PromptConfig>((config, done) => {
   const theme = makeTheme(config.theme);
 
-  const prefix = usePrefix({ status, theme });
+  const prefix = usePrefix({ status: 'idle', theme });
 
   return `${prefix} ${theme.style.highlight('hello')}`;
 });
@@ -508,10 +508,12 @@ export default createPrompt<string, PromptConfig>((config, done) => {
 To setup a custom theme:
 
 ```ts
-import { createPrompt, makeTheme, type Theme } from '@inquirer/core';
+import { createPrompt, usePrefix, makeTheme, type Theme } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 
-type PromptTheme = {};
+type PromptTheme = {
+  icon: string;
+};
 
 const promptTheme: PromptTheme = {
   icon: '!',
@@ -524,7 +526,7 @@ type PromptConfig = {
 export default createPrompt<string, PromptConfig>((config, done) => {
   const theme = makeTheme(promptTheme, config.theme);
 
-  const prefix = usePrefix({ status, theme });
+  const prefix = usePrefix({ status: 'idle', theme });
 
   return `${prefix} ${theme.icon}`;
 });
