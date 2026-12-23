@@ -477,6 +477,25 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mikey"`);
   });
 
+  it('clears the error when tab fills in a rejected default', async () => {
+    const { answer, events, getScreen, nextRender } = await render(input, {
+      message: 'What is your name',
+      default: 'Mike',
+      validate: (value) => value !== 'Mike' || 'Name already taken',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Name already taken');
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike"`);
+
+    events.type('y');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('Mikey');
+  });
+
   it("handle editing the default option when prefill is set to 'tab'", async () => {
     const { answer, events, getScreen } = await render(input, {
       message: 'What is your name',

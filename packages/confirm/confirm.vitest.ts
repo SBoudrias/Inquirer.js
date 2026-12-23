@@ -338,6 +338,22 @@ describe('confirm prompt', () => {
   // handler rewrites the shown value, the next keystroke edits what is shown
   // — typing appends, Backspace removes one character. The unrecognized-
   // input rejection is covered above ("shows an error and keeps prompting").
+  it('clears the error when answering with the tab key', async () => {
+    const { answer, events, getScreen } = await render(confirm, {
+      message: 'Do you want to proceed?',
+    });
+
+    events.type('x');
+    events.keypress('enter');
+    expect(getScreen()).toContain('You must answer with "Yes" or "No"');
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot('"? Do you want to proceed? (Y/n) No"');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(false);
+  });
+
   it('keeps the tab-toggled answer editable', async () => {
     const { answer, events, getScreen } = await render(confirm, {
       message: 'Do you want to proceed?',
