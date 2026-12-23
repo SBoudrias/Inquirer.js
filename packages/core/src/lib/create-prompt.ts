@@ -16,21 +16,31 @@ const nativeClearImmediate = globalThis.clearImmediate;
 /**
  * Register an event listener and return its disposer, so registrations collapse
  * into a single statement: `cleanups.add(listenTo(rl, 'close', handler))`.
+ *
+ * `prepend` places the listener ahead of the ones already registered on that
+ * event: an emitter that has its own listener there (readline's `data` one)
+ * only lets a listener registered before it run first.
  */
 function listenTo(
   target:
     | Pick<InquirerReadline, 'on' | 'removeListener'>
+    | Pick<NodeJS.ReadableStream, 'on' | 'prependListener' | 'removeListener'>
     | Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
   event: string,
   listener: () => void,
+  { prepend = false }: { prepend?: boolean } = {},
 ): () => void {
-  if ('on' in target) {
-    target.on(event, listener);
-    return () => target.removeListener(event, listener);
+  if (!('on' in target)) {
+    target.addEventListener(event, listener);
+    return () => target.removeEventListener(event, listener);
   }
 
-  target.addEventListener(event, listener);
-  return () => target.removeEventListener(event, listener);
+  if (prepend && 'prependListener' in target) {
+    target.prependListener(event, listener);
+  } else {
+    target.on(event, listener);
+  }
+  return () => target.removeListener(event, listener);
 }
 
 type ViewFunction<Value, Config> = (
@@ -241,8 +251,7 @@ export function createPrompt<Value, Config>(
 
       // Readline emits every keypress of a paste within one `data` event. `hold`
       // must run before readline's own `data` listener, and `release` after it.
-      rl.input.prependListener('data', screen.hold);
-      cleanups.add(() => rl.input.removeListener('data', screen.hold));
+      cleanups.add(listenTo(rl.input, 'data', screen.hold, { prepend: true }));
       cleanups.add(
         listenTo(rl.input, 'data', () => {
           try {
