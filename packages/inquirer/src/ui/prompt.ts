@@ -291,21 +291,24 @@ export default class PromptsRunner<A extends Answers> {
       choices = resolvedChoices.map((choice: unknown) => {
         // Primitive choices (the README documents numbers) keep their raw
         // value, but the prompts render and search the name as a string.
-        const choiceObj =
-          typeof choice !== 'object' || choice == null
-            ? { name: String(choice), value: choice }
-            : {
-                ...choice,
-                value:
-                  'value' in choice
-                    ? choice.value
-                    : 'name' in choice
-                      ? choice.name
-                      : undefined,
-                ...('disabled' in choice && isDisabledGetter(choice.disabled)
-                  ? { disabled: choice.disabled(this.answers) }
-                  : {}),
-              };
+        let choiceObj: { name?: string; value?: unknown; disabled?: boolean | string };
+        if (typeof choice !== 'object' || choice == null) {
+          choiceObj = { name: String(choice), value: choice };
+        } else {
+          const disabled = 'disabled' in choice ? choice.disabled : undefined;
+
+          choiceObj = {
+            ...choice,
+            value:
+              'value' in choice
+                ? choice.value
+                : 'name' in choice
+                  ? choice.name
+                  : undefined,
+            // The legacy `disabled` function form receives the answers.
+            ...(isDisabledGetter(disabled) ? { disabled: disabled(this.answers) } : {}),
+          };
+        }
 
         if ('value' in choiceObj && Array.isArray(defaultValue)) {
           // Add checked to question for backward compatibility. default was supported as alternative of per choice checked.
