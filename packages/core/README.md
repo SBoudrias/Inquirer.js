@@ -499,7 +499,7 @@ type PromptConfig = {
 export default createPrompt<string, PromptConfig>((config, done) => {
   const theme = makeTheme(config.theme);
 
-  const prefix = usePrefix({ theme });
+  const prefix = usePrefix({ status: 'idle', theme });
 
   return `${prefix} ${theme.style.highlight('hello')}`;
 });
@@ -526,7 +526,7 @@ type PromptConfig = {
 export default createPrompt<string, PromptConfig>((config, done) => {
   const theme = makeTheme(promptTheme, config.theme);
 
-  const prefix = usePrefix({ theme });
+  const prefix = usePrefix({ status: 'idle', theme });
 
   return `${prefix} ${theme.icon}`;
 });
