@@ -195,8 +195,8 @@ export default class ScreenManager {
     const cursorPos = this.rl.getCursorPos();
     if (cursorPos.cols !== this.cursorPos.cols) {
       this.write(cursorTo(cursorPos.cols));
+      this.cursorPos = cursorPos;
     }
-    this.cursorPos = cursorPos;
   }
 
   done({ clearContent }: { clearContent: boolean }): void {
