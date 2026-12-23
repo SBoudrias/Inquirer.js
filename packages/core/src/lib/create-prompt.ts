@@ -238,6 +238,20 @@ export function createPrompt<Value, Config>(
       // output is muted. Register this after the initial cycle so useKeypress
       // runs first and any state-driven render syncs the cursor before the check.
       cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
+
+      // Readline emits every keypress of a paste within one `data` event. `hold`
+      // must run before readline's own `data` listener, and `release` after it.
+      rl.input.prependListener('data', screen.hold);
+      cleanups.add(() => rl.input.removeListener('data', screen.hold));
+      cleanups.add(
+        listenTo(rl.input, 'data', () => {
+          try {
+            screen.release();
+          } catch (error: unknown) {
+            rejectPrompt(error);
+          }
+        }),
+      );
     };
 
     // Proper Readable streams (like process.stdin) may have OS-level buffered

@@ -211,7 +211,7 @@ describe('input prompt', () => {
       });
 
       await setImmediate(); // Wait for the deferred first render on a TTY.
-      stdin.write(typed);
+      for (const char of typed) stdin.write(char);
       await setImmediate();
 
       // Every re-render emits exactly `cursorUps` total row-moves; a wrong
