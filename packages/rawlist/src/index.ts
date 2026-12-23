@@ -193,6 +193,7 @@ export default createPrompt(
         // next keystroke edits it instead of replacing it.
         const lineHadInput = rl.line !== '';
         rl.clearLine(0);
+        setError(undefined);
 
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
