@@ -174,6 +174,7 @@ export default class ScreenManager {
   }
 
   checkCursorPos(): void {
+    // A held frame is painted, and its cursor placed, by `release()`.
     if (this.held) return;
 
     const cursor = this.getCursor();

@@ -211,6 +211,8 @@ describe('input prompt', () => {
       });
 
       await setImmediate(); // Wait for the deferred first render on a TTY.
+      // One write is one paste chunk, which the prompt paints once: type
+      // character by character to get a render per keystroke.
       for (const char of typed) stdin.write(char);
       await setImmediate();
 

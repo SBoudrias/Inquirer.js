@@ -250,7 +250,8 @@ export function wrapContent(
 }
 
 /**
- * Returns the width of the active readline, or 80 as default value.
+ * Returns the width of the given output, defaulting to the active readline's,
+ * or 80 as default value.
  * @returns {number}
  */
 export function readlineWidth(

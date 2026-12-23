@@ -128,6 +128,8 @@ describe('createPrompt cursor sync', () => {
     expect(seen).toEqual(['a', 'ab', 'abc']);
     expect(chunks).toHaveLength(1);
     expect(chunks[0]).toContain('? abc');
+    // The cursor follows the whole typed line (`? ` + `abcde`), not what the
+    // prompt's own state rendered.
     expect(chunks[0]).toContain('\u001B[8G');
 
     input.write('\r');
@@ -153,6 +155,7 @@ describe('createPrompt cursor sync', () => {
 
     const answer = prompt({}, { input, output });
     broken = true;
+    // The write, and the paint it triggers, are synchronous.
     input.write('a');
     broken = false;
 
