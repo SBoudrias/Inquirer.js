@@ -289,12 +289,8 @@ export default class PromptsRunner<A extends Answers> {
     let choices;
     if (Array.isArray(resolvedChoices)) {
       choices = resolvedChoices.map((choice: unknown) => {
-        // Primitive choices (the README documents numbers) keep their raw
-        // value, but the prompts render and search the name as a string.
         let choiceObj: { name?: string; value?: unknown; disabled?: boolean | string };
-        if (typeof choice !== 'object' || choice == null) {
-          choiceObj = { name: String(choice), value: choice };
-        } else {
+        if (typeof choice === 'object' && choice != null) {
           const disabled = 'disabled' in choice ? choice.disabled : undefined;
 
           choiceObj = {
@@ -308,6 +304,10 @@ export default class PromptsRunner<A extends Answers> {
             // The legacy `disabled` function form receives the answers.
             ...(isDisabledGetter(disabled) ? { disabled: disabled(this.answers) } : {}),
           };
+        } else {
+          // Primitive choices (the README documents numbers) keep their raw
+          // value, but the prompts render and search the name as a string.
+          choiceObj = { name: String(choice), value: choice };
         }
 
         if ('value' in choiceObj && Array.isArray(defaultValue)) {
