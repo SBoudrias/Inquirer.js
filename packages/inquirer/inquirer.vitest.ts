@@ -1592,6 +1592,24 @@ describe('promptModule(...)', () => {
       expect(prefilled).toEqual({ user: { role: 'admin' } });
     });
 
+    it('should run prompt for a nested question whose parent answer is null', async () => {
+      const answers = await promptModule(
+        [{ type: 'stub', name: 'db.host', message: 'message', answer: 'bar' }],
+        { db: null },
+      );
+
+      expect(answers).toEqual({ db: { host: 'bar' } });
+    });
+
+    it('should not run prompt if the nested answer itself is null', async () => {
+      const answers = await promptModule(
+        [{ type: 'input', name: 'db.host', message: 'message', when: throwFunc }],
+        { db: { host: null } },
+      );
+
+      expect(answers).toEqual({ db: { host: null } });
+    });
+
     it('should run prompt if answer exists for question and askAnswered is set', async () => {
       const answers = await promptModule(
         [

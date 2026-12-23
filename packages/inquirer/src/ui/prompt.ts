@@ -36,7 +36,7 @@ export const _ = {
 
       if (index === arr.length - 1) {
         pointer[key] = value;
-      } else if (!(key in pointer) || typeof pointer[key] !== 'object') {
+      } else if (pointer[key] === null || typeof pointer[key] !== 'object') {
         pointer[key] = {};
       } else {
         // The caller may still hold this object (prefilled answers, choice values), so
@@ -65,7 +65,7 @@ export const _ = {
         .filter(Boolean)
         .reduce(
           // @ts-expect-error implicit any on res[key]
-          (res: object | undefined, key) => (res == null ? res : res[key]),
+          (res: object | undefined, key) => (res == null ? undefined : res[key]),
           obj,
         );
     const result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);
