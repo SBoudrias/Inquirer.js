@@ -436,6 +436,36 @@ describe('rawlist prompt', () => {
     await expect(answer).resolves.toBe(2);
   });
 
+  it('clears the error when picking a choice with the arrow keys', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select a number',
+      choices: [
+        { value: 1, description: 'The first number' },
+        { value: 2, description: 'The second number' },
+      ],
+    });
+
+    events.type('9');
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a number 9
+        1) 1
+        2) 2
+      > "9" isn't an available option"
+    `);
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a number 1
+        1) 1
+        2) 2
+      The first number"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(1);
+  });
+
   describe('disabled choices', () => {
     const toppings = [
       { name: 'Ham', value: 'ham' },
@@ -572,6 +602,29 @@ describe('rawlist prompt', () => {
 
       // Typing after the error still works.
       events.type('4');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('bacon');
+    });
+
+    it('clears the disabled error when moving to another choice with the arrow keys', async () => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: toppings,
+      });
+
+      events.type('2');
+      events.keypress('enter');
+      expect(getScreen()).toContain('This option is disabled and cannot be selected.');
+
+      events.keypress('up');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 4
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
       events.keypress('enter');
       await expect(answer).resolves.toEqual('bacon');
     });
