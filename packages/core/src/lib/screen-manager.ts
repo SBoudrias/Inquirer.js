@@ -27,6 +27,8 @@ export default class ScreenManager {
   private lastLine = '';
   private lastCursor: number | undefined;
   private lastColumns: number | undefined;
+  private held = false;
+  private heldFrame: (() => void) | undefined;
   private readonly rl: InquirerReadline;
 
   constructor(rl: InquirerReadline) {
@@ -59,7 +61,30 @@ export default class ScreenManager {
     this.rl.output.mute();
   }
 
+  hold = (): void => {
+    this.held = true;
+  };
+
+  release(): void {
+    this.held = false;
+    const paint = this.heldFrame;
+    this.heldFrame = undefined;
+    paint?.();
+    this.checkCursorPos();
+  }
+
   render(content: string, bottomContent = ''): void {
+    // Keys handled before `release()` can still edit the line without rendering,
+    // so the length must be read now to match `content`.
+    const lineLength = this.rl.line.length;
+    if (this.held) {
+      this.heldFrame = () => this.paint(content, bottomContent, lineLength);
+    } else {
+      this.paint(content, bottomContent, lineLength);
+    }
+  }
+
+  private paint(content: string, bottomContent: string, lineLength: number): void {
     // Write message to screen and setPrompt to control backspace
     const promptLine = lastLine(content);
     const rawPromptLine = stripVTControlCharacters(promptLine);
@@ -68,8 +93,8 @@ export default class ScreenManager {
     // rl.line (mainly because of the password prompt), so just rely on it's
     // length.
     let prompt = rawPromptLine;
-    if (this.rl.line.length > 0) {
-      prompt = prompt.slice(0, -this.rl.line.length);
+    if (lineLength > 0) {
+      prompt = prompt.slice(0, -lineLength);
     }
 
     this.rl.setPrompt(prompt);
@@ -93,7 +118,7 @@ export default class ScreenManager {
       this.lastColumns = columns;
     }
 
-    const width = readlineWidth();
+    const width = readlineWidth(this.rl.output);
     const wrapped = wrapContent(content, width, rawPromptLine);
     content = wrapped.text;
 
@@ -149,6 +174,9 @@ export default class ScreenManager {
   }
 
   checkCursorPos(): void {
+    // A held frame is painted, and its cursor placed, by `release()`.
+    if (this.held) return;
+
     const cursor = this.getCursor();
     const columns = this.getColumns();
     if (

@@ -5,6 +5,7 @@ import cliWidth from 'cli-width';
 // the same major so a wrapped row is never judged one column off by one side.
 import stringWidth from 'fast-string-width';
 import { wrapAnsi } from 'fast-wrap-ansi';
+import type { InquirerReadline } from '@inquirer/type';
 import { readline } from './hook-engine.ts';
 
 /**
@@ -249,9 +250,12 @@ export function wrapContent(
 }
 
 /**
- * Returns the width of the active readline, or 80 as default value.
+ * Returns the width of the given output, defaulting to the active readline's,
+ * or 80 as default value.
  * @returns {number}
  */
-export function readlineWidth(): number {
-  return cliWidth({ defaultWidth: 80, output: readline().output });
+export function readlineWidth(
+  output: InquirerReadline['output'] = readline().output,
+): number {
+  return cliWidth({ defaultWidth: 80, output });
 }
