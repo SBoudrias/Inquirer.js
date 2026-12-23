@@ -1101,6 +1101,46 @@ describe('promptModule(...)', () => {
     expect(screen.getScreen()).toBe('✔ Year? 2025');
   });
 
+  it('should resolve `disabled` choice functions with the current answers', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      { type: 'stub', name: 'size', message: 'Size', answer: 'small' },
+      {
+        type: 'checkbox',
+        name: 'toppings',
+        message: 'Toppings?',
+        choices: [
+          { value: 'cheese', disabled: ({ size }: Answers) => size === 'large' },
+          { value: 'ham', disabled: ({ size }: Answers) => size === 'small' },
+          {
+            value: 'olives',
+            disabled: ({ size }: Answers) => size === 'small' && '(large only)',
+          },
+          'mushrooms',
+        ],
+      },
+    ]);
+
+    await screen.next();
+    expect(screen.getScreen()).toMatchInlineSnapshot(`
+      "? Toppings?
+      ❯◯ cheese
+       - ham (disabled)
+       - olives (large only)
+       ◯ mushrooms
+
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+
+    screen.keypress('a');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({
+      size: 'small',
+      toppings: ['cheese', 'mushrooms'],
+    });
+  });
+
   it('should expose the Reactive interface', async () => {
     const spy = vi.fn();
 

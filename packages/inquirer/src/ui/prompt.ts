@@ -80,6 +80,16 @@ async function fetchAsyncQuestionProperty<
   return propGetter as RawValue;
 }
 
+/**
+ * Whether the `disabled` property of a choice is a function of the answers. It must be
+ * resolved before reaching the prompts, which would see any function as truthy.
+ */
+function isDisabledGetter(
+  disabled: unknown,
+): disabled is (answers: Answers) => boolean | string {
+  return typeof disabled === 'function';
+}
+
 export interface PromptBase {
   /**
    * Runs the prompt.
@@ -279,20 +289,26 @@ export default class PromptsRunner<A extends Answers> {
     let choices;
     if (Array.isArray(resolvedChoices)) {
       choices = resolvedChoices.map((choice: unknown) => {
-        // Primitive choices (the README documents numbers) keep their raw
-        // value, but the prompts render and search the name as a string.
-        const choiceObj =
-          typeof choice !== 'object' || choice == null
-            ? { name: String(choice), value: choice }
-            : {
-                ...choice,
-                value:
-                  'value' in choice
-                    ? choice.value
-                    : 'name' in choice
-                      ? choice.name
-                      : undefined,
-              };
+        let choiceObj: { name?: string; value?: unknown; disabled?: boolean | string };
+        if (typeof choice === 'object' && choice != null) {
+          const disabled = 'disabled' in choice ? choice.disabled : undefined;
+
+          choiceObj = {
+            ...choice,
+            value:
+              'value' in choice
+                ? choice.value
+                : 'name' in choice
+                  ? choice.name
+                  : undefined,
+            // The legacy `disabled` function form receives the answers.
+            ...(isDisabledGetter(disabled) ? { disabled: disabled(this.answers) } : {}),
+          };
+        } else {
+          // Primitive choices (the README documents numbers) keep their raw
+          // value, but the prompts render and search the name as a string.
+          choiceObj = { name: String(choice), value: choice };
+        }
 
         if ('value' in choiceObj && Array.isArray(defaultValue)) {
           // Add checked to question for backward compatibility. default was supported as alternative of per choice checked.
