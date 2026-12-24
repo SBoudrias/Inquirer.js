@@ -309,7 +309,7 @@ describe('password prompt', () => {
 
     const hidden = await render(password, {
       message: 'Enter your password',
-      theme: { style: { keysHelpTip: () => undefined } },
+      theme: { style: { keysHelpTip: () => {} } },
     });
     expect(hidden.getScreen()).toMatchInlineSnapshot(
       '"? Enter your password [input is masked]"',

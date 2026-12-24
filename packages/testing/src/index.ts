@@ -30,7 +30,9 @@ export async function render<Value, const Config>(
   input.unmute();
 
   const output = new BufferedStream();
-  const firstRender = new Promise<void>((resolve) => output.once('render', resolve));
+  const firstRender = new Promise<void>((resolve) => {
+    output.once('render', resolve);
+  });
 
   const answer = withEditableTerminal(() =>
     prompt(config, { ...options, input, output }),
@@ -78,7 +80,9 @@ export async function render<Value, const Config>(
     const waitForRender =
       output.writeCount > rendersConsumed
         ? Promise.resolve()
-        : new Promise<void>((resolve) => output.once('render', resolve));
+        : new Promise<void>((resolve) => {
+            output.once('render', resolve);
+          });
 
     // After detecting a render, let the event loop settle so that multiple
     // synchronous-ish renders (e.g. validation: loading → error) are coalesced.

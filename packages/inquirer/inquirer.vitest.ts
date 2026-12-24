@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* oxlint-disable @typescript-eslint/no-explicit-any */
 /**
  * Inquirer public API test
  */
@@ -2144,7 +2144,7 @@ describe('listener and subscription cleanup', () => {
 });
 
 describe('set utility function tests', () => {
-  /* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+  /* oxlint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
 
   it('Should set an objects property when provided a path and a value', () => {
     const obj: any = {};
@@ -2210,5 +2210,5 @@ describe('set utility function tests', () => {
     expect(store.port).toBe(443);
   });
 
-  /* eslint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+  /* oxlint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
 });

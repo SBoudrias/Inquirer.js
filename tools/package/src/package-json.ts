@@ -30,18 +30,16 @@ function createRequireFrom(fromDirectory: string) {
  */
 function walkUp(fromDirectory: string, probe: (directory: string) => string | undefined) {
   let directory = fromDirectory;
+  let found: string | undefined;
 
-  for (;;) {
-    const found = probe(directory);
-    if (found) return found;
-
+  do {
+    found = probe(directory);
     const parent = path.dirname(directory);
-    if (parent === directory) {
-      return undefined;
-    }
-
+    if (parent === directory) break;
     directory = parent;
-  }
+  } while (!found);
+
+  return found;
 }
 
 function findPackageJson(fromDirectory: string) {
@@ -63,7 +61,7 @@ export function readPackageJsonFile(filepath: string) {
 }
 
 export async function writePackageJsonFile(filepath: string, packageJson: PackageJson) {
-  await fsPromises.writeFile(filepath, JSON.stringify(packageJson, null, 2) + '\n');
+  await fsPromises.writeFile(filepath, `${JSON.stringify(packageJson, null, 2)}\n`);
 }
 
 export function resolveDependencyPackageJson(

@@ -7,4 +7,4 @@ const answer = await rawlist({
     { name: 'banana', value: 2 },
   ],
 });
-console.log('RESULT ' + JSON.stringify(answer));
+console.log('RESULT', JSON.stringify(answer));

@@ -1,4 +1,5 @@
-import { editAsync, type FileOptions } from '@inquirer/external-editor';
+import { editAsync } from '@inquirer/external-editor';
+import type { FileOptions } from '@inquirer/external-editor';
 import {
   createPrompt,
   useEffect,
@@ -8,9 +9,8 @@ import {
   usePrefix,
   isEnterKey,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep, InquirerReadline } from '@inquirer/type';
 
 type EditorTheme = {

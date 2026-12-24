@@ -2,7 +2,8 @@ import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect } from 'vitest';
-import { ExitPromptError, type Theme } from '@inquirer/core';
+import { ExitPromptError } from '@inquirer/core';
+import type { Theme } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import input from './src/index.ts';
 

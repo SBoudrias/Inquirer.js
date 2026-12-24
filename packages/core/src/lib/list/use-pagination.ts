@@ -215,7 +215,7 @@ export function usePagination<T>({
       sumLinesUpTo(getCachedItemLines, 0, itemCount, pageSize + 1) > pageSize);
 
   const pointer = usePointerPosition({
-    active: active < 0 ? 0 : active,
+    active: Math.max(active, 0),
     items,
     getItemLines: getCachedItemLines,
     exceedsPageSize,

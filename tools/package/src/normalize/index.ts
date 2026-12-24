@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { writePackageJsonFile } from '../package-json.ts';
-import { readWorkspaceProject, type WorkspacePackage } from '../workspaces.ts';
+import { readWorkspaceProject } from '../workspaces.ts';
+import type { WorkspacePackage } from '../workspaces.ts';
 
 export type ManifestFixup = {
   kind: 'remove-workspace-dev-dependency';

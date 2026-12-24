@@ -29,7 +29,9 @@ const demo = async () => {
     await editor({
       message: 'Custom messages',
       validate: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await new Promise((resolve) => {
+          setTimeout(resolve, 3000);
+        });
         return true;
       },
       theme: {

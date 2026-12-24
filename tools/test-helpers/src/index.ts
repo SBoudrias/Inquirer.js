@@ -24,5 +24,5 @@ export function createTempDirs(prefix: string) {
 
 export async function writeJson(filepath: string, value: unknown) {
   await fs.mkdir(path.dirname(filepath), { recursive: true });
-  await fs.writeFile(filepath, JSON.stringify(value, null, 2) + '\n');
+  await fs.writeFile(filepath, `${JSON.stringify(value, null, 2)}\n`);
 }

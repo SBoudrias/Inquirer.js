@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+/* oxlint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 import readline from 'node:readline';
 import runAsync from 'run-async';
 import MuteStream from 'mute-stream';
@@ -120,26 +120,21 @@ export interface PromptBase {
 
 /**
  * Provides the functionality to initialize new prompts.
+ *
+ * @param question
+ * The question to prompt.
+ *
+ * @param readLine
+ * An object for reading from the command-line.
+ *
+ * @param answers
+ * The answers provided by the user.
  */
-export interface LegacyPromptConstructor {
-  /**
-   * Initializes a new instance of a prompt.
-   *
-   * @param question
-   * The question to prompt.
-   *
-   * @param readLine
-   * An object for reading from the command-line.
-   *
-   * @param answers
-   * The answers provided by the user.
-   */
-  new (
-    question: any,
-    readLine: InquirerReadline,
-    answers: Record<string, any>,
-  ): PromptBase;
-}
+export type LegacyPromptConstructor = new (
+  question: any,
+  readLine: InquirerReadline,
+  answers: Record<string, any>,
+) => PromptBase;
 
 export type PromptFn<Value = any, Config = any> = (
   config: Config,
@@ -222,7 +217,7 @@ function isPromptConstructor(
   return Boolean(
     prompt.prototype &&
     'run' in prompt.prototype &&
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    // oxlint-disable-next-line @typescript-eslint/no-unsafe-member-access
     typeof prompt.prototype.run === 'function',
   );
 }
@@ -427,7 +422,9 @@ export default class PromptsRunner<A extends Answers> {
 
             try {
               const activePrompt = new prompt(q, rl, this.answers);
-              Promise.resolve(activePrompt.run()).then(resolve, reject).finally(cleanup);
+              void Promise.resolve(activePrompt.run())
+                .then(resolve, reject)
+                .finally(cleanup);
             } catch (error: unknown) {
               cleanup();
               throw error;
