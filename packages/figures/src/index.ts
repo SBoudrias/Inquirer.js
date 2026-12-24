@@ -1,6 +1,3 @@
-// process.env dot-notation access prints:
-// Property 'TERM' comes from an index signature, so it must be accessed with ['TERM'].ts(4111)
-/* eslint dot-notation: ["off"] */
 import process from 'node:process';
 
 // Ported from is-unicode-supported

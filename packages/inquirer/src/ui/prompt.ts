@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+/* oxlint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 import readline from 'node:readline';
 import runAsync from 'run-async';
 import MuteStream from 'mute-stream';
@@ -222,7 +222,7 @@ function isPromptConstructor(
   return Boolean(
     prompt.prototype &&
     'run' in prompt.prototype &&
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    // oxlint-disable-next-line @typescript-eslint/no-unsafe-member-access
     typeof prompt.prototype.run === 'function',
   );
 }

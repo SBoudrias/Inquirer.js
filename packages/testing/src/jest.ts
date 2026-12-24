@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument */
+/* oxlint-disable @typescript-eslint/no-unsafe-assignment, @typescript-eslint/no-unsafe-argument */
 // Note: Jest's requireActual returns `any` by design, unlike Vitest's typed importOriginal
 
 import type { Prompt } from '@inquirer/type';

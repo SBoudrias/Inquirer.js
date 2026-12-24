@@ -1,4 +1,5 @@
-import { EventEmitter, PassThrough } from 'node:stream';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { stripVTControlCharacters } from 'node:util';
@@ -1317,7 +1318,7 @@ describe('Error handling', () => {
   it('prevent returning promises from useEffect hook', async () => {
     const prompt = createPrompt((_config: object, done: (value: string) => void) => {
       // @ts-expect-error: Testing an invalid behavior.
-      // eslint-disable-next-line @typescript-eslint/require-await
+      // oxlint-disable-next-line @typescript-eslint/require-await
       useEffect(async () => {
         done('done');
       }, []);

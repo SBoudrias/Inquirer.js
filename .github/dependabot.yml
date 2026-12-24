@@ -22,12 +22,8 @@ updates:
       # Group all linting related packages
       linting:
         patterns:
-          - 'eslint'
-          - '@eslint/*'
-          - 'eslint-plugin-*'
           - 'oxlint'
           - 'oxlint-*'
-          - 'globals'
       # Group formatting tools
       formatting:
         patterns:
