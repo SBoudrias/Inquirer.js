@@ -20,7 +20,7 @@ export function applyMetadataRules(
     };
     dir: string;
     // Editor whose `cwd` the POSIX-style package `dir` is resolved against.
-    editor: MemFsEditor;
+    editor: Pick<MemFsEditor, 'exists'>;
   },
 ): void {
   pkg.devDependencies ??= {};

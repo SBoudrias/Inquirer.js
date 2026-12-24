@@ -16,7 +16,7 @@ afterEach(async () => {
   await removeTempDirs();
 });
 
-async function readJson<T = Record<string, unknown>>(filepath: string): Promise<T> {
+async function readJsonc<T = Record<string, unknown>>(filepath: string): Promise<T> {
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
   return parseJsonc(await fs.readFile(filepath, 'utf8')) as T;
 }
@@ -67,10 +67,12 @@ describe('setupPackages', () => {
     const drift = await setupPackages({ check: false, cwd });
 
     expect(drift).toEqual([]);
-    expect(await readJson(inWorkspace(cwd, 'packages/app/tsconfig.json'))).toMatchObject({
-      extends: '@repo/tsconfig',
-    });
-    expect(await readJson(inWorkspace(cwd, 'packages/app/package.json'))).toMatchObject({
+    expect(await readJsonc(inWorkspace(cwd, 'packages/app/tsconfig.json'))).toMatchObject(
+      {
+        extends: '@repo/tsconfig',
+      },
+    );
+    expect(await readJsonc(inWorkspace(cwd, 'packages/app/package.json'))).toMatchObject({
       engines: { node: '>=20.17.0' },
       scripts: { tsc: 'tsc' },
     });
@@ -91,7 +93,7 @@ describe('setupPackages', () => {
     expect(outdated).toContain('engines');
     expect(drift).toContain('packages/app/tsconfig.json is missing');
     // Nothing was written
-    expect(await readJson(inWorkspace(cwd, 'packages/app/package.json'))).toEqual(
+    expect(await readJsonc(inWorkspace(cwd, 'packages/app/package.json'))).toEqual(
       originalPackageJson,
     );
     expect(await exists(inWorkspace(cwd, 'packages/app/tsconfig.json'))).toBe(false);
@@ -113,7 +115,7 @@ describe('setupPackages', () => {
 
     // Introduce drift by hand
     await writeJson(inWorkspace(cwd, 'packages/app/package.json'), {
-      ...(await readJson(inWorkspace(cwd, 'packages/app/package.json'))),
+      ...(await readJsonc(inWorkspace(cwd, 'packages/app/package.json'))),
       scripts: { tsc: 'tsc --skipLibCheck' },
     });
 
@@ -133,7 +135,7 @@ describe('setupPackages', () => {
     await setupPackages({ check: false, cwd });
 
     // Reorder the keywords array and the top-level object keys
-    const pkg = await readJson(inWorkspace(cwd, 'packages/app/package.json'));
+    const pkg = await readJsonc(inWorkspace(cwd, 'packages/app/package.json'));
     const keywords = pkg['keywords'];
     if (!Array.isArray(keywords)) {
       throw new TypeError('expected the normalized package.json to have keywords');
@@ -154,15 +156,73 @@ describe('setupPackages', () => {
     await setupPackages({ check: false, cwd });
     const file = inWorkspace(cwd, 'packages/app/package.json');
     const before = await fs.readFile(file, 'utf8');
-    const { mtimeMs } = await fs.stat(file);
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve, 10);
-    });
+    // A mtime far enough in the past that any rewrite would show in it.
+    const past = new Date('2000-01-01T00:00:00.000Z');
+    await fs.utimes(file, past, past);
 
     await setupPackages({ check: false, cwd });
 
     expect(await fs.readFile(file, 'utf8')).toBe(before);
-    expect((await fs.stat(file)).mtimeMs).toBe(mtimeMs);
+    expect((await fs.stat(file)).mtime.toISOString()).toBe(past.toISOString());
+  });
+
+  it('lists at most 10 differing paths, then elides the rest', async () => {
+    const cwd = await makeWorkspace({
+      name: 'app',
+      version: '1.0.0',
+      keywords: ['a'],
+      author: 'nobody',
+      license: 'none',
+      repository: 'https://gitlab.com/o/r.git',
+      homepage: 'https://example.com',
+      files: ['src'],
+      sideEffects: true,
+      engines: { node: '>=18' },
+      scripts: { tsc: 'tsc --watch' },
+      exports: { '.': './src/index.ts' },
+      publishConfig: { access: 'restricted' },
+    });
+    // A root carrying the metadata the rules mirror on public packages.
+    await writeJson(path.join(cwd, 'package.json'), {
+      ...(await readJsonc(path.join(cwd, 'package.json'))),
+      author: 'Root Author',
+      license: 'MIT',
+      keywords: ['inquirer'],
+      repository: { type: 'git', url: 'https://github.com/o/r.git' },
+    });
+    await fs.writeFile(inWorkspace(cwd, 'packages/app/README.md'), '');
+
+    const drift = await setupPackages({ check: true, cwd });
+
+    const outdated = drift.find((line) => line.includes('package.json is outdated'));
+    const listed = /\((.+)\)$/.exec(outdated ?? '')?.[1]?.split(', ') ?? [];
+    // The 10 first paths, then the ellipsis marker.
+    expect(listed).toHaveLength(11);
+    expect(listed.at(-1)).toBe('…');
+  });
+
+  it('throws on a package.json it cannot parse', async () => {
+    const cwd = await makeWorkspace();
+    await fs.writeFile(inWorkspace(cwd, 'packages/app/package.json'), '{ "name": ');
+
+    await expect(setupPackages({ check: true, cwd })).rejects.toThrow(
+      'Could not parse JSON in file: packages/app/package.json',
+    );
+  });
+
+  it('keeps a file without a final newline from gaining one', async () => {
+    const cwd = await makeWorkspace();
+    const file = inWorkspace(cwd, 'packages/app/package.json');
+    await fs.writeFile(
+      file,
+      '{\n  "name": "app",\n  "version": "1.0.0",\n  "private": true,\n  "exports": { ".": "./src/index.ts" }\n}',
+    );
+
+    await setupPackages({ check: false, cwd });
+
+    const written = await fs.readFile(file, 'utf8');
+    expect(written).toContain('"@repo/tsconfig"');
+    expect(written.endsWith('\n')).toBe(false);
   });
 });
 
@@ -232,10 +292,10 @@ describe('JSONC comments survive the pipeline', () => {
     );
     expect(written).toContain('// Base configuration');
     expect(written).toContain('/* Which standard libraries to include */');
-    // The untouched `lib` value survives (jsonc-parser may reflow its
+    // The untouched `lib` value survives (the JSONC adapter may reflow its
     // formatting around the inserted properties; oxfmt re-normalizes it).
     expect(written).toContain('"es2023"');
-    expect(await readJson(path.join(cwd, 'packages/app/tsconfig.json'))).toMatchObject({
+    expect(await readJsonc(path.join(cwd, 'packages/app/tsconfig.json'))).toMatchObject({
       include: ['src'],
       compilerOptions: { outDir: 'dist', rootDir: 'src', types: ['node'] },
     });

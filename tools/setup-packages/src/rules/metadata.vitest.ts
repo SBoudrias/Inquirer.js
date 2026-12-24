@@ -5,9 +5,13 @@ import { describe, expect, it, onTestFinished } from 'vitest';
 import { jsonc } from '@mem-fs/jsonc';
 import { create as createMemFs } from 'mem-fs';
 import { create as createEditor } from 'mem-fs-editor';
-import type { MemFsEditorFile } from 'mem-fs-editor';
+import type { MemFsEditor, MemFsEditorFile } from 'mem-fs-editor';
 import type { PackageJson } from 'type-fest';
 import { applyMetadataRules, cleanupPackage } from './metadata.ts';
+
+// A file-less editor: the rule only asks `exists`, and these tests stage
+// nothing, so a real `cwd` would only tie them to the repo checkout.
+const noFiles: Pick<MemFsEditor, 'exists'> = { exists: () => false };
 
 const rootPkg = {
   name: 'root',
@@ -38,7 +42,7 @@ describe('applyMetadataRules', () => {
     applyMetadataRules(pkg, {
       rootPkg,
       dir: 'packages/app',
-      editor: createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
+      editor: noFiles,
     });
 
     expect(pkg.scripts).toEqual({});
@@ -51,7 +55,7 @@ describe('applyMetadataRules', () => {
       applyMetadataRules(pkg, {
         rootPkg,
         dir: 'packages/app',
-        editor: createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
+        editor: noFiles,
       });
       return pkg.engines?.['node'];
     };
@@ -111,7 +115,7 @@ describe('applyMetadataRules', () => {
     applyMetadataRules(noReadme, {
       rootPkg,
       dir: 'packages/app',
-      editor: createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
+      editor: noFiles,
     });
     expect(noReadme.homepage).toBeUndefined();
 

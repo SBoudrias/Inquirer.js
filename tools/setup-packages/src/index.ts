@@ -17,8 +17,9 @@ import { validateRootPackage } from './rules/root.ts';
  * files in memory and the rendered text is staged back in the editor. In write
  * mode (the default) `commit()` persists the staged files in one pass. In
  * check mode nothing is written; instead one message per missing or outdated
- * file is returned, so callers can fail (e.g. in CI) without a git diff —
- * a file is reported exactly when staging it would change anything.
+ * file is returned, so callers can fail (e.g. in CI) without a git diff — a
+ * file is reported when its values differ from what the rules would write, not
+ * when only its ordering does (`stageJSON` below says why).
  */
 export async function setupPackages({
   check,
@@ -38,7 +39,9 @@ export async function setupPackages({
   // differently-ordered file with the right values is not drift (write mode
   // still stages it, keeping the text normalized).
   function stageJSON(filepath: string, content: unknown) {
-    const text = editor.read(filepath, { defaults: undefined });
+    const text = editor.exists(filepath) ? editor.read(filepath) : undefined;
+    // Staged either way: in check mode this only touches the in-memory store,
+    // since `commit()` is skipped below.
     editor.writeJSON(filepath, content);
     if (!check) return;
 
@@ -73,24 +76,26 @@ export async function setupPackages({
     { relative: true },
   );
 
-  const packages: [string, PackageJson][] = [];
+  const packages: { pkgPath: string; pkg: PackageJson }[] = [];
   for (const pkgPath of paths) {
+    // `readJSON` throws on a parse error, so this is only the missing file
+    // case (globAsync only matches files that exist).
     const pkg = editor.readJSON<PackageJson>(pkgPath);
     if (pkg === undefined) {
-      throw new Error(`Failed to parse ${pkgPath}`);
+      throw new Error(`Missing ${pkgPath}`);
     }
-    packages.push([pkgPath, pkg]);
+    packages.push({ pkgPath, pkg });
   }
   // Every TS package is pinned to the first TypeScript version the workspace
   // declares.
   let typescriptVersion: string | undefined;
-  for (const [, pkg] of packages) {
+  for (const { pkg } of packages) {
     typescriptVersion =
       pkg.dependencies?.['typescript'] ?? pkg.devDependencies?.['typescript'];
     if (typescriptVersion !== undefined) break;
   }
 
-  for (const [pkgPath, pkg] of packages) {
+  for (const { pkgPath, pkg } of packages) {
     const dir = path.posix.dirname(pkgPath);
     const tsconfigPath = path.posix.join(dir, 'tsconfig.json');
 

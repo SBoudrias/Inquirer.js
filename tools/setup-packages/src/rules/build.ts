@@ -27,7 +27,7 @@ export function applyTypeScriptRules(
   }: {
     dir: string;
     // Editor whose `cwd` the POSIX-style package `dir` is resolved against.
-    editor: MemFsEditor;
+    editor: Pick<MemFsEditor, 'exists'>;
     tsconfig: TsConfigJson | undefined;
     typescriptVersion: string | undefined;
   },

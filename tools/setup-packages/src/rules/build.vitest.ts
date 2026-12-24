@@ -9,17 +9,20 @@ import type { MemFsEditor, MemFsEditorFile } from 'mem-fs-editor';
 import type { PackageJson, TsConfigJson } from 'type-fest';
 import { applyTypeScriptRules } from './build.ts';
 
+// A file-less editor: the rule only asks `exists`, and these tests stage
+// nothing, so a real `cwd` would only tie them to the repo checkout.
+const noFiles: Pick<MemFsEditor, 'exists'> = { exists: () => false };
+
 function apply(
   pkg: PackageJson,
   overrides: {
     tsconfig?: TsConfigJson;
-    editor?: MemFsEditor;
+    editor?: Pick<MemFsEditor, 'exists'>;
   } = {},
 ) {
   return applyTypeScriptRules(pkg, {
     dir: 'packages/app',
-    editor:
-      overrides.editor ?? createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
+    editor: overrides.editor ?? noFiles,
     tsconfig: undefined,
     typescriptVersion: '^5.9.2',
     ...overrides,
