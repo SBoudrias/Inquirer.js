@@ -1244,7 +1244,7 @@ __metadata:
     eslint: "npm:^10.2.0"
     eslint-plugin-n: "npm:^18.0.1"
     eslint-plugin-oxlint: "npm:^1.58.0"
-    fast-check: "npm:^4.10.2"
+    fast-check: "npm:^5.0.0"
     globals: "npm:^17.4.0"
     isolate-monorepo-package: "workspace:*"
     jest: "npm:^30.5.2"
@@ -5361,12 +5361,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fast-check@npm:^4.10.2, fast-check@npm:^4.10.3 || >=5.0.0-alpha <5.0.0 || ^5.0.0":
+"fast-check@npm:^4.10.3 || >=5.0.0-alpha <5.0.0 || ^5.0.0":
   version: 4.11.0
   resolution: "fast-check@npm:4.11.0"
   dependencies:
     pure-rand: "npm:^8.0.0"
   checksum: 10/3a774ca9995fa1fd5b622d225a99870fc987a20401dc2442005b9d7cfef3160ed5c01546d48af3ec4b30fd7e51af6f0818396d67dd00979771b06977723f280f
+  languageName: node
+  linkType: hard
+
+"fast-check@npm:^5.0.0":
+  version: 5.0.0
+  resolution: "fast-check@npm:5.0.0"
+  dependencies:
+    pure-rand: "npm:^8.0.0"
+  checksum: 10/8bf59f01d7c237e8b426b58ec467238d9cab30151fc14293d264033d779c33734f87e8e451c8cc4a47374796e26a86c6ae221ddd52baf5e593d8e423c570ac62
   languageName: node
   linkType: hard
 
