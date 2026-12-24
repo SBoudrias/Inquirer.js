@@ -1034,7 +1034,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/expand@npm:^5.2.1":
+"@inquirer/expand@npm:^5.2.2":
   version: 5.2.2
   resolution: "@inquirer/expand@npm:5.2.2"
   dependencies:
@@ -1117,7 +1117,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/input@npm:^5.2.1":
+"@inquirer/input@npm:^5.2.2":
   version: 5.2.2
   resolution: "@inquirer/input@npm:5.2.2"
   dependencies:
@@ -1279,7 +1279,7 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@inquirer/select@npm:^5.3.1":
+"@inquirer/select@npm:^5.3.2":
   version: 5.3.2
   resolution: "@inquirer/select@npm:5.3.2"
   dependencies:
@@ -1881,16 +1881,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@lerna-lite/cli@npm:5.9.1, @lerna-lite/cli@npm:^5.6.0":
-  version: 5.9.1
-  resolution: "@lerna-lite/cli@npm:5.9.1"
+"@lerna-lite/cli@npm:5.9.2, @lerna-lite/cli@npm:^5.6.0":
+  version: 5.9.2
+  resolution: "@lerna-lite/cli@npm:5.9.2"
   dependencies:
-    "@lerna-lite/core": "npm:5.9.1"
-    "@lerna-lite/init": "npm:5.9.1"
+    "@lerna-lite/core": "npm:5.9.2"
+    "@lerna-lite/init": "npm:5.9.2"
     "@lerna-lite/npmlog": "npm:5.4.1"
     dotenv: "npm:^18.0.10"
     import-local: "npm:^3.2.0"
-    yargs: "npm:^18.2.0"
+    yargs: "npm:^18.2.1"
   peerDependenciesMeta:
     "@lerna-lite/exec":
       optional: true
@@ -1906,40 +1906,40 @@ __metadata:
       optional: true
   bin:
     lerna: dist/cli.js
-  checksum: 10/d52e5b2c3e2965d007b4247939a30460d55e05fc6256547ac977196af35e9bd92f8fafe9b734a8d1b733dae048ebab024bfafcc2b7f0a40ae910389aa49f0b03
+  checksum: 10/72ab8440a2731e95f775ac1cce7dca8e546cbf5302421d416e9b2da85ff603e0dc52e9fceba295784b6ddd3dfcc91e23184383787f48613f177e257ed635e997
   languageName: node
   linkType: hard
 
-"@lerna-lite/core@npm:5.9.1":
-  version: 5.9.1
-  resolution: "@lerna-lite/core@npm:5.9.1"
+"@lerna-lite/core@npm:5.9.2":
+  version: 5.9.2
+  resolution: "@lerna-lite/core@npm:5.9.2"
   dependencies:
-    "@inquirer/expand": "npm:^5.2.1"
-    "@inquirer/input": "npm:^5.2.1"
-    "@inquirer/select": "npm:^5.3.1"
+    "@inquirer/expand": "npm:^5.2.2"
+    "@inquirer/input": "npm:^5.2.2"
+    "@inquirer/select": "npm:^5.3.2"
     "@lerna-lite/npmlog": "npm:5.4.1"
     "@npmcli/run-script": "npm:^10.0.4"
     ci-info: "npm:^4.5.0"
     json5: "npm:^2.2.3"
     lilconfig: "npm:^3.1.5"
     npm-package-arg: "npm:^13.0.2"
-    tinyexec: "npm:^1.4.0"
+    tinyexec: "npm:^1.5.1"
     verkit: "npm:^0.5.0"
     write-file-atomic: "npm:^7.0.1"
     write-json-file: "npm:^7.0.0"
     yaml: "npm:^2.9.1"
     zeptomatch: "npm:^2.1.0"
-  checksum: 10/deff8c5f050a1b68d0950d537050ac49f64c08b0ce33aa465ceab3a2ee6a7472e31bf1cf81e992f55f9c2108a21aa5b6c8847d17ef21ec738a95097f4294aa7e
+  checksum: 10/a041b1d1f95c09b0ed468f758c4c7dd08145723ae4b99b3977c9afa84a33533bd92503f14aa13a97fde7ed22a541b584ed6bcf0643149857a2817b10a0f19107
   languageName: node
   linkType: hard
 
-"@lerna-lite/init@npm:5.9.1":
-  version: 5.9.1
-  resolution: "@lerna-lite/init@npm:5.9.1"
+"@lerna-lite/init@npm:5.9.2":
+  version: 5.9.2
+  resolution: "@lerna-lite/init@npm:5.9.2"
   dependencies:
-    "@lerna-lite/core": "npm:5.9.1"
+    "@lerna-lite/core": "npm:5.9.2"
     write-json-file: "npm:^7.0.0"
-  checksum: 10/39450ee86e260e51ca775d14667c9a57f476be2f93373b45b7f6029e4aea6290ee081a4aa061a5ba9279769c6c49abc4f4f97641038642ede8657313a8a47666
+  checksum: 10/1d37089ad5bd1f45d3caa199f2c456e05c8b5149e15c799c6c7880840bc97338abae2f6f9cdc9e450d276378ce5329145dab1a56f966893237c68957c1fcf6c1
   languageName: node
   linkType: hard
 
@@ -1954,13 +1954,13 @@ __metadata:
   linkType: hard
 
 "@lerna-lite/publish@npm:^5.6.0":
-  version: 5.9.1
-  resolution: "@lerna-lite/publish@npm:5.9.1"
+  version: 5.9.2
+  resolution: "@lerna-lite/publish@npm:5.9.2"
   dependencies:
-    "@lerna-lite/cli": "npm:5.9.1"
-    "@lerna-lite/core": "npm:5.9.1"
+    "@lerna-lite/cli": "npm:5.9.2"
+    "@lerna-lite/core": "npm:5.9.2"
     "@lerna-lite/npmlog": "npm:5.4.1"
-    "@lerna-lite/version": "npm:5.9.1"
+    "@lerna-lite/version": "npm:5.9.2"
     "@npmcli/arborist": "npm:^9.9.4"
     "@npmcli/package-json": "npm:^7.0.5"
     ci-info: "npm:^4.5.0"
@@ -1971,35 +1971,35 @@ __metadata:
     npm-registry-fetch: "npm:^19.1.1"
     pacote: "npm:^21.5.3"
     ssri: "npm:^13.0.1"
-    tar: "npm:^8.1.2"
+    tar: "npm:^8.1.5"
     verkit: "npm:^0.5.0"
-  checksum: 10/fa28f11660af7549d6881f8438723476a2351fc45d6cdf223e9e9684d96cb7b918dc0f141558372d0ca8d024ba78e1e28321004f7e8d50be9158e3ccceed6c7c
+  checksum: 10/2a0d05817fdb0c0703f5695f56d41cdfec0d7bc6bcffb9edcd85ceb1201afe5f4c2de6bdb93cf7b2fa9519046e86a48f7f2b908f847849a4b32e2197947210f3
   languageName: node
   linkType: hard
 
-"@lerna-lite/version@npm:5.9.1":
-  version: 5.9.1
-  resolution: "@lerna-lite/version@npm:5.9.1"
+"@lerna-lite/version@npm:5.9.2":
+  version: 5.9.2
+  resolution: "@lerna-lite/version@npm:5.9.2"
   dependencies:
     "@conventional-changelog/git-client": "npm:^3.2.0"
     "@conventional-changelog/template": "npm:^1.4.1"
-    "@lerna-lite/cli": "npm:5.9.1"
-    "@lerna-lite/core": "npm:5.9.1"
+    "@lerna-lite/cli": "npm:5.9.2"
+    "@lerna-lite/core": "npm:5.9.2"
     "@lerna-lite/npmlog": "npm:5.4.1"
     "@octokit/plugin-enterprise-rest": "npm:^6.0.1"
     "@octokit/rest": "npm:^22.0.1"
     conventional-changelog: "npm:^8.1.3"
-    conventional-changelog-angular: "npm:^9.4.0"
+    conventional-changelog-angular: "npm:^9.4.1"
     conventional-changelog-writer: "npm:^9.3.0"
-    conventional-commits-parser: "npm:^7.1.4"
+    conventional-commits-parser: "npm:^7.1.5"
     conventional-recommended-bump: "npm:^12.1.1"
-    git-url-parse: "npm:^16.1.0"
+    git-url-parse: "npm:^17.0.0"
     handlebars: "npm:^4.7.10"
     npm-package-arg: "npm:^13.0.2"
     verkit: "npm:^0.5.0"
     write-json-file: "npm:^7.0.0"
     zeptomatch: "npm:^2.1.0"
-  checksum: 10/5bd2ef9b9fe300e8b0776b273736513d1301c3e2c90472bb42a3ea48f888d3a66411711d4499ed5c10e5c70c840a4cac975fecba9c6e5f4b4fe0601826b45a38
+  checksum: 10/16755f2e7cde07046456c6ac2cb153ed1d2403c6ba037a0a832f8ee6a8abd137bd23556e51e6e0e4e5a49b2bdcaa1fa0029579c7f26a61acecb4854453693e45
   languageName: node
   linkType: hard
 
@@ -3355,44 +3355,44 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@turbo/darwin-64@npm:2.11.14":
-  version: 2.11.14
-  resolution: "@turbo/darwin-64@npm:2.11.14"
+"@turbo/darwin-64@npm:2.11.17":
+  version: 2.11.17
+  resolution: "@turbo/darwin-64@npm:2.11.17"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"@turbo/darwin-arm64@npm:2.11.14":
-  version: 2.11.14
-  resolution: "@turbo/darwin-arm64@npm:2.11.14"
+"@turbo/darwin-arm64@npm:2.11.17":
+  version: 2.11.17
+  resolution: "@turbo/darwin-arm64@npm:2.11.17"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"@turbo/linux-64@npm:2.11.14":
-  version: 2.11.14
-  resolution: "@turbo/linux-64@npm:2.11.14"
+"@turbo/linux-64@npm:2.11.17":
+  version: 2.11.17
+  resolution: "@turbo/linux-64@npm:2.11.17"
   conditions: (os=android | os=linux) & cpu=x64
   languageName: node
   linkType: hard
 
-"@turbo/linux-arm64@npm:2.11.14":
-  version: 2.11.14
-  resolution: "@turbo/linux-arm64@npm:2.11.14"
+"@turbo/linux-arm64@npm:2.11.17":
+  version: 2.11.17
+  resolution: "@turbo/linux-arm64@npm:2.11.17"
   conditions: (os=android | os=linux) & cpu=arm64
   languageName: node
   linkType: hard
 
-"@turbo/windows-64@npm:2.11.14":
-  version: 2.11.14
-  resolution: "@turbo/windows-64@npm:2.11.14"
+"@turbo/windows-64@npm:2.11.17":
+  version: 2.11.17
+  resolution: "@turbo/windows-64@npm:2.11.17"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
-"@turbo/windows-arm64@npm:2.11.14":
-  version: 2.11.14
-  resolution: "@turbo/windows-arm64@npm:2.11.14"
+"@turbo/windows-arm64@npm:2.11.17":
+  version: 2.11.17
+  resolution: "@turbo/windows-arm64@npm:2.11.17"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
@@ -3534,13 +3534,6 @@ __metadata:
   dependencies:
     undici-types: "npm:~8.9.0"
   checksum: 10/03780cc68280b566af47c0f673318e665258dbdcc953737a83c11593424d55aecb8b2642a573da33f76cb4dd5457379548388b78ab284cb3b762030e5d58b252
-  languageName: node
-  linkType: hard
-
-"@types/parse-path@npm:^7.0.0":
-  version: 7.0.3
-  resolution: "@types/parse-path@npm:7.0.3"
-  checksum: 10/21a12c228d38f5a75659dfd7cb127dc2001ed3f6acbd1b2e0575d1348c735594c0bab06a97fe849c151438384829f20ea5971cb045f7ecd37d53c76a9fcb9de3
   languageName: node
   linkType: hard
 
@@ -4742,12 +4735,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"conventional-changelog-angular@npm:^9.0.0, conventional-changelog-angular@npm:^9.4.0":
+"conventional-changelog-angular@npm:^9.0.0":
   version: 9.4.0
   resolution: "conventional-changelog-angular@npm:9.4.0"
   dependencies:
     "@conventional-changelog/template": "npm:^1.4.0"
   checksum: 10/7c3209f57b3038683fc3a3d01aacc958d9d3a47b81a1252956f8267f3ddbbf27d635df19e6921cd1f7a9c516b0065c507f3dfaf00183aaae03214cc1a6d30ef4
+  languageName: node
+  linkType: hard
+
+"conventional-changelog-angular@npm:^9.4.1":
+  version: 9.4.1
+  resolution: "conventional-changelog-angular@npm:9.4.1"
+  dependencies:
+    "@conventional-changelog/template": "npm:^1.4.1"
+  checksum: 10/5f4f0113c6e9c08e237af776b643da16f6269a34a9fd7244fd69f46ee8f2206593a7dbb3d44407c18a7fd89753b5dab398d5ed5590eb35961df4312b12b6892e
   languageName: node
   linkType: hard
 
@@ -4844,6 +4846,18 @@ __metadata:
   bin:
     conventional-commits-parser: ./dist/cli/index.js
   checksum: 10/50b846af6cd494d3c7fd680f17af7dc2e762a43c45ea160c433e2bc24040337275418b401f4796be70b3de6221f41ae2471a0e5acc6e86b7a857a65e42e9d128
+  languageName: node
+  linkType: hard
+
+"conventional-commits-parser@npm:^7.1.5":
+  version: 7.1.5
+  resolution: "conventional-commits-parser@npm:7.1.5"
+  dependencies:
+    "@simple-libs/stream-utils": "npm:^2.0.0"
+    argue-cli: "npm:^3.1.0"
+  bin:
+    conventional-commits-parser: ./dist/cli/index.js
+  checksum: 10/7fed5fec3fd49db1b534cb468e3ec7768a9ccebdb6c74cd6e1c68af75e5cadf79ab8d779e24b0a04daf9ee88067417a38e01c365e54cb4a9a48c991438a86020
   languageName: node
   linkType: hard
 
@@ -5673,22 +5687,22 @@ __metadata:
   languageName: node
   linkType: hard
 
-"git-up@npm:^8.1.0":
-  version: 8.1.1
-  resolution: "git-up@npm:8.1.1"
+"git-up@npm:^9.0.0":
+  version: 9.0.0
+  resolution: "git-up@npm:9.0.0"
   dependencies:
     is-ssh: "npm:^1.4.0"
-    parse-url: "npm:^9.2.0"
-  checksum: 10/475bfb816ee6003c505f25f2d6859148eedf684b2381f59774a8b4baf279d603710b888ecd1c5f5619fd7a582b131c2c52f8d247d59c7cc10bb7f7edffc704f7
+    parse-url: "npm:^11.2.0"
+  checksum: 10/ac088979c81517918783bee2b523a3c31fe12ca0115dc84e7a38f969e2e0b9635a8f9ff08aaa2baa2b96fd125192547712aa19b5bb3a632e8df2faae61774042
   languageName: node
   linkType: hard
 
-"git-url-parse@npm:^16.1.0":
-  version: 16.1.0
-  resolution: "git-url-parse@npm:16.1.0"
+"git-url-parse@npm:^17.0.0":
+  version: 17.0.0
+  resolution: "git-url-parse@npm:17.0.0"
   dependencies:
-    git-up: "npm:^8.1.0"
-  checksum: 10/1522e86ce89bb854ac5eaab13e71f9a72e93c4eb9897559d9731e03b700a7e2d38d16a77dddede9f79c8dac6f50633e2e420702bb1677580e797312e9b55379d
+    git-up: "npm:^9.0.0"
+  checksum: 10/aff5c01c0fbab9981416c6139cf92d27b642521061e1449d5b7999a624ec45124fa79a1a1d7f40f0d455ac6e79f95dee0c49b95cc688ffdf136402618440c142
   languageName: node
   linkType: hard
 
@@ -8199,22 +8213,21 @@ __metadata:
   languageName: node
   linkType: hard
 
-"parse-path@npm:^7.0.0":
-  version: 7.1.0
-  resolution: "parse-path@npm:7.1.0"
+"parse-path@npm:^7.1.0":
+  version: 7.1.2
+  resolution: "parse-path@npm:7.1.2"
   dependencies:
     protocols: "npm:^2.0.0"
-  checksum: 10/6da6c6803fa73bacfee98e694c6c95fa55caae632c765369e4fd917f1043ef71f35ecaae420ef0e39e933bd1f939c4bc1e01522b62145191cdbe72e58d37a8ab
+  checksum: 10/68441f063d099402fb42d9eeeeec4d8c8121e0e24fb5385c4b8d947d326d29451c4e30f4a04d7d0ff68187b26e4c1395623d4dacdef3ce946cedd4f26008ccde
   languageName: node
   linkType: hard
 
-"parse-url@npm:^9.2.0":
-  version: 9.2.0
-  resolution: "parse-url@npm:9.2.0"
+"parse-url@npm:^11.2.0":
+  version: 11.2.1
+  resolution: "parse-url@npm:11.2.1"
   dependencies:
-    "@types/parse-path": "npm:^7.0.0"
-    parse-path: "npm:^7.0.0"
-  checksum: 10/d2746f0dbcd34d39df966a0726c00ede272aa34d825513baca721ad95480786c664f91ab22cf4e79cdb130468056e41834f6c9cc912b9180539f73aa5bafa982
+    parse-path: "npm:^7.1.0"
+  checksum: 10/75dbbb2ebc31868c61113d4f089203c19e63aca23343e2e7fea84c59ff1607be545abaddaa2b80341fe5f0185eade2105c5b5e083e9336ebec03e141de562d4e
   languageName: node
   linkType: hard
 
@@ -9115,10 +9128,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^8.1.2":
-  version: 8.1.7
-  resolution: "tar@npm:8.1.7"
-  checksum: 10/52b9bb313ac434d18c765ca0af53210d50dbb58f893c9124e228c69bfd9590413f4aea4d0282c82b9d1745b93d86a4927cec024f036a9d3e6b2eb5194e100b01
+"tar@npm:^8.1.5":
+  version: 8.1.9
+  resolution: "tar@npm:8.1.9"
+  checksum: 10/79a84535f1b7d84bcae0575194b04d24e46529fc002488c95b347e996929d1c23cca76995382c3f001652327ed48a9bb90bb0bf5527dfb382da89a9ff69185a7
   languageName: node
   linkType: hard
 
@@ -9147,7 +9160,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tinyexec@npm:^1.4.0":
+"tinyexec@npm:^1.5.1":
   version: 1.5.1
   resolution: "tinyexec@npm:1.5.1"
   checksum: 10/8a671938a09864f27ba67a8485f6bb36688af6e8f9f8235b3b5ba6749ff2bbb3c36b15d2ba9861d6eb84e1f77e517adbe4c8864ecff0e72ef07bd566f0385f15
@@ -9282,15 +9295,15 @@ __metadata:
   linkType: hard
 
 "turbo@npm:^2.9.4":
-  version: 2.11.14
-  resolution: "turbo@npm:2.11.14"
+  version: 2.11.17
+  resolution: "turbo@npm:2.11.17"
   dependencies:
-    "@turbo/darwin-64": "npm:2.11.14"
-    "@turbo/darwin-arm64": "npm:2.11.14"
-    "@turbo/linux-64": "npm:2.11.14"
-    "@turbo/linux-arm64": "npm:2.11.14"
-    "@turbo/windows-64": "npm:2.11.14"
-    "@turbo/windows-arm64": "npm:2.11.14"
+    "@turbo/darwin-64": "npm:2.11.17"
+    "@turbo/darwin-arm64": "npm:2.11.17"
+    "@turbo/linux-64": "npm:2.11.17"
+    "@turbo/linux-arm64": "npm:2.11.17"
+    "@turbo/windows-64": "npm:2.11.17"
+    "@turbo/windows-arm64": "npm:2.11.17"
   dependenciesMeta:
     "@turbo/darwin-64":
       optional: true
@@ -9306,7 +9319,7 @@ __metadata:
       optional: true
   bin:
     turbo: bin/turbo
-  checksum: 10/857e468868d83b59d0b5fe968645ba31306eb6c8290e6bbc32274fe6eed86d86562054fd50752a4f80e496470c948215e84866170d0c5198783f1c5486e5d80a
+  checksum: 10/6f8a97bff43d47758c4bab1ed8f502f834f1b5f7a55cdb258a78c396d445f4fc1b3a79f6643d494b29ef5a7c2aa3f92271f7942bb8a889a4c3be05407a992342
   languageName: node
   linkType: hard
 
@@ -10040,7 +10053,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"yargs@npm:^18.0.0, yargs@npm:^18.2.0":
+"yargs@npm:^18.0.0":
   version: 18.2.0
   resolution: "yargs@npm:18.2.0"
   dependencies:
@@ -10051,6 +10064,20 @@ __metadata:
     y18n: "npm:^5.0.5"
     yargs-parser: "npm:^22.0.0"
   checksum: 10/a780cc1fa693028baa50c0c88bcc2c59c92817f0f8e2dfbd226aa1c27cf0dbfb1743511012b73a4f415119d9caa22a6de19350c781d5ef75f874359ae7601ac3
+  languageName: node
+  linkType: hard
+
+"yargs@npm:^18.2.1":
+  version: 18.2.1
+  resolution: "yargs@npm:18.2.1"
+  dependencies:
+    cliui: "npm:^9.0.1"
+    escalade: "npm:^3.1.1"
+    get-caller-file: "npm:^2.0.5"
+    string-width: "npm:^8.2.1"
+    y18n: "npm:^5.0.5"
+    yargs-parser: "npm:^22.0.0"
+  checksum: 10/abdcc721f49e61c0d33eafea65962cdbb8cb7efe563ef94dcc013ea79138415c639997c6873c0ef14e99cf3feeb99b2a8a2e5559670f280566b8a5cae64189f1
   languageName: node
   linkType: hard
 
