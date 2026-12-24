@@ -8,6 +8,17 @@ import selectDemo from './src/demos/select.ts';
 import checkboxDemo from './src/demos/checkbox.ts';
 import editorDemo from './src/demos/editor.ts';
 
+// node:timers/promises timers are not faked by vi.useFakeTimers(), so resolve
+// the demos' 3s validation delays immediately. Only the input and editor demos
+// read this timer, so mocking it file-wide is safe.
+vi.mock('node:timers/promises', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:timers/promises')>();
+  return {
+    ...actual,
+    setTimeout: (_delay: number, value?: unknown) => Promise.resolve(value),
+  };
+});
+
 beforeEach(() => {
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
@@ -112,11 +123,7 @@ describe('@inquirer/demo E2E tests', () => {
         `"? (Slow validation) provide a number: 42"`,
       );
 
-      // Use fake timers to skip the 3s validation delay in the demo
-      vi.useFakeTimers({ toFake: ['setTimeout'] });
       screen.keypress('enter');
-      await vi.runAllTimersAsync();
-      vi.useRealTimers();
 
       await demo;
 
@@ -279,15 +286,11 @@ describe('@inquirer/demo E2E tests', () => {
       screen.type('Auto editor content');
       screen.keypress('enter');
 
-      // Third prompt opens editor with custom messages; use fake timers
-      // to skip the 3s validation delay in the demo
+      // Third prompt opens editor with custom messages
       await screen.next();
-      vi.useFakeTimers({ toFake: ['setTimeout'] });
       screen.keypress('enter');
       screen.type('Custom messages content');
       screen.keypress('enter');
-      await vi.runAllTimersAsync();
-      vi.useRealTimers();
 
       await demo;
     });

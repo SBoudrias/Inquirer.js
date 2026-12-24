@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { styleText } from 'node:util';
 import { input } from '@inquirer/prompts';
 
@@ -26,13 +27,10 @@ const demo = async () => {
 
   answer = await input({
     message: '(Slow validation) provide a number:',
-    validate: (value) =>
-      new Promise((resolve) => {
-        setTimeout(
-          () => resolve(!Number.isNaN(Number(value)) || 'You must provide a number'),
-          3000,
-        );
-      }),
+    validate: async (value) => {
+      await setTimeout(3000);
+      return !Number.isNaN(Number(value)) || 'You must provide a number';
+    },
   });
   console.log('Answer:', answer);
 };

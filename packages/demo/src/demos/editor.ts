@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { editor } from '@inquirer/prompts';
 
 const demo = async () => {
@@ -29,9 +30,7 @@ const demo = async () => {
     await editor({
       message: 'Custom messages',
       validate: async () => {
-        await new Promise((resolve) => {
-          setTimeout(resolve, 3000);
-        });
+        await setTimeout(3000);
         return true;
       },
       theme: {
