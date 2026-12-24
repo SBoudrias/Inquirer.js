@@ -6197,74 +6197,74 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jscpd-darwin-arm64@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-darwin-arm64@npm:5.4.3"
+"jscpd-darwin-arm64@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-darwin-arm64@npm:5.4.4"
   conditions: os=darwin & cpu=arm64
   languageName: node
   linkType: hard
 
-"jscpd-darwin-x64@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-darwin-x64@npm:5.4.3"
+"jscpd-darwin-x64@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-darwin-x64@npm:5.4.4"
   conditions: os=darwin & cpu=x64
   languageName: node
   linkType: hard
 
-"jscpd-linux-arm64-gnu@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-linux-arm64-gnu@npm:5.4.3"
+"jscpd-linux-arm64-gnu@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-linux-arm64-gnu@npm:5.4.4"
   conditions: os=linux & cpu=arm64 & libc=glibc
   languageName: node
   linkType: hard
 
-"jscpd-linux-arm64-musl@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-linux-arm64-musl@npm:5.4.3"
+"jscpd-linux-arm64-musl@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-linux-arm64-musl@npm:5.4.4"
   conditions: os=linux & cpu=arm64 & libc=musl
   languageName: node
   linkType: hard
 
-"jscpd-linux-x64-gnu@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-linux-x64-gnu@npm:5.4.3"
+"jscpd-linux-x64-gnu@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-linux-x64-gnu@npm:5.4.4"
   conditions: os=linux & cpu=x64 & libc=glibc
   languageName: node
   linkType: hard
 
-"jscpd-linux-x64-musl@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-linux-x64-musl@npm:5.4.3"
+"jscpd-linux-x64-musl@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-linux-x64-musl@npm:5.4.4"
   conditions: os=linux & cpu=x64 & libc=musl
   languageName: node
   linkType: hard
 
-"jscpd-windows-arm64-msvc@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-windows-arm64-msvc@npm:5.4.3"
+"jscpd-windows-arm64-msvc@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-windows-arm64-msvc@npm:5.4.4"
   conditions: os=win32 & cpu=arm64
   languageName: node
   linkType: hard
 
-"jscpd-windows-x64-msvc@npm:5.4.3":
-  version: 5.4.3
-  resolution: "jscpd-windows-x64-msvc@npm:5.4.3"
+"jscpd-windows-x64-msvc@npm:5.4.4":
+  version: 5.4.4
+  resolution: "jscpd-windows-x64-msvc@npm:5.4.4"
   conditions: os=win32 & cpu=x64
   languageName: node
   linkType: hard
 
 "jscpd@npm:^5.4.3":
-  version: 5.4.3
-  resolution: "jscpd@npm:5.4.3"
+  version: 5.4.4
+  resolution: "jscpd@npm:5.4.4"
   dependencies:
-    jscpd-darwin-arm64: "npm:5.4.3"
-    jscpd-darwin-x64: "npm:5.4.3"
-    jscpd-linux-arm64-gnu: "npm:5.4.3"
-    jscpd-linux-arm64-musl: "npm:5.4.3"
-    jscpd-linux-x64-gnu: "npm:5.4.3"
-    jscpd-linux-x64-musl: "npm:5.4.3"
-    jscpd-windows-arm64-msvc: "npm:5.4.3"
-    jscpd-windows-x64-msvc: "npm:5.4.3"
+    jscpd-darwin-arm64: "npm:5.4.4"
+    jscpd-darwin-x64: "npm:5.4.4"
+    jscpd-linux-arm64-gnu: "npm:5.4.4"
+    jscpd-linux-arm64-musl: "npm:5.4.4"
+    jscpd-linux-x64-gnu: "npm:5.4.4"
+    jscpd-linux-x64-musl: "npm:5.4.4"
+    jscpd-windows-arm64-msvc: "npm:5.4.4"
+    jscpd-windows-x64-msvc: "npm:5.4.4"
   dependenciesMeta:
     jscpd-darwin-arm64:
       optional: true
@@ -6284,7 +6284,7 @@ __metadata:
       optional: true
   bin:
     jscpd: run-jscpd.js
-  checksum: 10/99d7c0ccf389c3c82caa52d7b1a57f79a1ca4d646517fb2f98e08e3b2f732a6dad58a305f04d0d8c04418268336da329c0f69a6bc2f91958e0a747f1aa6da1bb
+  checksum: 10/f1449ef46b3d0109d818b28602fa92aee4518028212ec5f0289eae1d5975499c97a4478e3817cb99f6e9f0698606d919d7adffd830f1ca93ffd47a3b9a377992
   languageName: node
   linkType: hard
 
