@@ -7,7 +7,7 @@ const isHex = (value: string) =>
   (value.match(hexRegEx) ?? []).length === value.length &&
   (value.length === 3 || value.length === 6);
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   let answer;
 
   answer = await input({

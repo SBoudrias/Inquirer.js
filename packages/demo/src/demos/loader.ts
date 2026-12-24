@@ -12,7 +12,7 @@ const loader = createPrompt((_config, done: (value: void) => void) => {
   return `${prefix} Press enter to exit`;
 });
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   await loader({}, { clearPromptOnDone: true });
 };
 

@@ -1,6 +1,6 @@
 import { input } from '@inquirer/prompts';
 
-async function demo() {
+async function demo(): Promise<void> {
   const answer = await input(
     { message: 'Enter a value (timing out in 5 seconds)' },
     { signal: AbortSignal.timeout(5000) },

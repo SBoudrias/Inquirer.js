@@ -13,7 +13,16 @@ function nodeEngine(pkg: PackageJson) {
   return typeof node === 'string' ? node : undefined;
 }
 
-export async function lintPackages(options: { cwd?: string; check?: boolean } = {}) {
+export async function lintPackages(
+  options: { cwd?: string; check?: boolean } = {},
+): Promise<{
+  issues: {
+    packagePath: string;
+    message: string;
+    status: 'error' | 'fixed' | 'would fix';
+  }[];
+  hasFailures: boolean;
+}> {
   const cwd = options.cwd ?? process.cwd();
   const check = options.check ?? false;
   const { rootPackageJson, packages } = await readWorkspaceProject(cwd);

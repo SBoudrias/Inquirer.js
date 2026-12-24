@@ -11,7 +11,7 @@ export class PinCommand extends Command {
 
   dependencyName = Option.String({ required: true });
 
-  override async execute() {
+  override async execute(): Promise<number> {
     try {
       const result = await pinDependencies({
         dependencyNames: [this.dependencyName],

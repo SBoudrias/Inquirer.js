@@ -16,7 +16,7 @@ export class LintCommand extends Command {
     description: 'Validate package metadata without writing files.',
   });
 
-  override async execute() {
+  override async execute(): Promise<number> {
     try {
       const result = await lintPackages({ check: this.check });
       for (const issue of result.issues) {

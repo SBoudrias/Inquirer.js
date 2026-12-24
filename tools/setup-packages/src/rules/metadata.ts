@@ -22,7 +22,7 @@ export async function applyMetadataRules(
     // Workspace root `dir` (a POSIX-style package path) is relative to.
     cwd?: string;
   },
-) {
+): Promise<void> {
   pkg.devDependencies ??= {};
   pkg.engines ??= {};
   pkg.publishConfig ??= {};
@@ -64,7 +64,7 @@ export async function applyMetadataRules(
  * a URL (https, ssh, `git+` prefixed) or the `github:o/r` and `o/r` shorthands.
  * Undefined when the field is missing or not a GitHub repository.
  */
-export function githubUrl(repository: PackageJson['repository']) {
+export function githubUrl(repository: PackageJson['repository']): string | undefined {
   const url = typeof repository === 'string' ? repository : repository?.url;
   const match =
     url &&

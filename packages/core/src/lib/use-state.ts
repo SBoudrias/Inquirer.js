@@ -27,7 +27,9 @@ export function useState<Value>(
 export function useState<Value>(
   defaultValue?: NotFunction<Value> | (() => Value),
 ): [Value | undefined, OptionalSetState<Value | undefined>];
-export function useState<Value>(defaultValue: NotFunction<Value> | (() => Value)) {
+export function useState<Value>(
+  defaultValue: NotFunction<Value> | (() => Value),
+): StateSlot<Value> {
   const pointer = getPointer<StateSlot<Value>>();
 
   if (pointer.initialized) {
