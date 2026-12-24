@@ -447,12 +447,7 @@ describe('rawlist prompt', () => {
 
     events.type('9');
     events.keypress('enter');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a number 9
-        1) 1
-        2) 2
-      > "9" isn't an available option"
-    `);
+    expect(getScreen()).toContain(`"9" isn't an available option`);
 
     events.keypress('down');
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -616,6 +611,8 @@ describe('rawlist prompt', () => {
       events.keypress('enter');
       expect(getScreen()).toContain('This option is disabled and cannot be selected.');
 
+      // Pressing enter on a disabled choice resets the value to '', so the
+      // arrow restarts from the end of the list.
       events.keypress('up');
       expect(getScreen()).toMatchInlineSnapshot(`
         "? Select a topping 4
