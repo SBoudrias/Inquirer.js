@@ -4,4 +4,4 @@ const answer = await select({
   message: 'Pick a fruit',
   choices: [{ value: 'first' }, { value: 'second' }],
 });
-console.log('RESULT ' + JSON.stringify(answer));
+console.log('RESULT', JSON.stringify(answer));

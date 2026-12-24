@@ -1,5 +1,6 @@
 import { styleText } from 'node:util';
-import { makeTheme, Separator, type Theme } from '@inquirer/core';
+import { makeTheme, Separator } from '@inquirer/core';
+import type { Theme } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 
 type ChoiceLike = {

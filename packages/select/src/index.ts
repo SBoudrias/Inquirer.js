@@ -14,10 +14,10 @@ import {
   Separator,
   ValidationError,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
-import { useListPrompt, type Choice } from '@inquirer/core/list';
+import type { Theme, Status } from '@inquirer/core';
+import { useListPrompt } from '@inquirer/core/list';
+import type { Choice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';

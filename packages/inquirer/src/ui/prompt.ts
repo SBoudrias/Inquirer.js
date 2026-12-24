@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
+/* oxlint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-unsafe-return, @typescript-eslint/no-unsafe-assignment */
 import readline from 'node:readline';
 import runAsync from 'run-async';
 import MuteStream from 'mute-stream';
@@ -21,6 +21,14 @@ import {
 import type { InteropObservable } from '../utils/observable.ts';
 import { renderSkippedQuestion } from './render-skipped.ts';
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  // A null-prototype object counts as plain too: the caller may hold it, so it gets
+  // copied like any other container.
+  return prototype === Object.prototype || prototype === null;
+}
+
 export const _ = {
   set: (obj: Record<string, unknown>, path = '', value: unknown): void => {
     let pointer = obj;
@@ -29,8 +37,18 @@ export const _ = {
 
       if (index === arr.length - 1) {
         pointer[key] = value;
-      } else if (!(key in pointer) || typeof pointer[key] !== 'object') {
+      } else if (pointer[key] === null || typeof pointer[key] !== 'object') {
         pointer[key] = {};
+      } else {
+        // The caller may still hold this object (prefilled answers, choice values), so
+        // write into a copy. Anything else (a class instance, a Date, a Map...) is still
+        // written through in place: a copy would lose its prototype.
+        const child = pointer[key];
+        if (Array.isArray(child)) {
+          pointer[key] = [...child];
+        } else if (isPlainObject(child)) {
+          pointer[key] = { ...child };
+        }
       }
 
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
@@ -48,7 +66,7 @@ export const _ = {
         .filter(Boolean)
         .reduce(
           // @ts-expect-error implicit any on res[key]
-          (res: object | undefined, key) => (res == null ? res : res[key]),
+          (res: object | undefined, key) => res?.[key],
           obj,
         );
     const result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);
@@ -81,6 +99,16 @@ async function fetchAsyncQuestionProperty<
   return propGetter as RawValue;
 }
 
+/**
+ * Whether the `disabled` property of a choice is a function of the answers. It must be
+ * resolved before reaching the prompts, which would see any function as truthy.
+ */
+function isDisabledGetter(
+  disabled: unknown,
+): disabled is (answers: Answers) => boolean | string {
+  return typeof disabled === 'function';
+}
+
 export interface PromptBase {
   /**
    * Runs the prompt.
@@ -93,26 +121,21 @@ export interface PromptBase {
 
 /**
  * Provides the functionality to initialize new prompts.
+ *
+ * @param question
+ * The question to prompt.
+ *
+ * @param readLine
+ * An object for reading from the command-line.
+ *
+ * @param answers
+ * The answers provided by the user.
  */
-export interface LegacyPromptConstructor {
-  /**
-   * Initializes a new instance of a prompt.
-   *
-   * @param question
-   * The question to prompt.
-   *
-   * @param readLine
-   * An object for reading from the command-line.
-   *
-   * @param answers
-   * The answers provided by the user.
-   */
-  new (
-    question: any,
-    readLine: InquirerReadline,
-    answers: Record<string, any>,
-  ): PromptBase;
-}
+export type LegacyPromptConstructor = new (
+  question: any,
+  readLine: InquirerReadline,
+  answers: Record<string, any>,
+) => PromptBase;
 
 export type PromptFn<Value = any, Config = any> = (
   config: Config,
@@ -201,7 +224,7 @@ function isPromptConstructor(
   return Boolean(
     prompt.prototype &&
     'run' in prompt.prototype &&
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
+    // oxlint-disable-next-line @typescript-eslint/no-unsafe-member-access
     typeof prompt.prototype.run === 'function',
   );
 }
@@ -210,11 +233,11 @@ function isPromptConstructor(
  * Base interface class other can inherits from
  */
 export default class PromptsRunner<A extends Answers> {
-  private prompts: PromptCollection;
+  private readonly prompts: PromptCollection;
   answers: Partial<A> = {};
   process: InteropObservable<AnswerEvent> = EMPTY;
   private abortController: AbortController = new AbortController();
-  private opt: StreamOptions;
+  private readonly opt: StreamOptions;
 
   constructor(prompts: PromptCollection, opt: StreamOptions = {}) {
     this.opt = opt;
@@ -274,7 +297,7 @@ export default class PromptsRunner<A extends Answers> {
     }
   }
 
-  private prepareQuestion = async (question: Question<A>) => {
+  private readonly prepareQuestion = async (question: Question<A>) => {
     const type = question.type ?? 'input';
     if (!Object.hasOwn(this.prompts, type)) {
       throw new UnknownPromptTypeError(type, this.prompts);
@@ -289,20 +312,28 @@ export default class PromptsRunner<A extends Answers> {
     let choices;
     if (Array.isArray(resolvedChoices)) {
       choices = resolvedChoices.map((choice: unknown) => {
-        // Primitive choices (the README documents numbers) keep their raw
-        // value, but the prompts render and search the name as a string.
-        const choiceObj =
-          typeof choice !== 'object' || choice == null
-            ? { name: String(choice), value: choice }
-            : {
-                ...choice,
-                value:
-                  'value' in choice
-                    ? choice.value
-                    : 'name' in choice
-                      ? choice.name
-                      : undefined,
-              };
+        let choiceObj: { name?: string; value?: unknown; disabled?: boolean | string };
+        if (typeof choice === 'object' && choice != null) {
+          const disabled = 'disabled' in choice ? choice.disabled : undefined;
+
+          let value: unknown;
+          if ('value' in choice) {
+            value = choice.value;
+          } else if ('name' in choice) {
+            value = choice.name;
+          }
+
+          choiceObj = {
+            ...choice,
+            value,
+            // The legacy `disabled` function form receives the answers.
+            ...(isDisabledGetter(disabled) ? { disabled: disabled(this.answers) } : {}),
+          };
+        } else {
+          // Primitive choices (the README documents numbers) keep their raw
+          // value, but the prompts render and search the name as a string.
+          choiceObj = { name: String(choice), value: choice };
+        }
 
         if ('value' in choiceObj && Array.isArray(defaultValue)) {
           // Add checked to question for backward compatibility. default was supported as alternative of per choice checked.
@@ -326,21 +357,23 @@ export default class PromptsRunner<A extends Answers> {
 
     if (question.validate) {
       const originalValidate = question.validate;
-      wrappedQuestion.validate = (value: any) => {
+      wrappedQuestion.validate = (value: any) =>
         // Run through runAsync for the legacy this.async() callback. A string
         // rejection (done('msg'), Promise.reject('msg')) is a validation
         // message, like in v9.
-        return runAsync(originalValidate)(value, this.answers).catch((error: unknown) => {
+        runAsync(originalValidate)(value, this.answers).catch((error: unknown) => {
           if (typeof error === 'string') return error;
           throw error;
         });
-      };
     }
 
     return wrappedQuestion;
   };
 
-  private fetchAnswer = async (rawQuestion: Question<A>, signal: AbortSignal) => {
+  private readonly fetchAnswer = async (
+    rawQuestion: Question<A>,
+    signal: AbortSignal,
+  ) => {
     const question = await this.prepareQuestion(rawQuestion);
     const prompt = this.prompts[question.type];
 
@@ -403,7 +436,9 @@ export default class PromptsRunner<A extends Answers> {
 
             try {
               const activePrompt = new prompt(q, rl, this.answers);
-              Promise.resolve(activePrompt.run()).then(resolve, reject).finally(cleanup);
+              void Promise.resolve(activePrompt.run())
+                .then(resolve, reject)
+                .finally(cleanup);
             } catch (error: unknown) {
               cleanup();
               throw error;
@@ -422,11 +457,11 @@ export default class PromptsRunner<A extends Answers> {
   /**
    * Close the interface and cleanup listeners
    */
-  close = () => {
+  close = (): void => {
     this.abortController.abort();
   };
 
-  private displaySkipped = async (
+  private readonly displaySkipped = async (
     question: Question<A>,
     signal: AbortSignal,
   ): Promise<void> => {
@@ -462,7 +497,7 @@ export default class PromptsRunner<A extends Answers> {
     output.write(`${line}\n`);
   };
 
-  private evaluateWhen = async (
+  private readonly evaluateWhen = async (
     question: Question<A>,
   ): Promise<{ ask: boolean; display: boolean }> => {
     if (

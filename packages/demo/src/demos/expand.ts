@@ -1,6 +1,6 @@
 import { expand } from '@inquirer/prompts';
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   let answer;
 
   answer = await expand({
@@ -87,10 +87,8 @@ const demo = async () => {
   console.log('Answer:', answer);
 };
 
-if (import.meta.url.startsWith('file:')) {
-  if (process.argv[1] === import.meta.filename) {
-    await demo();
-  }
+if (import.meta.url.startsWith('file:') && process.argv[1] === import.meta.filename) {
+  await demo();
 }
 
 export default demo;

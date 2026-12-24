@@ -1,11 +1,6 @@
 import { spawn, spawnSync } from 'node:child_process';
-import {
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  type WriteFileOptions,
-  writeFileSync,
-} from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import type { WriteFileOptions } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import os from 'node:os';
@@ -17,7 +12,8 @@ import {
   ReadFileError,
   RemoveFileError,
 } from './errors.ts';
-import { parseEditorCommand, type EditorParams } from './parse-editor-command.ts';
+import { parseEditorCommand } from './parse-editor-command.ts';
+import type { EditorParams } from './parse-editor-command.ts';
 
 // node:crypto pulls ~17 modules + OpenSSL bindings and is only needed when an
 // external editor is actually launched. Load it lazily so importing
@@ -128,7 +124,7 @@ export class ExternalEditor {
   private text = '';
   private tempFile = '';
   private tempDir = '';
-  private fileOptions: FileOptions = {};
+  private readonly fileOptions: FileOptions = {};
 
   constructor(text = '', fileOptions: FileOptions = {}) {
     this.text = text;
@@ -204,7 +200,7 @@ export class ExternalEditor {
       });
 
     if (callback) {
-      promise.then(
+      void promise.then(
         (text) => callback(undefined, text),
         (error: unknown) =>
           callback(error instanceof Error ? error : new Error(String(error)), undefined),

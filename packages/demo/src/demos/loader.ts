@@ -12,14 +12,12 @@ const loader = createPrompt((_config, done: (value: void) => void) => {
   return `${prefix} Press enter to exit`;
 });
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   await loader({}, { clearPromptOnDone: true });
 };
 
-if (import.meta.url.startsWith('file:')) {
-  if (process.argv[1] === import.meta.filename) {
-    await demo();
-  }
+if (import.meta.url.startsWith('file:') && process.argv[1] === import.meta.filename) {
+  await demo();
 }
 
 export default demo;

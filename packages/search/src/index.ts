@@ -13,10 +13,10 @@ import {
   isUpKey,
   Separator,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
-import { useListPrompt, type Choice } from '@inquirer/core/list';
+import type { Theme, Status } from '@inquirer/core';
+import { useListPrompt } from '@inquirer/core/list';
+import type { Choice } from '@inquirer/core/list';
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { PartialDeep } from '@inquirer/type';
@@ -57,7 +57,8 @@ type SearchConfig<Value = string> = {
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
 // Submission flow state, separate from the source subscription: a pending
-// or rejected `validate()` run. The error clears with the next query edit.
+// or rejected `validate()` run. The error clears on a query edit or a
+// selection change.
 type SubmissionState = {
   status: 'idle' | 'validating' | 'done';
   error: string | undefined;
@@ -112,15 +113,14 @@ export default createPrompt(
       pageSize,
       loop: false,
       initialActive: (list) => {
-        if (
-          source.value === undefined ||
-          defaultApplied.current ||
-          !('default' in config)
-        ) {
-          return undefined;
+        const shouldPreselect =
+          source.value !== undefined && !defaultApplied.current && 'default' in config;
+        if (shouldPreselect) {
+          defaultApplied.current = true;
         }
-        defaultApplied.current = true;
-        return list.find((item) => item.value === config.default && !item.disabled);
+        return shouldPreselect
+          ? list.find((item) => item.value === config.default && !item.disabled)
+          : undefined;
       },
       renderItem({ item, isActive }) {
         if (Separator.isSeparator(item)) {
@@ -145,15 +145,17 @@ export default createPrompt(
       }
     }, []);
 
-    // A query edit supersedes any validation error: clearing it in the
-    // same batched render as the term change keeps the error off the
-    // screen from the keystroke's echo render on. Returning `prev`
-    // unchanged when there is no error makes the update a no-op bail.
-    const updateSearchTerm = (next: string) => {
-      setSearchTerm(next);
+    // Clear the rejected choice's error in the same render as the edit
+    // or cursor movement so the newly active choice is visible.
+    const clearValidationError = () => {
       setSubmission((prev) =>
         prev.error === undefined ? prev : { ...prev, error: undefined },
       );
+    };
+
+    const updateSearchTerm = (next: string) => {
+      setSearchTerm(next);
+      clearValidationError();
     };
 
     useKeypress(async (key, rl) => {
@@ -201,10 +203,10 @@ export default createPrompt(
           rl.clearLine(0);
           rl.write(searchTerm);
         }
-        if (isUpKey(key)) {
-          active?.prev().setActive();
-        } else {
-          active?.next().setActive();
+        const target = isUpKey(key) ? active?.prev() : active?.next();
+        if (target && target !== active) {
+          target.setActive();
+          clearValidationError();
         }
       } else {
         updateSearchTerm(rl.line);
@@ -221,12 +223,13 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    const sourceMessage =
-      source.status === 'error'
-        ? source.error instanceof Error && source.error.message
+    let sourceMessage: string | undefined;
+    if (source.status === 'error') {
+      sourceMessage =
+        source.error instanceof Error && source.error.message
           ? source.error.message
-          : 'Search failed'
-        : undefined;
+          : 'Search failed';
+    }
 
     let error;
     if (submission.error !== undefined) {
@@ -237,16 +240,14 @@ export default createPrompt(
       error = theme.style.error('No results found');
     }
 
-    let searchStr;
     if (status === 'done' && active) {
       return theme.style.statusLine({
         prefix,
         message,
         answer: theme.style.answer(active.short),
       });
-    } else {
-      searchStr = theme.style.searchTerm(searchTerm);
     }
+    const searchStr = theme.style.searchTerm(searchTerm);
 
     const header = theme.style.statusLine({
       prefix,

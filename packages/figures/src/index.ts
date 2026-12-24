@@ -1,6 +1,3 @@
-// process.env dot-notation access prints:
-// Property 'TERM' comes from an index signature, so it must be accessed with ['TERM'].ts(4111)
-/* eslint dot-notation: ["off"] */
 import process from 'node:process';
 
 // Ported from is-unicode-supported
@@ -317,15 +314,16 @@ export const replaceSymbols = (
   string: string,
   { useFallback = !shouldUseMain }: { useFallback?: boolean } = {},
 ): string => {
+  let result = string;
   if (useFallback) {
     for (const [key, mainSymbol] of replacements) {
       const fallbackSymbol = fallbackSymbols[key];
       if (!fallbackSymbol) {
         throw new Error(`Unable to find fallback for ${key}`);
       }
-      string = string.replaceAll(mainSymbol, fallbackSymbol);
+      result = result.replaceAll(mainSymbol, fallbackSymbol);
     }
   }
 
-  return string;
+  return result;
 };

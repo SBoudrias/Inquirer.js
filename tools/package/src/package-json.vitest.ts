@@ -1,21 +1,14 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createTempDirs } from '@repo/test-helpers';
 import { resolveDependencyPackageJson } from './package-json.ts';
 
-const tempDirs: string[] = [];
+const { makeTempDir, removeTempDirs } = createTempDirs('package-json-');
 
 afterEach(async () => {
-  await Promise.all(tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true })));
-  tempDirs.length = 0;
+  await removeTempDirs();
 });
-
-async function makeTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'package-json-'));
-  tempDirs.push(dir);
-  return dir;
-}
 
 describe('resolveDependencyPackageJson', () => {
   it('falls back to the package entrypoint when package.json is not exported', async () => {

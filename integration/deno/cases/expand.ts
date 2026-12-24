@@ -7,4 +7,4 @@ const answer = await expand({
     { key: 'x', name: 'Abort', value: 'abort' },
   ],
 });
-console.log('RESULT ' + JSON.stringify(answer));
+console.log('RESULT', JSON.stringify(answer));

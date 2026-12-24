@@ -489,7 +489,7 @@ describe('non-UTF-8 content is rejected', () => {
   it('a legacy single-byte charset is rejected (Latin-1 text)', () => {
     // "naïve" saved by an editor in Latin-1: the ï is 0xef alone, which is
     // a UTF-8 lead byte with no continuation — not well-formed UTF-8.
-    const latin1 = Buffer.from('na' + String.fromCharCode(0xef) + 've', 'latin1');
+    const latin1 = Buffer.from(`na${String.fromCharCode(0xef)}ve`, 'latin1');
     const hex = latin1.toString('hex');
     const editor = new ExternalEditor('XXX');
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };

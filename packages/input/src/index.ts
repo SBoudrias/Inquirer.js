@@ -9,9 +9,8 @@ import {
   isEnterKey,
   isTabKey,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 
 type InputTheme = {
@@ -102,6 +101,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
       rl.clearLine(0); // Remove the tab character.
       rl.write(defaultValue);
       setValue(defaultValue);
+      setError(undefined);
     } else {
       setValue(rl.line);
       setError(undefined);

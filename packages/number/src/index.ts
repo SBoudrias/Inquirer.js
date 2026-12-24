@@ -8,9 +8,8 @@ import {
   isEnterKey,
   isTabKey,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { isStepOf } from './is-step-of.ts';
 
@@ -97,12 +96,12 @@ export default createPrompt(
         // Inputs that are not plain decimals fail as NaN below, so the user
         // sees the usual numeric-value error instead of `Number()` quietly
         // parsing a JS literal like `0x10` or `Infinity`.
-        const answer =
-          input === ''
-            ? undefined
-            : PLAIN_DECIMAL.test(input)
-              ? Number(input)
-              : Number.NaN;
+        let answer: number | undefined;
+        if (input === '') {
+          answer = undefined;
+        } else {
+          answer = PLAIN_DECIMAL.test(input) ? Number(input) : Number.NaN;
+        }
         setStatus('loading');
 
         let isValid: string | boolean = true;
@@ -140,6 +139,7 @@ export default createPrompt(
         rl.clearLine(0); // Remove the tab character.
         rl.write(defaultValue);
         setValue(defaultValue);
+        setError(undefined);
       } else {
         setValue(rl.line);
         setError(undefined);

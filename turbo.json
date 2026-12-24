@@ -42,20 +42,6 @@
       ],
       "outputs": []
     },
-    "//#lint:eslint": {
-      "inputs": [
-        "eslint.config.js",
-        ".oxlintrc.json",
-        "*.{js,mjs,cjs,ts,mts,cts}",
-        "packages/**/*.{js,mjs,cjs,ts,mts,cts,json}",
-        "integration/**/*.{js,mjs,cjs,ts,mts,cts,json}",
-        "tools/**/*.{js,mjs,cjs,ts,mts,cts,json}",
-        "!**/dist/**",
-        "!**/node_modules/**",
-        "!**/.turbo/**"
-      ],
-      "outputs": []
-    },
     "//#lint:jscpd": {
       "inputs": [
         ".jscpd.json",

@@ -9,7 +9,7 @@ const isTsFile = (file: string) => path.posix.extname(file) === '.ts';
 // `./src/a/b.ts` -> `./dist/a/b<ext>`. POSIX paths: they land in package.json.
 function toDist(file: string, ext: string) {
   const { dir, name } = path.posix.parse(file);
-  return './' + path.posix.join(dir.replace(/^\.\/src/, 'dist'), name + ext);
+  return `./${path.posix.join(dir.replace(/^\.\/src/, 'dist'), name + ext)}`;
 }
 
 /**

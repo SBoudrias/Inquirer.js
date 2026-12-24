@@ -16,21 +16,31 @@ const nativeClearImmediate = globalThis.clearImmediate;
 /**
  * Register an event listener and return its disposer, so registrations collapse
  * into a single statement: `cleanups.add(listenTo(rl, 'close', handler))`.
+ *
+ * `prepend` places the listener ahead of the ones already registered on that
+ * event: an emitter that has its own listener there (readline's `data` one)
+ * only lets a listener registered before it run first.
  */
 function listenTo(
   target:
     | Pick<InquirerReadline, 'on' | 'removeListener'>
+    | Pick<NodeJS.ReadableStream, 'on' | 'prependListener' | 'removeListener'>
     | Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
   event: string,
   listener: () => void,
+  { prepend = false }: { prepend?: boolean } = {},
 ): () => void {
-  if ('on' in target) {
-    target.on(event, listener);
-    return () => target.removeListener(event, listener);
+  if (!('on' in target)) {
+    target.addEventListener(event, listener);
+    return () => target.removeEventListener(event, listener);
   }
 
-  target.addEventListener(event, listener);
-  return () => target.removeEventListener(event, listener);
+  if (prepend && 'prependListener' in target) {
+    target.prependListener(event, listener);
+  } else {
+    target.on(event, listener);
+  }
+  return () => target.removeListener(event, listener);
 }
 
 type ViewFunction<Value, Config> = (
@@ -41,8 +51,11 @@ type ViewFunction<Value, Config> = (
 /**
  * Expand the top-level keys of a type for better IDE display, without
  * recursing into nested fields (so generic values stay compatible).
+ *
+ * The `& NonNullable<unknown>` intersection is what makes TypeScript resolve
+ * the mapped type eagerly; `NonNullable<unknown>` is the `{}` it used to be.
  */
-type ShallowPrettify<T> = { [K in keyof T]: T[K] } & {};
+type ShallowPrettify<T> = { [K in keyof T]: T[K] } & NonNullable<unknown>;
 
 function getCallSites() {
   // oxlint-disable-next-line typescript/unbound-method
@@ -55,7 +68,7 @@ function getCallSites() {
       return callSitesWithoutCurrent;
     };
     // oxlint-disable-next-line no-unused-expressions
-    new Error().stack;
+    new Error('capture the call sites').stack;
   } catch {
     // An error will occur if the Node flag --frozen-intrinsics is used.
     // https://nodejs.org/api/cli.html#--frozen-intrinsics
@@ -207,7 +220,7 @@ export function createPrompt<Value, Config>(
           });
 
           // Typescript won't allow this, but not all users rely on typescript.
-          // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+          // oxlint-disable-next-line @typescript-eslint/no-unnecessary-condition
           if (nextView === undefined) {
             throw new Error(
               `Prompt functions must return a string.\n    at ${callerFilename}`,
@@ -238,6 +251,19 @@ export function createPrompt<Value, Config>(
       // output is muted. Register this after the initial cycle so useKeypress
       // runs first and any state-driven render syncs the cursor before the check.
       cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
+
+      // Readline emits every keypress of a paste within one `data` event. `hold`
+      // must run before readline's own `data` listener, and `release` after it.
+      cleanups.add(listenTo(rl.input, 'data', screen.hold, { prepend: true }));
+      cleanups.add(
+        listenTo(rl.input, 'data', () => {
+          try {
+            screen.release();
+          } catch (error: unknown) {
+            rejectPrompt(error);
+          }
+        }),
+      );
     };
 
     // Proper Readable streams (like process.stdin) may have OS-level buffered

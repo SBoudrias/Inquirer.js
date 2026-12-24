@@ -1,8 +1,9 @@
-import { EventEmitter, PassThrough } from 'node:stream';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { stripVTControlCharacters } from 'node:util';
-import { setImmediate } from 'node:timers/promises';
+import { setImmediate, setTimeout } from 'node:timers/promises';
 import {
   createPrompt,
   useEffect,
@@ -20,12 +21,11 @@ import {
   AbortPromptError,
   ValidationError,
   HookError,
-  type KeypressEvent,
   makeTheme,
-  type Status,
-  type Theme,
 } from './src/index.ts';
-import { defaultTheme, type StatusLineParts } from './src/lib/theme.ts';
+import type { KeypressEvent, Status, Theme } from './src/index.ts';
+import { defaultTheme } from './src/lib/theme.ts';
+import type { StatusLineParts } from './src/lib/theme.ts';
 import type { PartialDeep } from '@inquirer/type';
 import { cursorLeft, cursorShow, eraseLines } from '@inquirer/ansi';
 
@@ -598,11 +598,12 @@ describe('createPrompt()', () => {
         }
       });
 
-      useEffect(() => {
-        return () => {
+      useEffect(
+        () => () => {
           throw new Error('cleanup failed');
-        };
-      }, []);
+        },
+        [],
+      );
 
       return config.message;
     };
@@ -619,11 +620,12 @@ describe('createPrompt()', () => {
     // Documents the settlement semantics: cleanup errors surface as the prompt
     // rejection, replacing the original settlement error (here AbortPromptError).
     const Prompt = (config: { message: string }) => {
-      useEffect(() => {
-        return () => {
+      useEffect(
+        () => () => {
           throw new Error('cleanup failed');
-        };
-      }, []);
+        },
+        [],
+      );
 
       return config.message;
     };
@@ -646,11 +648,12 @@ describe('createPrompt()', () => {
 
     const secondCleanup = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
-      useEffect(() => {
-        return () => {
+      useEffect(
+        () => () => {
           throw new Error('first cleanup failed');
-        };
-      }, []);
+        },
+        [],
+      );
 
       useEffect(() => secondCleanup, []);
 
@@ -902,7 +905,9 @@ describe('createPrompt()', () => {
       totalDuration = interval * theme.spinner.frames.length;
 
       useEffect(() => {
-        setTimeout(() => {
+        // globalThis.setTimeout: this test fakes timers and advances them with
+        // vi.advanceTimersByTime; node:timers/promises timers are never faked.
+        globalThis.setTimeout(() => {
           setStatus('done');
         }, totalDuration);
       }, []);
@@ -1010,7 +1015,9 @@ describe('createPrompt()', () => {
           expect.unreachable('once cleaned up keypress should not be called');
         }
         clearTimeout(timeout.current);
-        timeout.current = setTimeout(() => {}, 1000);
+        // globalThis.setTimeout: this handle is cleared with clearTimeout
+        // below; the promise version only cancels through an AbortSignal.
+        timeout.current = globalThis.setTimeout(() => {}, 1000);
       });
 
       exitSpy.mockImplementation(() => {
@@ -1112,7 +1119,7 @@ it('should ignore keypresses buffered before prompt creation on a TTY', async ()
   // The buffered Enter should NOT resolve the prompt
   const result = await Promise.race([
     answer.then(() => 'resolved'),
-    new Promise((resolve) => setTimeout(() => resolve('pending'), 200)),
+    setTimeout(200, 'pending'),
   ]);
   expect(result).toBe('pending');
 
@@ -1237,6 +1244,61 @@ describe('Error handling', () => {
     await expect(answer).rejects.toThrow('Error in async keypress handler');
   });
 
+  it('surface errors from async useKeypress handlers after piped stdin ends', async () => {
+    const validation = Promise.withResolvers<void>();
+    const prompt = createPrompt(() => {
+      useKeypress(async () => {
+        await validation.promise;
+      });
+
+      return 'Question';
+    });
+
+    const input = new PassThrough();
+    const output = new PassThrough();
+    output.resume();
+    const answer = prompt({ message: 'Question' }, { input, output });
+
+    input.end('\r');
+    await setImmediate();
+    validation.reject(new Error('Error in async keypress handler'));
+
+    await expect(answer).rejects.toThrow('Error in async keypress handler');
+  });
+
+  it('drops the closed readline error of async useKeypress handlers after piped stdin ends', async () => {
+    const validation = Promise.withResolvers<void>();
+    const prompt = createPrompt(() => {
+      useKeypress(async () => {
+        await validation.promise;
+      });
+
+      return 'Question';
+    });
+
+    const input = new PassThrough();
+    const output = new PassThrough();
+    output.resume();
+    const answer = prompt({ message: 'Question' }, { input, output });
+
+    input.end('\r');
+    await setImmediate();
+    validation.reject(
+      Object.assign(new Error('readline was closed'), { code: 'ERR_USE_AFTER_CLOSE' }),
+    );
+
+    // Writing to the closed readline is what the cleanup is expected to cause:
+    // the error is dropped and the prompt stays pending.
+    const outcome = await Promise.race([
+      answer.then(
+        () => 'resolved',
+        () => 'rejected',
+      ),
+      setImmediate().then(() => 'pending'),
+    ]);
+    expect(outcome).toBe('pending');
+  });
+
   it('surface errors in useEffect cleanup functions', async () => {
     const prompt = createPrompt((_config: object, done: (value: string) => void) => {
       useEffect(() => {
@@ -1258,7 +1320,7 @@ describe('Error handling', () => {
   it('prevent returning promises from useEffect hook', async () => {
     const prompt = createPrompt((_config: object, done: (value: string) => void) => {
       // @ts-expect-error: Testing an invalid behavior.
-      // eslint-disable-next-line @typescript-eslint/require-await
+      // oxlint-disable-next-line @typescript-eslint/require-await
       useEffect(async () => {
         done('done');
       }, []);

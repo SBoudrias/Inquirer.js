@@ -120,7 +120,7 @@ function runTeardown(teardown: TeardownLogic) {
 class ObservableImpl<T> implements InteropObservable<T> {
   readonly '@@observable' = () => this;
   declare readonly [Symbol.observable]: () => Observable<T>;
-  private subscribeFn: (observer: Observer<T>) => TeardownLogic;
+  private readonly subscribeFn: (observer: Observer<T>) => TeardownLogic;
 
   constructor(subscribeFn: (observer: Observer<T>) => TeardownLogic) {
     this.subscribeFn = subscribeFn;

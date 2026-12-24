@@ -11,7 +11,8 @@ import {
   isUpKey,
   Separator,
 } from '../../index.ts';
-import { useListPrompt, type Choice } from './index.ts';
+import { useListPrompt } from './index.ts';
+import type { Choice } from './index.ts';
 
 describe('useListPrompt', () => {
   it('supports fluent setActive, choices.forEach updates, choiceIndex, and paginated rendering', async () => {

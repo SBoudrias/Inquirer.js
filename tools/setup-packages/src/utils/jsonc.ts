@@ -1,4 +1,5 @@
-import { parse as parseJsonc, modify, applyEdits, type JSONPath } from 'jsonc-parser';
+import { parse as parseJsonc, modify, applyEdits } from 'jsonc-parser';
+import type { JSONPath } from 'jsonc-parser';
 
 export function isJsonObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -76,11 +77,11 @@ function canonicalJson(value: unknown): string {
 function formatPath(propertyPath: string[]): string {
   let result = '';
   for (const key of propertyPath) {
-    result += /^[\w$]+$/.test(key)
-      ? result === ''
-        ? key
-        : `.${key}`
-      : `[${JSON.stringify(key)}]`;
+    if (!/^[\w$]+$/.test(key)) {
+      result += `[${JSON.stringify(key)}]`;
+    } else {
+      result += result === '' ? key : `.${key}`;
+    }
   }
   return result === '' ? '<root>' : result;
 }
@@ -120,5 +121,5 @@ export function renderJSON(text: string | undefined, content: unknown): string {
     }
     return updated;
   }
-  return JSON.stringify(content, null, 2) + '\n';
+  return `${JSON.stringify(content, null, 2)}\n`;
 }

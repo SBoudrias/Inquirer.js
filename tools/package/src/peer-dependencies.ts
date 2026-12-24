@@ -93,7 +93,7 @@ export function getPeerDependencyHoists(
 export function applyPeerDependencyHoists(
   pkg: PackageJson,
   hoists: PeerDependencyHoist[],
-) {
+): void {
   for (const hoist of hoists) {
     if (hoist.kind === 'peer-dependency') {
       pkg.peerDependencies ??= {};
@@ -109,7 +109,7 @@ export function hoistPeerDependencies(
   pkg: PackageJson,
   packageDir: string,
   resolvePackageJson?: ResolvePackageJson,
-) {
+): boolean {
   const { hoists } = getPeerDependencyHoists(pkg, packageDir, resolvePackageJson);
   applyPeerDependencyHoists(pkg, hoists);
   return hoists.length > 0;
