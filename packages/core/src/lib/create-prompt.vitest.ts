@@ -1,5 +1,5 @@
 import { PassThrough, Writable } from 'node:stream';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import MuteStream from 'mute-stream';
 import {
@@ -197,7 +197,7 @@ describe('createPrompt type-ahead input', () => {
     input.write('a'); // Typed before the prompt existed.
 
     const answer = textPrompt({}, { input, output: makeOutput() });
-    await sleep(10);
+    await setTimeout(10);
     input.end('\r');
 
     await expect(answer).resolves.toBe('');
@@ -211,7 +211,7 @@ describe('createPrompt type-ahead input', () => {
       {},
       { input, output: makeOutput(), keepKeypressBuffer: true },
     );
-    await sleep(10);
+    await setTimeout(10);
     input.end('\r');
 
     await expect(answer).resolves.toBe('a');
@@ -228,7 +228,7 @@ describe('createPrompt type-ahead input', () => {
       {},
       { input, output: makeOutput(), keepKeypressBuffer: false },
     );
-    await sleep(10);
+    await setTimeout(10);
     input.end('\r');
 
     await expect(answer).resolves.toBe('a');

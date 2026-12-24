@@ -7,6 +7,7 @@ import { getEventListeners } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import stream from 'node:stream';
+import * as timers from 'node:timers/promises';
 import tty from 'node:tty';
 import readline from 'node:readline';
 import { vi, expect, beforeEach, afterEach, describe, it, expectTypeOf } from 'vitest';
@@ -67,18 +68,9 @@ class StubFailingPrompt {
 }
 
 class StubEventuallyFailingPrompt {
-  timeout?: NodeJS.Timeout;
-
-  run() {
-    return new Promise((_, reject) => {
-      this.timeout = setTimeout(() => {
-        reject(new Error('This test prompt always reject'));
-      }, 1000);
-    });
-  }
-
-  close() {
-    clearTimeout(this.timeout);
+  async run() {
+    await timers.setTimeout(1000);
+    throw new Error('This test prompt always reject');
   }
 }
 
