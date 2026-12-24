@@ -188,12 +188,13 @@ export default createPrompt(
           setError(`"${styleText('red', value)}" isn't an available option`);
         }
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
+        setError(undefined);
+
         // An arrow pick rewrites the displayed key while readline's line was
         // cleared by the clearLine below; write the shown key back so the
         // next keystroke edits it instead of replacing it.
         const lineHadInput = rl.line !== '';
         rl.clearLine(0);
-        setError(undefined);
 
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {

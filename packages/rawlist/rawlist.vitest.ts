@@ -601,6 +601,31 @@ describe('rawlist prompt', () => {
       await expect(answer).resolves.toEqual('bacon');
     });
 
+    it('clears the disabled error when moving to another choice with the arrow keys', async () => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: toppings,
+      });
+
+      events.type('2');
+      events.keypress('enter');
+      expect(getScreen()).toContain('This option is disabled and cannot be selected.');
+
+      // Pressing enter on a disabled choice resets the value to '', so the
+      // arrow restarts from the end of the list.
+      events.keypress('up');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 4
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('bacon');
+    });
+
     it('throws if all choices are disabled', async () => {
       const { answer } = await render(rawlist, {
         message: 'Select a topping',
