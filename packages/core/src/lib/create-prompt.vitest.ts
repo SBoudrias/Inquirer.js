@@ -111,6 +111,57 @@ describe('createPrompt cursor sync', () => {
     await expect(answer).resolves.toBe('Xabcdefghijkl');
   });
 
+  it('keeps the erase anchored on the frame last row with bottom content', async () => {
+    const chunks: string[] = [];
+    const output = Object.assign(
+      new Writable({
+        write(chunk: Buffer | string, _encoding, callback) {
+          chunks.push(String(chunk));
+          callback();
+        },
+      }),
+      { columns: 10 },
+    );
+    const input = new MuteStream();
+    input.unmute();
+
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [value, setValue] = useState('');
+      useKeypress((key, rl) => {
+        if (isEnterKey(key)) {
+          done(value);
+        } else {
+          setValue(rl.line);
+        }
+      });
+      return [`? ${value}`, 'working...'];
+    });
+
+    const answer = prompt({}, { input, output });
+
+    // `? abcdefgh` fills the first row, `ijkl` is on the second one, and the
+    // bottom content sits on a row of its own under them.
+    input.write('abcdefghijkl');
+
+    chunks.length = 0;
+    input.write('\u001B[H');
+    expect(chunks).toEqual([cursorUp(1) + cursorTo(2)]);
+
+    chunks.length = 0;
+    input.write('\u001B[F');
+    expect(chunks).toEqual([cursorDown(1) + cursorTo(4)]);
+
+    // The next frame erases from its last row, the bottom content included.
+    input.write('\u001B[H');
+    chunks.length = 0;
+    input.write('X');
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toContain(cursorDown(2) + eraseLines(3));
+
+    input.write('\r');
+    await expect(answer).resolves.toBe('Xabcdefghijkl');
+  });
+
   it('recomputes cursor column when the rendered prompt line changes without input', async () => {
     const chunks: string[] = [];
     const output = new Writable({

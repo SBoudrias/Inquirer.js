@@ -173,7 +173,7 @@ export default class ScreenManager {
      */
     this.write(cursorDown(this.extraLinesUnderPrompt) + eraseLines(this.height) + output);
 
-    this.extraLinesUnderPrompt = bottomContentHeight;
+    this.extraLinesUnderPrompt = Math.max(bottomContentHeight, 0);
     this.lastRow = this.cursorPos.rows + bottomContentHeight;
     this.height = wrapped.totalRows + Number(addedTrailingNewline) + bottomRows;
   }
@@ -203,7 +203,10 @@ export default class ScreenManager {
     const linesUnderCursor = Math.max(this.lastRow - cursorPos.rows, 0);
     const rowsUp = linesUnderCursor - Math.max(this.extraLinesUnderPrompt, 0);
     if (rowsUp !== 0 || cursorPos.cols !== this.cursorPos.cols) {
-      this.write(cursorUp(rowsUp) + cursorDown(-rowsUp) + cursorTo(cursorPos.cols));
+      // A row move still re-emits the column, so `cursorTo` stays the only
+      // place that places it.
+      const moveRows = rowsUp > 0 ? cursorUp(rowsUp) : cursorDown(-rowsUp);
+      this.write(moveRows + cursorTo(cursorPos.cols));
       this.extraLinesUnderPrompt = linesUnderCursor;
     }
     this.cursorPos = cursorPos;
