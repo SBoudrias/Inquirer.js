@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import MuteStream from 'mute-stream';
 import type { Prompt, Context } from '@inquirer/type';
@@ -73,7 +74,7 @@ export async function render<Value, const Config>(
 
   let rendersConsumed = output.writeCount;
 
-  function nextRender(): Promise<void> {
+  async function nextRender(): Promise<void> {
     const waitForRender =
       output.writeCount > rendersConsumed
         ? Promise.resolve()
@@ -81,15 +82,9 @@ export async function render<Value, const Config>(
 
     // After detecting a render, let the event loop settle so that multiple
     // synchronous-ish renders (e.g. validation: loading → error) are coalesced.
-    return waitForRender.then(
-      () =>
-        new Promise<void>((resolve) => {
-          setImmediate(() => {
-            rendersConsumed = output.writeCount;
-            resolve();
-          });
-        }),
-    );
+    await waitForRender;
+    await setImmediate();
+    rendersConsumed = output.writeCount;
   }
 
   return {

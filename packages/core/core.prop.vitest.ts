@@ -2,6 +2,7 @@ import { expect, vi } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { PassThrough } from 'node:stream';
 import { getEventListeners } from 'node:events';
+import { setImmediate } from 'node:timers/promises';
 import {
   AbortPromptError,
   ExitPromptError,
@@ -13,11 +14,6 @@ import {
   useState,
   type KeypressEvent,
 } from './src/index.ts';
-
-// Captured before vi.useFakeTimers() replaces it, so settling a command can
-// still wait for the check phase of the real event loop (readline defers the
-// first render cycle there for TTY-like inputs).
-const nativeSetImmediate = globalThis.setImmediate;
 
 type PromptStatus = 'idle' | 'loading' | 'validating' | 'done';
 
@@ -137,12 +133,13 @@ function createRealPrompt(): RealPrompt {
   return real;
 }
 
-// Give the event loop two real check-phase turns so deferred renders, the
-// readline close path and the settlement microtasks all land before the
-// invariants are checked.
+// node:timers/promises is not faked by vi.useFakeTimers(), so these wait on
+// the real check phase even while the suite fakes timers.
+// Two ticks: one for the deferred render, one for the readline close path,
+// so they and the settlement microtasks all land before the invariants run.
 async function settleEventLoop(): Promise<void> {
-  await new Promise<void>((resolve) => nativeSetImmediate(resolve));
-  await new Promise<void>((resolve) => nativeSetImmediate(resolve));
+  await setImmediate();
+  await setImmediate();
 }
 
 function assertInvariants(real: RealPrompt): void {
