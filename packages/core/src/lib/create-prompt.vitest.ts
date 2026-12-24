@@ -1,5 +1,5 @@
 import { PassThrough, Writable } from 'node:stream';
-import { setTimeout as sleep } from 'node:timers/promises';
+import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import MuteStream from 'mute-stream';
 import {
@@ -94,6 +94,73 @@ describe('createPrompt cursor sync', () => {
     input.write('\r');
     await expect(answer).resolves.toBe('a much longer prompt');
   });
+
+  it('writes once for pasted text and leaves the cursor after it', async () => {
+    const chunks: string[] = [];
+    const output = new Writable({
+      write(chunk: Buffer | string, _encoding, callback) {
+        chunks.push(String(chunk));
+        callback();
+      },
+    });
+    const input = new MuteStream();
+    input.unmute();
+
+    const seen: string[] = [];
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [value, setValue] = useState('');
+      useKeypress((key, rl) => {
+        if (isEnterKey(key)) {
+          done(value);
+        } else if (rl.line.length <= 3) {
+          seen.push(rl.line);
+          setValue(rl.line);
+        }
+      });
+      return `? ${value}`;
+    });
+
+    const answer = prompt({}, { input, output });
+    chunks.length = 0;
+
+    // The last two keys edit readline's line without rendering.
+    input.write('abcde');
+    expect(seen).toEqual(['a', 'ab', 'abc']);
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toContain('? abc');
+    // The cursor follows the whole typed line (`? ` + `abcde`), not what the
+    // prompt's own state rendered.
+    expect(chunks[0]).toContain('\u001B[8G');
+
+    input.write('\r');
+    await expect(answer).resolves.toBe('abc');
+  });
+
+  it('rejects when painting fails after a keypress', async () => {
+    let broken = false;
+    const output = new Writable({
+      write(_chunk, _encoding, callback) {
+        if (broken) throw new Error('output failed');
+        callback();
+      },
+    });
+    const input = new MuteStream();
+    input.unmute();
+
+    const prompt = createPrompt<string, Record<string, never>>(() => {
+      const [value, setValue] = useState('');
+      useKeypress((_key, rl) => setValue(rl.line));
+      return `? ${value}`;
+    });
+
+    const answer = prompt({}, { input, output });
+    broken = true;
+    // The write, and the paint it triggers, are synchronous.
+    input.write('a');
+    broken = false;
+
+    await expect(answer).rejects.toThrow('output failed');
+  });
 });
 
 describe('createPrompt type-ahead input', () => {
@@ -130,7 +197,7 @@ describe('createPrompt type-ahead input', () => {
     input.write('a'); // Typed before the prompt existed.
 
     const answer = textPrompt({}, { input, output: makeOutput() });
-    await sleep(10);
+    await setTimeout(10);
     input.end('\r');
 
     await expect(answer).resolves.toBe('');
@@ -144,7 +211,7 @@ describe('createPrompt type-ahead input', () => {
       {},
       { input, output: makeOutput(), keepKeypressBuffer: true },
     );
-    await sleep(10);
+    await setTimeout(10);
     input.end('\r');
 
     await expect(answer).resolves.toBe('a');
@@ -161,7 +228,7 @@ describe('createPrompt type-ahead input', () => {
       {},
       { input, output: makeOutput(), keepKeypressBuffer: false },
     );
-    await sleep(10);
+    await setTimeout(10);
     input.end('\r');
 
     await expect(answer).resolves.toBe('a');

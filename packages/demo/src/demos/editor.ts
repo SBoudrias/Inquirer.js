@@ -1,6 +1,7 @@
+import { setTimeout } from 'node:timers/promises';
 import { editor } from '@inquirer/prompts';
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   console.log(
     'Answer:',
     await editor({
@@ -29,7 +30,7 @@ const demo = async () => {
     await editor({
       message: 'Custom messages',
       validate: async () => {
-        await new Promise((resolve) => setTimeout(resolve, 3000));
+        await setTimeout(3000);
         return true;
       },
       theme: {
@@ -41,10 +42,8 @@ const demo = async () => {
   );
 };
 
-if (import.meta.url.startsWith('file:')) {
-  if (process.argv[1] === import.meta.filename) {
-    await demo();
-  }
+if (import.meta.url.startsWith('file:') && process.argv[1] === import.meta.filename) {
+  await demo();
 }
 
 export default demo;

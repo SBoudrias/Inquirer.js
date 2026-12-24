@@ -9,7 +9,7 @@ async function demo(): Promise<void> {
     });
 
     function handler(_input: string, key: { name: string; ctrl: boolean }) {
-      process.stdout.write(JSON.stringify(key, null, 2) + `\n`);
+      process.stdout.write(`${JSON.stringify(key, null, 2)}\n`);
       if (key.ctrl && key.name === 'c') {
         process.stdin.removeListener('keypress', handler);
         rl.close();

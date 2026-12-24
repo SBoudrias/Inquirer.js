@@ -21,7 +21,13 @@ export function useKeypress(
   useEffect((rl) => {
     let ignore = false;
     const fail = (error: unknown) => {
-      if (!ignore) setFailure({ error });
+      // The cleanup also runs while the prompt is pending: piped stdin ending
+      // closes the readline. Writing to it then throws ERR_USE_AFTER_CLOSE,
+      // which is expected - drop it, and only it.
+      const isClosedReadlineError =
+        error instanceof Error && 'code' in error && error.code === 'ERR_USE_AFTER_CLOSE';
+      if (ignore && isClosedReadlineError) return;
+      setFailure({ error });
     };
     const handler = AsyncResource.bind((_input: string, event: KeypressEvent) => {
       if (ignore) return;

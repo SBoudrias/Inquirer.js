@@ -6,4 +6,4 @@ const answer = await search({
   message: 'Pick a fruit',
   source: () => [{ name: 'banana', value: 'banana' }],
 });
-console.log('RESULT ' + JSON.stringify(answer));
+console.log('RESULT', JSON.stringify(answer));

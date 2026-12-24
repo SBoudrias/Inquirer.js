@@ -4,4 +4,4 @@ import inquirer from 'inquirer';
 const answers = await inquirer.prompt([
   { type: 'input', name: 'name', message: 'What is your name?' },
 ]);
-console.log('RESULT ' + JSON.stringify(answers));
+console.log('RESULT', JSON.stringify(answers));

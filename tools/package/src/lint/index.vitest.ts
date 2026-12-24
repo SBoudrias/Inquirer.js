@@ -1,26 +1,14 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
+import { createTempDirs, writeJson } from '@repo/test-helpers';
 import { lintPackages } from './index.ts';
 
-const tempDirs: string[] = [];
+const { makeTempDir, removeTempDirs } = createTempDirs('package-lint-');
 
 afterEach(async () => {
-  await Promise.all(tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true })));
-  tempDirs.length = 0;
+  await removeTempDirs();
 });
-
-async function makeTempDir() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'package-lint-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-async function writeJson(filepath: string, value: unknown) {
-  await fs.mkdir(path.dirname(filepath), { recursive: true });
-  await fs.writeFile(filepath, JSON.stringify(value, null, 2) + '\n');
-}
 
 async function readJson(filepath: string) {
   return JSON.parse(await fs.readFile(filepath, 'utf8')) as unknown;

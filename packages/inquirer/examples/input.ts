@@ -24,7 +24,7 @@ const answers = await inquirer.prompt([
     message: "What's your favorite color",
     transformer(color: string, { isFinal }: { isFinal: boolean }) {
       if (isFinal) {
-        return color + '!';
+        return `${color}!`;
       }
 
       return color;

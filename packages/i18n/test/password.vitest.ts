@@ -76,7 +76,7 @@ describe('password (zh)', () => {
   it('lets the theme hide the help tip', async () => {
     const answer = password({
       message: '请输入密码',
-      theme: { style: { keysHelpTip: () => undefined } },
+      theme: { style: { keysHelpTip: () => {} } },
     });
     expect(screen.getScreen()).toMatchInlineSnapshot(`"? 请输入密码 [输入已隐藏]"`);
 

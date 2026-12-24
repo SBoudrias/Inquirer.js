@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
+/* oxlint-disable @typescript-eslint/no-explicit-any */
 /**
  * Inquirer public API test
  */
@@ -7,6 +7,7 @@ import { getEventListeners } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import stream from 'node:stream';
+import * as timers from 'node:timers/promises';
 import tty from 'node:tty';
 import readline from 'node:readline';
 import { stripVTControlCharacters, styleText } from 'node:util';
@@ -74,18 +75,9 @@ class StubFailingPrompt {
 }
 
 class StubEventuallyFailingPrompt {
-  timeout?: NodeJS.Timeout;
-
-  run() {
-    return new Promise((_, reject) => {
-      this.timeout = setTimeout(() => {
-        reject(new Error('This test prompt always reject'));
-      }, 1000);
-    });
-  }
-
-  close() {
-    clearTimeout(this.timeout);
+  async run() {
+    await timers.setTimeout(1000);
+    throw new Error('This test prompt always reject');
   }
 }
 
@@ -948,10 +940,9 @@ describe('promptModule(...)', () => {
         name: 'name1',
         message: 'message',
         // A string rejection is a validation message (v9 behavior), not an error.
-        validate: () => {
+        validate: () =>
           /* oxlint-disable-next-line typescript/prefer-promise-reject-errors */
-          return calls++ === 0 ? Promise.reject('nope') : true;
-        },
+          calls++ === 0 ? Promise.reject('nope') : true,
       },
     ]);
 
@@ -1125,6 +1116,46 @@ describe('promptModule(...)', () => {
 
     await expect(answers).resolves.toEqual({ year: 2025 });
     expect(screen.getScreen()).toBe('✔ Year? 2025');
+  });
+
+  it('should resolve `disabled` choice functions with the current answers', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      { type: 'stub', name: 'size', message: 'Size', answer: 'small' },
+      {
+        type: 'checkbox',
+        name: 'toppings',
+        message: 'Toppings?',
+        choices: [
+          { value: 'cheese', disabled: ({ size }: Answers) => size === 'large' },
+          { value: 'ham', disabled: ({ size }: Answers) => size === 'small' },
+          {
+            value: 'olives',
+            disabled: ({ size }: Answers) => size === 'small' && '(large only)',
+          },
+          'mushrooms',
+        ],
+      },
+    ]);
+
+    await screen.next();
+    expect(screen.getScreen()).toMatchInlineSnapshot(`
+      "? Toppings?
+      ❯◯ cheese
+       - ham (disabled)
+       - olives (large only)
+       ◯ mushrooms
+
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+
+    screen.keypress('a');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({
+      size: 'small',
+      toppings: ['cheese', 'mushrooms'],
+    });
   });
 
   it('should expose the Reactive interface', async () => {
@@ -1874,6 +1905,43 @@ describe('promptModule(...)', () => {
       expectTypeOf(answers.prefilled).toEqualTypeOf<{ nested: string }>();
     });
 
+    it('should not write nested answers into the prefilled answers', async () => {
+      const prefilled = { user: { role: 'admin' } };
+
+      const first = await promptModule(
+        [{ type: 'stub', name: 'user.name', message: 'message', answer: 'Ada' }],
+        prefilled,
+      );
+      const second = await promptModule(
+        [{ type: 'stub', name: 'user.name', message: 'message', answer: 'Grace' }],
+        prefilled,
+      );
+
+      expect(first).toEqual({ user: { role: 'admin', name: 'Ada' } });
+      expect(second).toEqual({ user: { role: 'admin', name: 'Grace' } });
+      expect(prefilled).toEqual({ user: { role: 'admin' } });
+    });
+
+    it('should run prompt for a nested question whose parent answer is null', async () => {
+      const answers = await promptModule(
+        [{ type: 'stub', name: 'db.host', message: 'message', answer: 'bar' }],
+        { db: null },
+      );
+
+      expect(answers).toEqual({ db: { host: 'bar' } });
+    });
+
+    it('should not run prompt if the nested answer itself is null', async () => {
+      // A null leaf already counted as answered before this change: it pins
+      // that a null intermediate (the test above) is the only case that flips.
+      const answers = await promptModule(
+        [{ type: 'input', name: 'db.host', message: 'message', when: throwFunc }],
+        { db: { host: null } },
+      );
+
+      expect(answers).toEqual({ db: { host: null } });
+    });
+
     it('should run prompt if answer exists for question and askAnswered is set', async () => {
       const answers = await promptModule(
         [
@@ -2029,6 +2097,20 @@ describe('promptModule(...)', () => {
     });
   });
 
+  describe('nested answers', () => {
+    it('should not write nested answers into the value of an earlier answer', async () => {
+      const server = { hosts: [{ name: 'eu' }] };
+
+      const answers = await promptModule([
+        { type: 'stub', name: 'server', message: 'message', filter: () => server },
+        { type: 'stub', name: 'server.hosts.0.port', message: 'message', answer: '80' },
+      ]);
+
+      expect(answers).toEqual({ server: { hosts: [{ name: 'eu', port: '80' }] } });
+      expect(server).toEqual({ hosts: [{ name: 'eu' }] });
+    });
+  });
+
   describe('#registerPrompt()', () => {
     it('register new prompt types', async () => {
       class FakePrompt {
@@ -2066,9 +2148,7 @@ describe('promptModule(...)', () => {
   describe('#restoreDefaultPrompts()', () => {
     it('restore default prompts', () => {
       class StubPrompt {
-        run = vi.fn(() => {
-          return Promise.resolve('bar');
-        });
+        run = vi.fn(() => Promise.resolve('bar'));
 
         close() {}
       }
@@ -2428,7 +2508,7 @@ describe('listener and subscription cleanup', () => {
 });
 
 describe('set utility function tests', () => {
-  /* eslint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+  /* oxlint-disable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
 
   it('Should set an objects property when provided a path and a value', () => {
     const obj: any = {};
@@ -2471,5 +2551,38 @@ describe('set utility function tests', () => {
     expect(obj.a.b).toBe('c');
   });
 
-  /* eslint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+  it('Should not mutate the objects it walks through', () => {
+    const nested = { c: 1 };
+    const obj: any = { a: { b: nested } };
+
+    _.set(obj, 'a.b.c', 2);
+
+    expect(obj.a.b.c).toBe(2);
+    expect(nested.c).toBe(1);
+  });
+
+  it('Should write through a class instance in place', () => {
+    class Store {
+      port = 80;
+    }
+    const store = new Store();
+    const obj: any = { a: { store } };
+
+    _.set(obj, 'a.store.port', 443);
+
+    expect(obj.a.store).toBe(store);
+    expect(store.port).toBe(443);
+  });
+
+  it('Should replace null with an object when a path is provided that overrides that null', () => {
+    const obj: any = { a: null };
+    const path = 'a.b';
+    const value = 'c';
+
+    _.set(obj, path, value);
+
+    expect(obj.a.b).toBe('c');
+  });
+
+  /* oxlint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
 });

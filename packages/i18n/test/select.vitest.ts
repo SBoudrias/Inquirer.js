@@ -42,7 +42,7 @@ describe('select (zh)', () => {
     const answer = select({
       message: '请选择',
       choices,
-      theme: { style: { keysHelpTip: () => undefined } },
+      theme: { style: { keysHelpTip: () => {} } },
     });
     expect(screen.getScreen()).toMatchInlineSnapshot(`
       "? 请选择

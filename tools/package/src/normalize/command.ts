@@ -9,7 +9,7 @@ export class NormalizeCommand extends Command {
     examples: [['Fix manifests before packing tarballs', '$0 normalize']],
   });
 
-  override async execute() {
+  override async execute(): Promise<number> {
     try {
       const fixups = await normalizeManifests();
 

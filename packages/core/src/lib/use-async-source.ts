@@ -112,7 +112,7 @@ export function useAsyncSource<Value>(
         if (versionRef.current.status !== 'pending') {
           setHandle((prev) => ({ ...prev, status: 'pending', error: undefined }));
         }
-        raw.then(
+        void raw.then(
           (results: Value) => {
             commit(results, 'ready', undefined);
           },

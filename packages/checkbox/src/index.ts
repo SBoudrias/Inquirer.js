@@ -12,10 +12,10 @@ import {
   isEnterKey,
   ValidationError,
   Separator,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
-import { useListPrompt, type Choice as BaseChoice } from '@inquirer/core/list';
+import type { Theme, Status } from '@inquirer/core';
+import { useListPrompt } from '@inquirer/core/list';
+import type { Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';
@@ -173,7 +173,7 @@ export default createPrompt(
           .filter((choice) => choice.checked);
         const isValid = await validate(selection);
         setStatus('idle');
-        if (required && !selection.length) {
+        if (required && selection.length === 0) {
           setError('At least one choice must be selected');
         } else if (isValid === true) {
           setStatus('done');

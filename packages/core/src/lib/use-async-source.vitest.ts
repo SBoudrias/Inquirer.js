@@ -207,7 +207,7 @@ describe('useAsyncSource', () => {
     const { answer, events, getScreen } = await render(
       makePrompt<string>((term) => {
         if (term === undefined) return 'initial';
-        // eslint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
+        // oxlint-disable-next-line @typescript-eslint/prefer-promise-reject-errors
         return Promise.reject();
       }),
       {},

@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  createPrompt,
-  isEnterKey,
-  useKeypress,
-  useState,
-  type Status,
-} from '@inquirer/core';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
+import type { Status } from '@inquirer/core';
 // The adapter must be imported BEFORE the prompt imports so its mocks
 // intercept them, and through the package's exports map, the way consumers
 // use it.

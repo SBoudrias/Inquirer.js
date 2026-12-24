@@ -36,7 +36,9 @@ async function interpretTerminalOutput(rawOutput: string, cols: number): Promise
     allowProposedApi: true,
     convertEol: true,
   });
-  await new Promise<void>((resolve) => term.write(rawOutput, resolve));
+  await new Promise<void>((resolve) => {
+    term.write(rawOutput, resolve);
+  });
 
   const buffer = term.buffer.active;
   const lines: string[] = [];

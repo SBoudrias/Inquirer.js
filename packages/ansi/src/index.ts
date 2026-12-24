@@ -1,13 +1,13 @@
 const ESC = '\u001B[';
 
 /** Move cursor to first column */
-export const cursorLeft: string = ESC + 'G';
+export const cursorLeft: string = `${ESC}G`;
 
 /** Hide the cursor */
-export const cursorHide: string = ESC + '?25l';
+export const cursorHide: string = `${ESC}?25l`;
 
 /** Show the cursor */
-export const cursorShow: string = ESC + '?25h';
+export const cursorShow: string = `${ESC}?25h`;
 
 /** Move cursor up by count rows */
 export const cursorUp = (rows = 1): string => (rows > 0 ? `${ESC}${rows}A` : '');
@@ -24,7 +24,7 @@ export const cursorTo = (x: number, y?: number): string => {
   return `${ESC}${x + 1}G`;
 };
 
-const eraseLine: string = ESC + '2K';
+const eraseLine = `${ESC}2K`;
 
 /** Erase the specified number of lines above the cursor */
 export const eraseLines = (lines: number): string =>

@@ -13,7 +13,16 @@ function nodeEngine(pkg: PackageJson) {
   return typeof node === 'string' ? node : undefined;
 }
 
-export async function lintPackages(options: { cwd?: string; check?: boolean } = {}) {
+export async function lintPackages(
+  options: { cwd?: string; check?: boolean } = {},
+): Promise<{
+  issues: {
+    packagePath: string;
+    message: string;
+    status: 'error' | 'fixed' | 'would fix';
+  }[];
+  hasFailures: boolean;
+}> {
   const cwd = options.cwd ?? process.cwd();
   const check = options.check ?? false;
   const { rootPackageJson, packages } = await readWorkspaceProject(cwd);
@@ -46,11 +55,11 @@ export async function lintPackages(options: { cwd?: string; check?: boolean } = 
     status: 'error' | 'fixed' | 'would fix';
   }[] = [];
   const report = (packagePath: string, message: string, fixable: boolean) => {
-    issues.push({
-      packagePath,
-      message,
-      status: fixable ? (check ? 'would fix' : 'fixed') : 'error',
-    });
+    let status: 'error' | 'fixed' | 'would fix' = 'error';
+    if (fixable) {
+      status = check ? 'would fix' : 'fixed';
+    }
+    issues.push({ packagePath, message, status });
   };
 
   for (const { packageDir, packageJson, packagePath } of publicPackages) {

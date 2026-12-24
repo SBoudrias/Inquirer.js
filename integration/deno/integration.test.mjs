@@ -30,8 +30,8 @@ function it(name, fn) {
   registerTest(name, () => {
     const run = testQueue.then(fn);
     testQueue = run.then(
-      () => undefined,
-      () => undefined,
+      () => {},
+      () => {},
     );
     return run;
   });

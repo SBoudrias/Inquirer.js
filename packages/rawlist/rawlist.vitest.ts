@@ -412,6 +412,31 @@ describe('rawlist prompt', () => {
     await expect(answer).rejects.toThrow();
   });
 
+  it('clears the error when picking a choice with the arrow keys', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select a color',
+      choices: [
+        { name: 'Blue', value: 'blue', description: 'A calming color' },
+        { name: 'Red', value: 'red', description: 'A bold color' },
+      ],
+    });
+
+    events.type('9');
+    events.keypress('enter');
+    expect(getScreen()).toContain(`"9" isn't an available option`);
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a color 1
+        1) Blue
+        2) Red
+      A calming color"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('blue');
+  });
+
   it('lets the user edit the rejected choice with Backspace', async () => {
     const { answer, events, getScreen } = await render(rawlist, {
       message: 'Select a number',
@@ -572,6 +597,31 @@ describe('rawlist prompt', () => {
 
       // Typing after the error still works.
       events.type('4');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('bacon');
+    });
+
+    it('clears the disabled error when moving to another choice with the arrow keys', async () => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select a topping',
+        choices: toppings,
+      });
+
+      events.type('2');
+      events.keypress('enter');
+      expect(getScreen()).toContain('This option is disabled and cannot be selected.');
+
+      // Pressing enter on a disabled choice resets the value to '', so the
+      // arrow restarts from the end of the list.
+      events.keypress('up');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a topping 4
+          1) Ham
+          2) Pineapple (disabled)
+          3) Pepperoni *premium*
+          4) Bacon"
+      `);
+
       events.keypress('enter');
       await expect(answer).resolves.toEqual('bacon');
     });

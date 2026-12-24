@@ -2,7 +2,8 @@ import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
 import { useMemo } from './use-memo.ts';
 import { makeTheme } from './make-theme.ts';
-import { defaultTheme, type Theme, type Status } from './theme.ts';
+import { defaultTheme } from './theme.ts';
+import type { Theme, Status } from './theme.ts';
 
 export function usePrefix({
   status = 'idle',
@@ -27,7 +28,7 @@ export function usePrefix({
         setShowLoader(true);
 
         tickInterval = setInterval(() => {
-          inc = inc + 1;
+          inc += 1;
           setTick(inc % spinner.frames.length);
         }, spinner.interval);
       }, 300);
@@ -36,9 +37,8 @@ export function usePrefix({
         clearTimeout(delayTimeout);
         clearInterval(tickInterval);
       };
-    } else {
-      setShowLoader(false);
     }
+    setShowLoader(false);
   }, [status]);
 
   if (showLoader) {

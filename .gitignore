@@ -5,6 +5,7 @@ coverage
 .yarn
 .turbo
 .DS_Store
+.watchman-cookie-*
 
 # AI tools
 .claude/settings.local.json

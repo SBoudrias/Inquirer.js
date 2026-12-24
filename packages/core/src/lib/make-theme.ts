@@ -1,6 +1,7 @@
 import type { Prettify, PartialDeep } from '@inquirer/type';
 import { getDefaultKeybindings } from './key.ts';
-import { defaultTheme, type Theme } from './theme.ts';
+import { defaultTheme } from './theme.ts';
+import type { Theme } from './theme.ts';
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
   if (typeof value !== 'object' || value === null) return false;
@@ -41,8 +42,7 @@ export function makeTheme<SpecificTheme extends object>(
     keybindings: getDefaultKeybindings(),
   };
 
-  for (let i = 0; i < themes.length; i++) {
-    const theme = themes[i];
+  for (const theme of themes) {
     if (theme != null) {
       mergeInto(output, theme);
     }

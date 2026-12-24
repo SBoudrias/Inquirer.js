@@ -17,7 +17,8 @@ import {
 const globalStore = globalThis as typeof globalThis & {
   inquirerTestingScreen?: Screen;
 };
-const screenInstance: Screen = (globalStore.inquirerTestingScreen ??= new Screen());
+globalStore.inquirerTestingScreen ??= new Screen();
+const screenInstance: Screen = globalStore.inquirerTestingScreen;
 export { screenInstance as screen };
 
 // Reset before each test

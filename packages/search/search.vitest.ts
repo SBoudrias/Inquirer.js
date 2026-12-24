@@ -28,14 +28,13 @@ function getListSearch(
   return (term: string = '') => {
     if (!term) return choices;
 
-    return choices.filter((choice) => {
-      return (
+    return choices.filter(
+      (choice) =>
         Separator.isSeparator(choice) ||
         (choice.name ?? choice.value)
           .toLocaleLowerCase()
-          .includes(term.toLocaleLowerCase())
-      );
-    });
+          .includes(term.toLocaleLowerCase()),
+    );
   };
 }
 
@@ -381,9 +380,7 @@ describe('search prompt', () => {
 
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a family',
-      source: (term: string = '') => {
-        return choices.filter((choice) => choice.includes(term));
-      },
+      source: (term: string = '') => choices.filter((choice) => choice.includes(term)),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -860,9 +857,7 @@ describe('search prompt', () => {
           value: file,
         }));
       },
-      validate: (value: string) => {
-        return FILES.includes(value) ? true : 'Invalid file';
-      },
+      validate: (value: string) => (FILES.includes(value) ? true : 'Invalid file'),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -894,6 +889,35 @@ describe('search prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual('dist/index.js');
   });
+
+  it.each(['up', 'down'] as const)(
+    'shows the new selection after moving %s from a rejected match',
+    async (key) => {
+      const places = key === 'up' ? ['Yorkshire', 'York'] : ['York', 'Yorkshire'];
+      const source = vi.fn(() => places);
+      const { answer, events, getScreen, nextRender } = await render(search, {
+        message: 'Select a place',
+        initialValue: 'York',
+        default: 'York',
+        source,
+        validate: (value: string) => value !== 'York' || 'York is unavailable',
+      });
+
+      events.keypress('enter');
+      await nextRender();
+      expect(getScreen()).toContain('York is unavailable');
+
+      // Moving past the end leaves the rejected choice active.
+      events.keypress(key === 'up' ? 'down' : 'up');
+      expect(getScreen()).toContain('York is unavailable');
+
+      events.keypress(key);
+      expect(getScreen()).toContain('❯ Yorkshire');
+      expect(source).toHaveBeenCalledTimes(1);
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('Yorkshire');
+    },
+  );
 
   it('handles validation errors', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {

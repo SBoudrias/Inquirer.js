@@ -241,15 +241,14 @@ describe('number prompt', () => {
   it('handle asynchronous validation', async () => {
     const { answer, events, getScreen, nextRender } = await render(number, {
       message: 'Answer 2 ===',
-      validate: (value?: number) => {
-        return new Promise<string | boolean>((resolve) => {
+      validate: (value?: number) =>
+        new Promise<string | boolean>((resolve) => {
           if (value === 2) {
             resolve(true);
           } else {
             resolve('Answer must be 2');
           }
-        });
-      },
+        }),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`"? Answer 2 ==="`);
@@ -459,6 +458,25 @@ describe('number prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual(351);
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your age 351"`);
+  });
+
+  it('clears the error when tab fills in the answer', async () => {
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      default: 80,
+      validate: (value: number | undefined) => value !== 80 || 'Port already in use',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Port already in use');
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot(`"? Which port 80"`);
+
+    events.type('8');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(808);
   });
 
   it('handle editing the answer (properly tracks cursor position)', async () => {

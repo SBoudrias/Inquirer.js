@@ -7,9 +7,8 @@ import {
   isTabKey,
   usePrefix,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { styleText } from 'node:util';
 
@@ -164,6 +163,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       rl.clearLine(0); // Remove the tab character.
       rl.write(answer);
       setValue(answer);
+      setError(undefined);
     } else {
       setValue(rl.line);
       setError(undefined);

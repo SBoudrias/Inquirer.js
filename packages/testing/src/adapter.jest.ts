@@ -3,13 +3,8 @@
 // mocks intercept them, and through the package's exports map, the way
 // consumers use it.
 import { screen, wrapPrompt } from '@inquirer/testing/jest';
-import {
-  createPrompt,
-  isEnterKey,
-  useKeypress,
-  useState,
-  type Status,
-} from '@inquirer/core';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
+import type { Status } from '@inquirer/core';
 
 import input from '@inquirer/input';
 import { editor, select, Separator } from '@inquirer/prompts';

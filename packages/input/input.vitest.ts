@@ -2,7 +2,8 @@ import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect } from 'vitest';
-import { ExitPromptError, type Theme } from '@inquirer/core';
+import { ExitPromptError } from '@inquirer/core';
+import type { Theme } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import input from './src/index.ts';
 
@@ -211,7 +212,9 @@ describe('input prompt', () => {
       });
 
       await setImmediate(); // Wait for the deferred first render on a TTY.
-      stdin.write(typed);
+      // One write is one paste chunk, which the prompt paints once: type
+      // character by character to get a render per keystroke.
+      for (const char of typed) stdin.write(char);
       await setImmediate();
 
       // Every re-render emits exactly `cursorUps` total row-moves; a wrong
@@ -300,15 +303,14 @@ describe('input prompt', () => {
   it('handle asynchronous validation', async () => {
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Answer 2 ===',
-      validate: (value: string) => {
-        return new Promise<string | boolean>((resolve) => {
+      validate: (value: string) =>
+        new Promise<string | boolean>((resolve) => {
           if (value === '2') {
             resolve(true);
           } else {
             resolve('Answer must be 2');
           }
-        });
-      },
+        }),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`"? Answer 2 ==="`);
@@ -473,6 +475,25 @@ describe('input prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual('Mikey');
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mikey"`);
+  });
+
+  it('clears the error when tab fills in the answer', async () => {
+    const { answer, events, getScreen, nextRender } = await render(input, {
+      message: 'What is your name',
+      default: 'Mike',
+      validate: (value) => value !== 'Mike' || 'Name already taken',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Name already taken');
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike"`);
+
+    events.type('y');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('Mikey');
   });
 
   it("handle editing the default option when prefill is set to 'tab'", async () => {

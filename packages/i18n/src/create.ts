@@ -113,13 +113,51 @@ function translateEditorLabel(strings: Locale['editor'], label: string): string 
   return label;
 }
 
+/** The prompt wrappers of a locale: the prompts, with its strings applied. */
+type LocalizedPrompts = {
+  confirm(this: void, config: ConfirmConfig, context?: Context): Promise<boolean>;
+  select<Value>(
+    this: void,
+    config: SelectConfig<Value>,
+    context?: Context,
+  ): Promise<Value>;
+  checkbox<Value>(
+    this: void,
+    config: CheckboxConfig<Value>,
+    context?: Context,
+  ): Promise<Value[]>;
+  search<Value>(
+    this: void,
+    config: SearchConfig<Value>,
+    context?: Context,
+  ): Promise<Value>;
+  expand<Value>(
+    this: void,
+    config: ExpandConfig<Value>,
+    context?: Context,
+  ): Promise<Value>;
+  rawlist<Value>(
+    this: void,
+    config: RawlistConfig<Value>,
+    context?: Context,
+  ): Promise<Value>;
+  editor(this: void, config: EditorConfig, context?: Context): Promise<string>;
+  input(this: void, config: InputConfig, context?: Context): Promise<string>;
+  number<Required extends boolean = boolean>(
+    this: void,
+    config: NumberConfig<Required>,
+    context?: Context,
+  ): Promise<Required extends true ? number : number | undefined>;
+  password(this: void, config: PasswordConfig, context?: Context): Promise<string>;
+};
+
 /**
  * Factory function that creates localized prompt wrappers for a given locale.
  *
  * @param locale - The locale object containing all localized strings
  * @returns An object containing all prompt functions with localization applied
  */
-export function createLocalizedPrompts(locale: Locale) {
+export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
   return {
     confirm(this: void, config: ConfirmConfig, context?: Context) {
       // The labels are the keywords: confirm shows their first character in
