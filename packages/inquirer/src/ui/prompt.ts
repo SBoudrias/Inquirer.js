@@ -20,6 +20,12 @@ import {
 } from '../utils/observable.ts';
 import type { InteropObservable } from '../utils/observable.ts';
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
 export const _ = {
   set: (obj: Record<string, unknown>, path = '', value: unknown): void => {
     let pointer = obj;
@@ -30,6 +36,15 @@ export const _ = {
         pointer[key] = value;
       } else if (!(key in pointer) || typeof pointer[key] !== 'object') {
         pointer[key] = {};
+      } else {
+        // The caller may still hold this object (prefilled answers, choice values), so
+        // write into a copy.
+        const parent = pointer[key];
+        if (Array.isArray(parent)) {
+          pointer[key] = [...parent];
+        } else if (isPlainObject(parent)) {
+          pointer[key] = { ...parent };
+        }
       }
 
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
