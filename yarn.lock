@@ -4832,21 +4832,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fast-check@npm:^4.10.3 || >=5.0.0-alpha <5.0.0 || ^5.0.0":
-  version: 4.11.0
-  resolution: "fast-check@npm:4.11.0"
+"fast-check@npm:^4.10.3 || >=5.0.0-alpha <5.0.0 || ^5.0.0, fast-check@npm:^5.0.0":
+  version: 5.0.1
+  resolution: "fast-check@npm:5.0.1"
   dependencies:
     pure-rand: "npm:^8.0.0"
-  checksum: 10/3a774ca9995fa1fd5b622d225a99870fc987a20401dc2442005b9d7cfef3160ed5c01546d48af3ec4b30fd7e51af6f0818396d67dd00979771b06977723f280f
-  languageName: node
-  linkType: hard
-
-"fast-check@npm:^5.0.0":
-  version: 5.0.0
-  resolution: "fast-check@npm:5.0.0"
-  dependencies:
-    pure-rand: "npm:^8.0.0"
-  checksum: 10/8bf59f01d7c237e8b426b58ec467238d9cab30151fc14293d264033d779c33734f87e8e451c8cc4a47374796e26a86c6ae221ddd52baf5e593d8e423c570ac62
+  checksum: 10/186360a2ceaf2685905dc9cde2a008af2d5329b7fdef5c5023c0ea2d2cc58fa47a1dd09704e85802791e1657cd0a0b0b79bc05a5f52ebfa9c08b9fee41b86a0f
   languageName: node
   linkType: hard
 
