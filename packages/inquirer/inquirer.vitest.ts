@@ -607,6 +607,30 @@ describe('promptModule(...)', () => {
     });
   });
 
+  it('should default `message` to the question name', async () => {
+    const messages: string[] = [];
+    class FakePrompt {
+      constructor(question: QuestionMap['stub']) {
+        messages.push(question.message);
+      }
+
+      run() {
+        return Promise.resolve();
+      }
+
+      close() {}
+    }
+    const localPromptModule = createTestPromptModule();
+    localPromptModule.registerPrompt('stub', FakePrompt);
+
+    // @ts-expect-error The types require a message, but JavaScript users can omit it.
+    await localPromptModule([{ type: 'stub', name: 'first' }]);
+    // @ts-expect-error Same as above.
+    await localPromptModule({ second: { type: 'stub' } });
+
+    expect(messages).toEqual(['first:', 'second:']);
+  });
+
   it('should parse `message` if passed as a function', async () => {
     const stubMessage = 'foo';
     class FakePrompt {
