@@ -95,7 +95,7 @@
     "eslint": "^10.2.0",
     "eslint-plugin-n": "^18.0.1",
     "eslint-plugin-oxlint": "^1.58.0",
-    "fast-check": "^4.10.2",
+    "fast-check": "^5.0.0",
     "globals": "^17.4.0",
     "isolate-monorepo-package": "workspace:*",
     "jest": "^30.5.2",
