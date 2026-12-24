@@ -223,12 +223,13 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    const sourceMessage =
-      source.status === 'error'
-        ? source.error instanceof Error && source.error.message
+    let sourceMessage: string | undefined;
+    if (source.status === 'error') {
+      sourceMessage =
+        source.error instanceof Error && source.error.message
           ? source.error.message
-          : 'Search failed'
-        : undefined;
+          : 'Search failed';
+    }
 
     let error;
     if (submission.error !== undefined) {

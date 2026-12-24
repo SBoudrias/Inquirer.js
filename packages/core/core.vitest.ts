@@ -598,11 +598,12 @@ describe('createPrompt()', () => {
         }
       });
 
-      useEffect(() => {
-        return () => {
+      useEffect(
+        () => () => {
           throw new Error('cleanup failed');
-        };
-      }, []);
+        },
+        [],
+      );
 
       return config.message;
     };
@@ -619,11 +620,12 @@ describe('createPrompt()', () => {
     // Documents the settlement semantics: cleanup errors surface as the prompt
     // rejection, replacing the original settlement error (here AbortPromptError).
     const Prompt = (config: { message: string }) => {
-      useEffect(() => {
-        return () => {
+      useEffect(
+        () => () => {
           throw new Error('cleanup failed');
-        };
-      }, []);
+        },
+        [],
+      );
 
       return config.message;
     };
@@ -646,11 +648,12 @@ describe('createPrompt()', () => {
 
     const secondCleanup = vi.fn();
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
-      useEffect(() => {
-        return () => {
+      useEffect(
+        () => () => {
           throw new Error('first cleanup failed');
-        };
-      }, []);
+        },
+        [],
+      );
 
       useEffect(() => secondCleanup, []);
 

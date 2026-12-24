@@ -54,7 +54,9 @@ export type StatusLineParts = {
  * -   `'done'`: The user has submitted an answer and the prompt is finished.
  * -   `string`: Any other string: The prompt is in a custom state.
  */
-export type Status = 'loading' | 'idle' | 'done' | (string & {});
+// `string & NonNullable<unknown>` accepts any string while keeping the three
+// known statuses in autocompletion (`string` alone would absorb them).
+export type Status = 'loading' | 'idle' | 'done' | (string & NonNullable<unknown>);
 
 type DefaultTheme = {
   /**

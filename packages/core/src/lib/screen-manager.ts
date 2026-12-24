@@ -120,13 +120,14 @@ export default class ScreenManager {
 
     const width = readlineWidth(this.rl.output);
     const wrapped = wrapContent(content, width, rawPromptLine);
-    content = wrapped.text;
+    let wrappedText = wrapped.text;
 
     let bottomRows = 0;
+    let wrappedBottomText = '';
     if (bottomContent) {
       const wrappedBottom = wrapContent(bottomContent, width);
-      bottomContent = wrappedBottom.text;
-      if (bottomContent) {
+      wrappedBottomText = wrappedBottom.text;
+      if (wrappedBottomText) {
         bottomRows = wrappedBottom.totalRows;
       }
     }
@@ -143,10 +144,10 @@ export default class ScreenManager {
     // needed before the bottom content.
     const addedTrailingNewline = atRightEdge || rawPromptLine.length === 0;
     if (addedTrailingNewline) {
-      content += '\n';
+      wrappedText += '\n';
     }
 
-    let output = content + (bottomContent ? `\n${bottomContent}` : '');
+    let output = wrappedText + (wrappedBottomText ? `\n${wrappedBottomText}` : '');
 
     /**
      * Re-adjust the cursor at the correct position.

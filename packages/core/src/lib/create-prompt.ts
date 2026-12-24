@@ -51,8 +51,11 @@ type ViewFunction<Value, Config> = (
 /**
  * Expand the top-level keys of a type for better IDE display, without
  * recursing into nested fields (so generic values stay compatible).
+ *
+ * The `& NonNullable<unknown>` intersection is what makes TypeScript resolve
+ * the mapped type eagerly; `NonNullable<unknown>` is the `{}` it used to be.
  */
-type ShallowPrettify<T> = { [K in keyof T]: T[K] } & {};
+type ShallowPrettify<T> = { [K in keyof T]: T[K] } & NonNullable<unknown>;
 
 function getCallSites() {
   // oxlint-disable-next-line typescript/unbound-method

@@ -96,12 +96,12 @@ export default createPrompt(
         // Inputs that are not plain decimals fail as NaN below, so the user
         // sees the usual numeric-value error instead of `Number()` quietly
         // parsing a JS literal like `0x10` or `Infinity`.
-        const answer =
-          input === ''
-            ? undefined
-            : PLAIN_DECIMAL.test(input)
-              ? Number(input)
-              : Number.NaN;
+        let answer: number | undefined;
+        if (input === '') {
+          answer = undefined;
+        } else {
+          answer = PLAIN_DECIMAL.test(input) ? Number(input) : Number.NaN;
+        }
         setStatus('loading');
 
         let isValid: string | boolean = true;

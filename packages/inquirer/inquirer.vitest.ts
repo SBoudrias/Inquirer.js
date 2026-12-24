@@ -914,10 +914,9 @@ describe('promptModule(...)', () => {
         name: 'name1',
         message: 'message',
         // A string rejection is a validation message (v9 behavior), not an error.
-        validate: () => {
+        validate: () =>
           /* oxlint-disable-next-line typescript/prefer-promise-reject-errors */
-          return calls++ === 0 ? Promise.reject('nope') : true;
-        },
+          calls++ === 0 ? Promise.reject('nope') : true,
       },
     ]);
 
@@ -1818,9 +1817,7 @@ describe('promptModule(...)', () => {
   describe('#restoreDefaultPrompts()', () => {
     it('restore default prompts', () => {
       class StubPrompt {
-        run = vi.fn(() => {
-          return Promise.resolve('bar');
-        });
+        run = vi.fn(() => Promise.resolve('bar'));
 
         close() {}
       }

@@ -124,7 +124,7 @@ export class ExternalEditor {
   private text = '';
   private tempFile = '';
   private tempDir = '';
-  private fileOptions: FileOptions = {};
+  private readonly fileOptions: FileOptions = {};
 
   constructor(text = '', fileOptions: FileOptions = {}) {
     this.text = text;
