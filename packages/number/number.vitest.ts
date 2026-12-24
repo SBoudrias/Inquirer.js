@@ -461,7 +461,7 @@ describe('number prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your age 351"`);
   });
 
-  it('clears the error when tab fills in a rejected default', async () => {
+  it('clears the error when tab fills in the answer', async () => {
     const { answer, events, getScreen, nextRender } = await render(number, {
       message: 'Which port',
       default: 80,

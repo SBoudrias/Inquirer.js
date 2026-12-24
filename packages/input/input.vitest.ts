@@ -477,7 +477,7 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mikey"`);
   });
 
-  it('clears the error when tab fills in a rejected default', async () => {
+  it('clears the error when tab fills in the answer', async () => {
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'What is your name',
       default: 'Mike',
