@@ -1583,6 +1583,23 @@ describe('promptModule(...)', () => {
       expectTypeOf(answers.prefilled).toEqualTypeOf<{ nested: string }>();
     });
 
+    it('should not write nested answers into the prefilled answers', async () => {
+      const prefilled = { user: { role: 'admin' } };
+
+      const first = await promptModule(
+        [{ type: 'stub', name: 'user.name', message: 'message', answer: 'Ada' }],
+        prefilled,
+      );
+      const second = await promptModule(
+        [{ type: 'stub', name: 'user.name', message: 'message', answer: 'Grace' }],
+        prefilled,
+      );
+
+      expect(first).toEqual({ user: { role: 'admin', name: 'Ada' } });
+      expect(second).toEqual({ user: { role: 'admin', name: 'Grace' } });
+      expect(prefilled).toEqual({ user: { role: 'admin' } });
+    });
+
     it('should run prompt if answer exists for question and askAnswered is set', async () => {
       const answers = await promptModule(
         [
@@ -1735,6 +1752,20 @@ describe('promptModule(...)', () => {
         expectTypeOf(result.description).toEqualTypeOf<string>();
         expectTypeOf(result).not.toBeAny();
       });
+    });
+  });
+
+  describe('nested answers', () => {
+    it('should not write nested answers into the value of an earlier answer', async () => {
+      const server = { hosts: [{ name: 'eu' }] };
+
+      const answers = await promptModule([
+        { type: 'stub', name: 'server', message: 'message', filter: () => server },
+        { type: 'stub', name: 'server.hosts.0.port', message: 'message', answer: '80' },
+      ]);
+
+      expect(answers).toEqual({ server: { hosts: [{ name: 'eu', port: '80' }] } });
+      expect(server).toEqual({ hosts: [{ name: 'eu' }] });
     });
   });
 
@@ -2154,6 +2185,29 @@ describe('set utility function tests', () => {
     _.set(obj, path, value);
 
     expect(obj.a.b).toBe('c');
+  });
+
+  it('Should not mutate the objects it walks through', () => {
+    const nested = { c: 1 };
+    const obj: any = { a: { b: nested } };
+
+    _.set(obj, 'a.b.c', 2);
+
+    expect(obj.a.b.c).toBe(2);
+    expect(nested.c).toBe(1);
+  });
+
+  it('Should write through a class instance in place', () => {
+    class Store {
+      port = 80;
+    }
+    const store = new Store();
+    const obj: any = { a: { store } };
+
+    _.set(obj, 'a.store.port', 443);
+
+    expect(obj.a.store).toBe(store);
+    expect(store.port).toBe(443);
   });
 
   /* eslint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */

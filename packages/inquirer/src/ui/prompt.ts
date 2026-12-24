@@ -20,6 +20,14 @@ import {
 } from '../utils/observable.ts';
 import type { InteropObservable } from '../utils/observable.ts';
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (typeof value !== 'object' || value === null) return false;
+  const prototype: unknown = Object.getPrototypeOf(value);
+  // A null-prototype object counts as plain too: the caller may hold it, so it gets
+  // copied like any other container.
+  return prototype === Object.prototype || prototype === null;
+}
+
 export const _ = {
   set: (obj: Record<string, unknown>, path = '', value: unknown): void => {
     let pointer = obj;
@@ -30,6 +38,16 @@ export const _ = {
         pointer[key] = value;
       } else if (!(key in pointer) || typeof pointer[key] !== 'object') {
         pointer[key] = {};
+      } else {
+        // The caller may still hold this object (prefilled answers, choice values), so
+        // write into a copy. Anything else (a class instance, a Date, a Map...) is still
+        // written through in place: a copy would lose its prototype.
+        const child = pointer[key];
+        if (Array.isArray(child)) {
+          pointer[key] = [...child];
+        } else if (isPlainObject(child)) {
+          pointer[key] = { ...child };
+        }
       }
 
       // oxlint-disable-next-line typescript/no-unsafe-type-assertion
