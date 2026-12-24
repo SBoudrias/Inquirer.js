@@ -21,12 +21,11 @@ import {
   AbortPromptError,
   ValidationError,
   HookError,
-  type KeypressEvent,
   makeTheme,
-  type Status,
-  type Theme,
 } from './src/index.ts';
-import { defaultTheme, type StatusLineParts } from './src/lib/theme.ts';
+import type { KeypressEvent, Status, Theme } from './src/index.ts';
+import { defaultTheme } from './src/lib/theme.ts';
+import type { StatusLineParts } from './src/lib/theme.ts';
 import type { PartialDeep } from '@inquirer/type';
 import { cursorLeft, cursorShow, eraseLines } from '@inquirer/ansi';
 

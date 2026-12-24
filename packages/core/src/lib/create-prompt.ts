@@ -65,7 +65,7 @@ function getCallSites() {
       return callSitesWithoutCurrent;
     };
     // oxlint-disable-next-line no-unused-expressions
-    new Error().stack;
+    new Error('capture the call sites').stack;
   } catch {
     // An error will occur if the Node flag --frozen-intrinsics is used.
     // https://nodejs.org/api/cli.html#--frozen-intrinsics

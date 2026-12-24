@@ -13,10 +13,10 @@ import {
   isUpKey,
   Separator,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
-import { useListPrompt, type Choice } from '@inquirer/core/list';
+import type { Theme, Status } from '@inquirer/core';
+import { useListPrompt } from '@inquirer/core/list';
+import type { Choice } from '@inquirer/core/list';
 import { styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { PartialDeep } from '@inquirer/type';
@@ -113,15 +113,14 @@ export default createPrompt(
       pageSize,
       loop: false,
       initialActive: (list) => {
-        if (
-          source.value === undefined ||
-          defaultApplied.current ||
-          !('default' in config)
-        ) {
-          return undefined;
+        const shouldPreselect =
+          source.value !== undefined && !defaultApplied.current && 'default' in config;
+        if (shouldPreselect) {
+          defaultApplied.current = true;
         }
-        defaultApplied.current = true;
-        return list.find((item) => item.value === config.default && !item.disabled);
+        return shouldPreselect
+          ? list.find((item) => item.value === config.default && !item.disabled)
+          : undefined;
       },
       renderItem({ item, isActive }) {
         if (Separator.isSeparator(item)) {
@@ -240,16 +239,14 @@ export default createPrompt(
       error = theme.style.error('No results found');
     }
 
-    let searchStr;
     if (status === 'done' && active) {
       return theme.style.statusLine({
         prefix,
         message,
         answer: theme.style.answer(active.short),
       });
-    } else {
-      searchStr = theme.style.searchTerm(searchTerm);
     }
+    const searchStr = theme.style.searchTerm(searchTerm);
 
     const header = theme.style.statusLine({
       prefix,

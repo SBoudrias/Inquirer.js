@@ -12,8 +12,8 @@ import {
   useKeypress,
   usePrefix,
   useState,
-  type KeypressEvent,
 } from './src/index.ts';
+import type { KeypressEvent } from './src/index.ts';
 
 type PromptStatus = 'idle' | 'loading' | 'validating' | 'done';
 

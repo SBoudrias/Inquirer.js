@@ -194,7 +194,7 @@ export function validatePackageExists(
 function collectDependencies(
   packageName: string,
   workspaceMap: Map<string, WorkspaceInfo>,
-  visited: Set<string> = new Set(),
+  visited = new Set<string>(),
 ): Set<string> {
   // Avoid circular dependencies
   if (visited.has(packageName)) {

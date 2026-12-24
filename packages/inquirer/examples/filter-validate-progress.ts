@@ -11,7 +11,7 @@ const answers = await inquirer.prompt([
     message: 'Enter your name',
     transformer(input: string, { isFinal }: { isFinal: boolean }) {
       if (isFinal) {
-        return input + '!';
+        return `${input}!`;
       }
       return input;
     },

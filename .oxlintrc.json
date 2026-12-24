@@ -17,14 +17,27 @@
   "rules": {
     "no-array-constructor": "error",
     "no-case-declarations": "error",
+    // `allowSeparateTypeImports` keeps this rule compatible with the
+    // top-level `import type` style `import/consistent-type-specifier-style`
+    // enforces just below.
+    "no-duplicate-imports": ["error", { "allowSeparateTypeImports": true }],
+    "no-else-return": "error",
     "no-empty": "error",
     "no-fallthrough": "error",
+    "no-implicit-coercion": "error",
+    "no-multi-assign": "error",
+    "no-promise-executor-return": "error",
     "no-prototype-builtins": "error",
     "no-regex-spaces": "error",
+    "no-return-assign": "error",
+    "no-template-curly-in-string": "error",
+    "no-useless-return": "error",
     "no-var": "error",
+    "operator-assignment": "error",
     "prefer-const": "error",
     "prefer-rest-params": "error",
     "prefer-spread": "error",
+    "prefer-template": "error",
     "typescript/ban-ts-comment": "error",
     "typescript/no-dynamic-delete": "error",
     "typescript/no-empty-object-type": "error",
@@ -62,6 +75,10 @@
     "typescript/switch-exhaustiveness-check": "error",
     "typescript/restrict-plus-operands": "error",
     "typescript/prefer-promise-reject-errors": "error",
+    "typescript/consistent-generic-constructors": "error",
+    "typescript/dot-notation": "error",
+    "typescript/prefer-for-of": "error",
+    "typescript/prefer-function-type": "error",
     "no-redeclare": "error",
     "node/no-exports-assign": "error",
     "array-callback-return": "error",
@@ -87,25 +104,38 @@
       { "ignorePrimitives": { "string": true } }
     ],
     "typescript/prefer-optional-chain": "error",
+    "import/consistent-type-specifier-style": "error",
     "import/export": "error",
     "import/no-duplicates": "error",
     "import/no-empty-named-blocks": "error",
     "import/no-mutable-exports": "error",
     "import/no-self-import": "error",
+    "promise/catch-or-return": "error",
     "promise/no-multiple-resolved": "error",
     "promise/no-return-in-finally": "error",
     "unicorn/catch-error-name": "error",
     "unicorn/consistent-empty-array-spread": "error",
+    "unicorn/error-message": "error",
+    "unicorn/explicit-length-check": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "unicorn/no-hex-escape": "error",
     "unicorn/no-magic-array-flat-depth": "error",
     "unicorn/no-typeof-undefined": "error",
     "unicorn/no-unnecessary-slice-end": "error",
     "unicorn/no-useless-promise-resolve-reject": "error",
+    // Argument-position `undefined` is load-bearing in this repo: it is how
+    // `vi.stubEnv(key, undefined)`, `useState<T | undefined>(undefined)` and
+    // friends unset a value, and the callee's signature requires the argument.
+    "unicorn/no-useless-undefined": ["error", { "checkArguments": false }],
     "unicorn/prefer-array-index-of": "error",
     "unicorn/prefer-array-some": "error",
     "unicorn/prefer-at": "error",
+    // `checkUsedVariables: false`: a module that also uses the bindings it
+    // re-exports (external-editor's error classes) cannot re-export them
+    // straight from the source module.
+    "unicorn/prefer-export-from": ["error", { "checkUsedVariables": false }],
     "unicorn/prefer-import-meta-properties": "error",
+    "unicorn/prefer-math-min-max": "error",
     "unicorn/prefer-native-coercion-functions": "error",
     "unicorn/prefer-node-protocol": "error",
     "unicorn/prefer-number-properties": "error",
@@ -142,6 +172,14 @@
       "rules": {
         "unicorn/consistent-function-scoping": "off",
         "typescript/unbound-method": "off",
+        "typescript/no-inferrable-types": "off"
+      }
+    },
+    {
+      // packages/ansi compiles with `isolatedDeclarations`, which requires an
+      // explicit type annotation on every exported const.
+      "files": ["packages/ansi/**"],
+      "rules": {
         "typescript/no-inferrable-types": "off"
       }
     },

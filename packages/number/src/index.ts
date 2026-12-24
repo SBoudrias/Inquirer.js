@@ -8,9 +8,8 @@ import {
   isEnterKey,
   isTabKey,
   makeTheme,
-  type Theme,
-  type Status,
 } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { isStepOf } from './is-step-of.ts';
 

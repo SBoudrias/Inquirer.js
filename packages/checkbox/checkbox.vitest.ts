@@ -1278,7 +1278,7 @@ describe('checkbox prompt', () => {
         choices: numberedChoices,
         theme: {
           style: {
-            keysHelpTip: () => undefined,
+            keysHelpTip: () => {},
           },
         },
       });
