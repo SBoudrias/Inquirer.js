@@ -19,6 +19,9 @@ export default class ScreenManager {
   // These variables are keeping information to allow correct prompt re-rendering
   private height = 0;
   private extraLinesUnderPrompt = 0;
+  // Last row of the painted frame, counted from the start of the prompt line
+  // like `cursorPos.rows`.
+  private lastRow = 0;
   private cursorPos: {
     rows: number;
     cols: number;
@@ -171,6 +174,7 @@ export default class ScreenManager {
     this.write(cursorDown(this.extraLinesUnderPrompt) + eraseLines(this.height) + output);
 
     this.extraLinesUnderPrompt = bottomContentHeight;
+    this.lastRow = this.cursorPos.rows + bottomContentHeight;
     this.height = wrapped.totalRows + Number(addedTrailingNewline) + bottomRows;
   }
 
@@ -194,10 +198,15 @@ export default class ScreenManager {
     this.lastColumns = columns;
 
     const cursorPos = this.rl.getCursorPos();
-    if (cursorPos.cols !== this.cursorPos.cols) {
-      this.write(cursorTo(cursorPos.cols));
-      this.cursorPos = cursorPos;
+    // Keys ignored while validating can move readline's cursor past the painted
+    // frame; stay inside it so the next paint erases the right lines.
+    const linesUnderCursor = Math.max(this.lastRow - cursorPos.rows, 0);
+    const rowsUp = linesUnderCursor - Math.max(this.extraLinesUnderPrompt, 0);
+    if (rowsUp !== 0 || cursorPos.cols !== this.cursorPos.cols) {
+      this.write(cursorUp(rowsUp) + cursorDown(-rowsUp) + cursorTo(cursorPos.cols));
+      this.extraLinesUnderPrompt = linesUnderCursor;
     }
+    this.cursorPos = cursorPos;
   }
 
   done({ clearContent }: { clearContent: boolean }): void {

@@ -2,6 +2,7 @@ import { PassThrough, Writable } from 'node:stream';
 import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
 import MuteStream from 'mute-stream';
+import { cursorDown, cursorTo, cursorUp, eraseLines } from '@inquirer/ansi';
 import {
   createPrompt,
   HookError,
@@ -57,6 +58,57 @@ describe('createPrompt cursor sync', () => {
 
     input.write('\r');
     await expect(answer).resolves.toBe('a');
+  });
+
+  it('moves the cursor between the rows of a wrapped line', async () => {
+    const chunks: string[] = [];
+    const output = Object.assign(
+      new Writable({
+        write(chunk: Buffer | string, _encoding, callback) {
+          chunks.push(String(chunk));
+          callback();
+        },
+      }),
+      { columns: 10 },
+    );
+    const input = new MuteStream();
+    input.unmute();
+
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [value, setValue] = useState('');
+      useKeypress((key, rl) => {
+        if (isEnterKey(key)) {
+          done(value);
+        } else {
+          setValue(rl.line);
+        }
+      });
+      return `? ${value}`;
+    });
+
+    const answer = prompt({}, { input, output });
+
+    // `? abcdefgh` fills the first row, `ijkl` is on the second one.
+    input.write('abcdefghijkl');
+
+    // Home and End move the cursor without rendering.
+    chunks.length = 0;
+    input.write('\u001B[H');
+    expect(chunks).toEqual([cursorUp(1) + cursorTo(2)]);
+
+    chunks.length = 0;
+    input.write('\u001B[F');
+    expect(chunks).toEqual([cursorDown(1) + cursorTo(4)]);
+
+    // The next frame must be erased from its last row, not from the cursor's.
+    input.write('\u001B[H');
+    chunks.length = 0;
+    input.write('X');
+    expect(chunks).toHaveLength(1);
+    expect(chunks[0]).toContain(cursorDown(1) + eraseLines(2));
+
+    input.write('\r');
+    await expect(answer).resolves.toBe('Xabcdefghijkl');
   });
 
   it('recomputes cursor column when the rendered prompt line changes without input', async () => {
