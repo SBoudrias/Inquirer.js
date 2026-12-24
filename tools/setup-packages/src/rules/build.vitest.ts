@@ -2,20 +2,24 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { jsonc } from '@mem-fs/jsonc';
+import { create as createMemFs } from 'mem-fs';
+import { create as createEditor } from 'mem-fs-editor';
+import type { MemFsEditor, MemFsEditorFile } from 'mem-fs-editor';
 import type { PackageJson, TsConfigJson } from 'type-fest';
 import { applyTypeScriptRules } from './build.ts';
-import { createWorkspaceStore } from '../utils/store.ts';
 
 function apply(
   pkg: PackageJson,
   overrides: {
     tsconfig?: TsConfigJson;
-    store?: ReturnType<typeof createWorkspaceStore>;
+    editor?: MemFsEditor;
   } = {},
 ) {
   return applyTypeScriptRules(pkg, {
     dir: 'packages/app',
-    store: overrides.store ?? createWorkspaceStore(),
+    editor:
+      overrides.editor ?? createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
     tsconfig: undefined,
     typescriptVersion: '^5.9.2',
     ...overrides,
@@ -71,7 +75,9 @@ describe('applyTypeScriptRules', () => {
     await fs.writeFile(path.join(cwd, 'packages/app/src/index.ts'), '');
     const pkg: PackageJson = { exports: { './a': './src/a.ts' } };
 
-    apply(pkg, { store: createWorkspaceStore(cwd) });
+    apply(pkg, {
+      editor: createEditor(createMemFs<MemFsEditorFile>(), { cwd, json: jsonc }),
+    });
 
     expect(pkg.exports).toMatchObject({ '.': './src/index.ts' });
   });

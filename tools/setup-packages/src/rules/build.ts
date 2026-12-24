@@ -1,6 +1,6 @@
 import path from 'node:path';
+import type { MemFsEditor } from 'mem-fs-editor';
 import type { PackageJson, TsConfigJson } from 'type-fest';
-import type { WorkspaceStore } from '../utils/store.ts';
 
 type ExportDef = Exclude<PackageJson['exports'], undefined | null>;
 
@@ -21,13 +21,13 @@ export function applyTypeScriptRules(
   pkg: PackageJson,
   {
     dir,
-    store,
+    editor,
     tsconfig = { extends: '@repo/tsconfig' },
     typescriptVersion,
   }: {
     dir: string;
-    // Workspace store `dir` (a POSIX-style package path) is resolved against.
-    store: WorkspaceStore;
+    // Editor whose `cwd` the POSIX-style package `dir` is resolved against.
+    editor: MemFsEditor;
     tsconfig: TsConfigJson | undefined;
     typescriptVersion: string | undefined;
   },
@@ -57,7 +57,7 @@ export function applyTypeScriptRules(
       ? pkg.exports
       : {};
   exports['./package.json'] = './package.json';
-  if (store.exists(path.posix.join(dir, 'src/index.ts'))) {
+  if (editor.exists(path.posix.join(dir, 'src/index.ts'))) {
     exports['.'] = './src/index.ts';
   }
   pkg.exports = exports;

@@ -2,9 +2,12 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { describe, expect, it, onTestFinished } from 'vitest';
+import { jsonc } from '@mem-fs/jsonc';
+import { create as createMemFs } from 'mem-fs';
+import { create as createEditor } from 'mem-fs-editor';
+import type { MemFsEditorFile } from 'mem-fs-editor';
 import type { PackageJson } from 'type-fest';
 import { applyMetadataRules, cleanupPackage } from './metadata.ts';
-import { createWorkspaceStore } from '../utils/store.ts';
 
 const rootPkg = {
   name: 'root',
@@ -15,14 +18,17 @@ const rootPkg = {
   engines: { node: '>=20.17.0' },
 };
 
-// A workspace store rooted at a temp dir holding a README.md, so the rule's
-// `dir` (the package path inside it) resolves against it.
+// An editor rooted at a temp dir holding a README.md, so the rule's `dir` (the
+// package path inside it) resolves against it.
 async function makeWorkspaceWithReadme() {
   const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-metadata-'));
   onTestFinished(() => fs.rm(cwd, { recursive: true, force: true }));
   await fs.mkdir(path.join(cwd, 'packages/app'), { recursive: true });
   await fs.writeFile(path.join(cwd, 'packages/app/README.md'), '');
-  return { store: createWorkspaceStore(cwd), dir: 'packages/app' };
+  return {
+    editor: createEditor(createMemFs<MemFsEditorFile>(), { cwd, json: jsonc }),
+    dir: 'packages/app',
+  };
 }
 
 describe('applyMetadataRules', () => {
@@ -32,7 +38,7 @@ describe('applyMetadataRules', () => {
     applyMetadataRules(pkg, {
       rootPkg,
       dir: 'packages/app',
-      store: createWorkspaceStore(),
+      editor: createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
     });
 
     expect(pkg.scripts).toEqual({});
@@ -45,7 +51,7 @@ describe('applyMetadataRules', () => {
       applyMetadataRules(pkg, {
         rootPkg,
         dir: 'packages/app',
-        store: createWorkspaceStore(),
+        editor: createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
       });
       return pkg.engines?.['node'];
     };
@@ -56,10 +62,10 @@ describe('applyMetadataRules', () => {
   });
 
   it('mirrors the root metadata on public packages and links the README', async () => {
-    const { store, dir } = await makeWorkspaceWithReadme();
+    const { editor, dir } = await makeWorkspaceWithReadme();
     const pkg: PackageJson = { name: '@inquirer/app', keywords: ['prompt'] };
 
-    applyMetadataRules(pkg, { rootPkg, dir, store });
+    applyMetadataRules(pkg, { rootPkg, dir, editor });
 
     expect(pkg).toMatchObject({
       author: 'Root Author',
@@ -79,22 +85,22 @@ describe('applyMetadataRules', () => {
     'github:o/r',
     'o/r',
   ])('links the README from the %s repository', async (repository) => {
-    const { store, dir } = await makeWorkspaceWithReadme();
+    const { editor, dir } = await makeWorkspaceWithReadme();
     const pkg: PackageJson = { name: '@inquirer/app' };
 
-    applyMetadataRules(pkg, { rootPkg: { ...rootPkg, repository }, dir, store });
+    applyMetadataRules(pkg, { rootPkg: { ...rootPkg, repository }, dir, editor });
 
     expect(pkg.homepage).toBe('https://github.com/o/r/blob/HEAD/packages/app/README.md');
   });
 
   it('sets no homepage for a repository that is not on GitHub', async () => {
-    const { store, dir } = await makeWorkspaceWithReadme();
+    const { editor, dir } = await makeWorkspaceWithReadme();
     const pkg: PackageJson = { name: '@inquirer/app' };
 
     applyMetadataRules(pkg, {
       rootPkg: { ...rootPkg, repository: 'https://gitlab.com/o/r.git' },
       dir,
-      store,
+      editor,
     });
 
     expect(pkg.homepage).toBeUndefined();
@@ -105,14 +111,14 @@ describe('applyMetadataRules', () => {
     applyMetadataRules(noReadme, {
       rootPkg,
       dir: 'packages/app',
-      store: createWorkspaceStore(),
+      editor: createEditor(createMemFs<MemFsEditorFile>(), { json: jsonc }),
     });
     expect(noReadme.homepage).toBeUndefined();
 
     const noRepository: PackageJson = { name: '@inquirer/app' };
     const { repository: _, ...noRepoRootPkg } = rootPkg;
-    const { store, dir } = await makeWorkspaceWithReadme();
-    applyMetadataRules(noRepository, { rootPkg: noRepoRootPkg, dir, store });
+    const { editor, dir } = await makeWorkspaceWithReadme();
+    applyMetadataRules(noRepository, { rootPkg: noRepoRootPkg, dir, editor });
     expect(noRepository.homepage).toBeUndefined();
   });
 });

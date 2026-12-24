@@ -1,8 +1,8 @@
 import path from 'node:path';
 import { subset, validRange } from 'semver';
+import type { MemFsEditor } from 'mem-fs-editor';
 import type { PackageJson } from 'type-fest';
 import { isJsonObject } from '../utils/jsonc.ts';
-import type { WorkspaceStore } from '../utils/store.ts';
 
 /**
  * Normalize the fields every workspace package shares: default structures,
@@ -13,16 +13,16 @@ export function applyMetadataRules(
   {
     rootPkg,
     dir,
-    store,
+    editor,
   }: {
     rootPkg: Pick<PackageJson, 'author' | 'license' | 'repository' | 'keywords'> & {
       engines: { node: string };
     };
     dir: string;
-    // Workspace store `dir` (a POSIX-style package path) is resolved against.
-    store: WorkspaceStore;
+    // Editor whose `cwd` the POSIX-style package `dir` is resolved against.
+    editor: MemFsEditor;
   },
-): Promise<void> {
+): void {
   pkg.devDependencies ??= {};
   pkg.engines ??= {};
   pkg.publishConfig ??= {};
@@ -53,7 +53,7 @@ export function applyMetadataRules(
   pkg.publishConfig = { access: 'public' };
 
   const repoUrl = githubUrl(rootPkg.repository);
-  if (repoUrl && store.exists(path.posix.join(dir, 'README.md'))) {
+  if (repoUrl && editor.exists(path.posix.join(dir, 'README.md'))) {
     // GitHub serves `blob/HEAD` from the default branch, whatever its name.
     pkg.homepage = `${repoUrl}/blob/HEAD/${dir}/README.md`;
   }

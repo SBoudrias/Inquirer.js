@@ -1,6 +1,10 @@
 import path from 'node:path';
+import { jsonc } from '@mem-fs/jsonc';
+import { create as createMemFs } from 'mem-fs';
+import { create as createEditor } from 'mem-fs-editor';
+import type { MemFsEditorFile } from 'mem-fs-editor';
 import type { PackageJson, TsConfigJson } from 'type-fest';
-import { createWorkspaceStore } from './utils/store.ts';
+import { diffJsonPaths } from './utils/jsonc.ts';
 import { applyMetadataRules, cleanupPackage } from './rules/metadata.ts';
 import { applyTypeScriptRules } from './rules/build.ts';
 import { validateRootPackage } from './rules/root.ts';
@@ -9,8 +13,8 @@ import { validateRootPackage } from './rules/root.ts';
  * Generate the workspace setup (package.json metadata & tsconfig.json wiring)
  * for every package in the monorepo.
  *
- * Every setup file is loaded into a mem-fs store; the rules mutate the parsed
- * files in memory and the rendered text is staged back in the store. In write
+ * Every setup file is loaded into a mem-fs editor; the rules mutate the parsed
+ * files in memory and the rendered text is staged back in the editor. In write
  * mode (the default) `commit()` persists the staged files in one pass. In
  * check mode nothing is written; instead one message per missing or outdated
  * file is returned, so callers can fail (e.g. in CI) without a git diff —
@@ -23,7 +27,7 @@ export async function setupPackages({
   check: boolean;
   cwd?: string;
 }): Promise<string[]> {
-  const store = createWorkspaceStore(cwd);
+  const editor = createEditor(createMemFs<MemFsEditorFile>(), { cwd, json: jsonc });
   const drift: string[] = [];
 
   // Stage the final text of every setup file and, in check mode, report its
@@ -34,37 +38,44 @@ export async function setupPackages({
   // differently-ordered file with the right values is not drift (write mode
   // still stages it, keeping the text normalized).
   function stageJSON(filepath: string, content: unknown) {
-    const staged = store.stageJSON(filepath, content);
+    const text = editor.read(filepath, { defaults: undefined });
+    editor.writeJSON(filepath, content);
     if (!check) return;
 
-    if (staged.kind === 'missing') {
+    if (text === undefined) {
       drift.push(`${filepath} is missing`);
-    } else if (staged.paths.length > 0) {
+      return;
+    }
+
+    const paths = diffJsonPaths(jsonc.parse(text), content);
+    if (paths.length > 0) {
       const summary =
-        staged.paths.length > 10
-          ? `${staged.paths.slice(0, 10).join(', ')}, …`
-          : staged.paths.join(', ');
+        paths.length > 10 ? `${paths.slice(0, 10).join(', ')}, …` : paths.join(', ');
       drift.push(`${filepath} is outdated (${summary})`);
     }
   }
 
-  const rootPkg = store.readJSON<PackageJson>('package.json');
+  const rootPkg = editor.readJSON<PackageJson>('package.json');
   if (rootPkg === undefined) {
     throw new Error(`No package.json found in ${cwd}`);
   }
   const validatedRoot = validateRootPackage(rootPkg);
-  // Glob paths are POSIX-style (a backslash is an escape); the store keeps
-  // every derived path POSIX too, so messages read the same on Windows.
-  const paths = await store.glob([
-    ...validatedRoot.workspaces.map((workspace) =>
-      path.posix.join(workspace, 'package.json'),
-    ),
-    '!**/node_modules',
-  ]);
+  // Glob paths are POSIX-style (a backslash is an escape); the editor resolves
+  // them relative to `cwd`, so every derived path is POSIX and messages read
+  // the same on Windows.
+  const paths = await editor.globAsync(
+    [
+      ...validatedRoot.workspaces.map((workspace) =>
+        path.posix.join(workspace, 'package.json'),
+      ),
+      '!**/node_modules',
+    ],
+    { relative: true },
+  );
 
   const packages: [string, PackageJson][] = [];
   for (const pkgPath of paths) {
-    const pkg = store.readJSON<PackageJson>(pkgPath);
+    const pkg = editor.readJSON<PackageJson>(pkgPath);
     if (pkg === undefined) {
       throw new Error(`Failed to parse ${pkgPath}`);
     }
@@ -83,11 +94,11 @@ export async function setupPackages({
     const dir = path.posix.dirname(pkgPath);
     const tsconfigPath = path.posix.join(dir, 'tsconfig.json');
 
-    applyMetadataRules(pkg, { rootPkg: validatedRoot, dir, store });
+    applyMetadataRules(pkg, { rootPkg: validatedRoot, dir, editor });
     const tsconfig = applyTypeScriptRules(pkg, {
       dir,
-      store,
-      tsconfig: store.readJSON<TsConfigJson>(tsconfigPath),
+      editor,
+      tsconfig: editor.readJSON<TsConfigJson>(tsconfigPath),
       typescriptVersion,
     });
 
@@ -95,6 +106,6 @@ export async function setupPackages({
     if (tsconfig) stageJSON(tsconfigPath, tsconfig);
   }
 
-  if (!check) await store.commit();
+  if (!check) await editor.commit();
   return drift;
 }
