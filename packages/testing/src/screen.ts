@@ -1,3 +1,4 @@
+import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters } from 'node:util';
 import MuteStream from 'mute-stream';
 import { BufferedStream } from './buffered-stream.ts';
@@ -99,7 +100,7 @@ export class Screen {
             () => true,
             () => true,
           ),
-          new Promise<false>((resolve) => setImmediate(() => resolve(false))),
+          setImmediate(false),
         ]);
 
         if (settled) {
