@@ -140,6 +140,7 @@ export default createPrompt(
         rl.clearLine(0); // Remove the tab character.
         rl.write(defaultValue);
         setValue(defaultValue);
+        setError(undefined);
       } else {
         setValue(rl.line);
         setError(undefined);

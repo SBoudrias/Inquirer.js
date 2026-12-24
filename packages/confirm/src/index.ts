@@ -164,6 +164,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       rl.clearLine(0); // Remove the tab character.
       rl.write(answer);
       setValue(answer);
+      setError(undefined);
     } else {
       setValue(rl.line);
       setError(undefined);

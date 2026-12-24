@@ -461,6 +461,25 @@ describe('number prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your age 351"`);
   });
 
+  it('clears the error when tab fills in the answer', async () => {
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      default: 80,
+      validate: (value: number | undefined) => value !== 80 || 'Port already in use',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Port already in use');
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot(`"? Which port 80"`);
+
+    events.type('8');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(808);
+  });
+
   it('handle editing the answer (properly tracks cursor position)', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'What is your age',

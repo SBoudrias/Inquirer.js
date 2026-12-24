@@ -334,6 +334,22 @@ describe('confirm prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot('"✔ Do you want to proceed? No"');
   });
 
+  it('clears the error when tab fills in the answer', async () => {
+    const { answer, events, getScreen } = await render(confirm, {
+      message: 'Do you want to proceed?',
+    });
+
+    events.type('x');
+    events.keypress('enter');
+    expect(getScreen()).toContain('You must answer with "Yes" or "No"');
+
+    events.keypress('tab');
+    expect(getScreen()).toMatchInlineSnapshot('"? Do you want to proceed? (Y/n) No"');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(false);
+  });
+
   // The displayed answer and readline's line must stay in sync: after any
   // handler rewrites the shown value, the next keystroke edits what is shown
   // — typing appends, Backspace removes one character. The unrecognized-
