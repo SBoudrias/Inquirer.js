@@ -124,14 +124,15 @@ function usePointerPosition({
       ? neededUnder
       : sumLinesUpTo(getItemLines, active, itemCount, neededUnder);
 
-    pointer =
-      spaceUnderActive < neededUnder
-        ? // If the active item is near the end of the list, progressively move the cursor towards the end.
-          pageSize - spaceUnderActive
-        : // Otherwise, progressively move the pointer to the middle of the list.
-          hasAtLeastNonNullItems(items, 0, active, middle)
-          ? middle
-          : Math.min(sumLinesUpTo(getItemLines, 0, active, middle), middle);
+    if (spaceUnderActive < neededUnder) {
+      // If the active item is near the end of the list, progressively move the cursor towards the end.
+      pointer = pageSize - spaceUnderActive;
+    } else if (hasAtLeastNonNullItems(items, 0, active, middle)) {
+      // Otherwise, progressively move the pointer to the middle of the list.
+      pointer = middle;
+    } else {
+      pointer = Math.min(sumLinesUpTo(getItemLines, 0, active, middle), middle);
+    }
   }
 
   // Save state for the next render

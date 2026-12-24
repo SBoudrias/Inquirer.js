@@ -77,11 +77,11 @@ function canonicalJson(value: unknown): string {
 function formatPath(propertyPath: string[]): string {
   let result = '';
   for (const key of propertyPath) {
-    result += /^[\w$]+$/.test(key)
-      ? result === ''
-        ? key
-        : `.${key}`
-      : `[${JSON.stringify(key)}]`;
+    if (!/^[\w$]+$/.test(key)) {
+      result += `[${JSON.stringify(key)}]`;
+    } else {
+      result += result === '' ? key : `.${key}`;
+    }
   }
   return result === '' ? '<root>' : result;
 }

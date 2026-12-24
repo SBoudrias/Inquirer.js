@@ -241,15 +241,14 @@ describe('number prompt', () => {
   it('handle asynchronous validation', async () => {
     const { answer, events, getScreen, nextRender } = await render(number, {
       message: 'Answer 2 ===',
-      validate: (value?: number) => {
-        return new Promise<string | boolean>((resolve) => {
+      validate: (value?: number) =>
+        new Promise<string | boolean>((resolve) => {
           if (value === 2) {
             resolve(true);
           } else {
             resolve('Answer must be 2');
           }
-        });
-      },
+        }),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`"? Answer 2 ==="`);

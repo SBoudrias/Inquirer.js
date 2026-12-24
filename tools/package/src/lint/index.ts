@@ -55,11 +55,11 @@ export async function lintPackages(
     status: 'error' | 'fixed' | 'would fix';
   }[] = [];
   const report = (packagePath: string, message: string, fixable: boolean) => {
-    issues.push({
-      packagePath,
-      message,
-      status: fixable ? (check ? 'would fix' : 'fixed') : 'error',
-    });
+    let status: 'error' | 'fixed' | 'would fix' = 'error';
+    if (fixable) {
+      status = check ? 'would fix' : 'fixed';
+    }
+    issues.push({ packagePath, message, status });
   };
 
   for (const { packageDir, packageJson, packagePath } of publicPackages) {

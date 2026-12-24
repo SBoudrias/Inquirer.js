@@ -1175,9 +1175,7 @@ describe('checkbox prompt', () => {
             renderSelectedChoices: (
               selected: { value: number }[],
               all: ({ value: number } | Separator)[],
-            ) => {
-              return `You have selected ${selected.length} out of ${all.length} options.`;
-            },
+            ) => `You have selected ${selected.length} out of ${all.length} options.`,
           },
         },
       });

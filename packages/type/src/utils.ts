@@ -6,6 +6,9 @@ type Key = string | number | symbol;
  * Recursively expand intersections and mapped types for better IDE display,
  * while preserving functions, arrays, primitives, and types with a string
  * index signature (e.g. `Record<string, ...>`) as-is.
+ *
+ * The `& NonNullable<unknown>` intersection is what makes TypeScript resolve
+ * the mapped type eagerly; `NonNullable<unknown>` is the `{}` it used to be.
  */
 export type Prettify<T> = T extends (...args: never[]) => unknown
   ? T
@@ -16,7 +19,7 @@ export type Prettify<T> = T extends (...args: never[]) => unknown
       : T extends object
         ? string extends keyof T
           ? T
-          : { [K in keyof T]: Prettify<T[K]> } & {}
+          : { [K in keyof T]: Prettify<T[K]> } & NonNullable<unknown>
         : T;
 
 /**
@@ -30,7 +33,9 @@ export type PartialDeep<T> = T extends object
     }
   : T;
 
-export type LiteralUnion<T extends F, F = string> = T | (F & {});
+// `F & NonNullable<unknown>` accepts any `F` while keeping the union members
+// in autocompletion (`F` alone would absorb them).
+export type LiteralUnion<T extends F, F = string> = T | (F & NonNullable<unknown>);
 export type KeyUnion<T> = LiteralUnion<Extract<keyof T, string>>;
 
 export type DistributiveMerge<A, B> = A extends any
@@ -48,7 +53,7 @@ export type UnionToIntersection<T> = (
  */
 type __Pick<O extends object, K extends keyof O> = {
   [P in K]: O[P];
-} & {};
+} & NonNullable<unknown>;
 
 /**
  * @hidden

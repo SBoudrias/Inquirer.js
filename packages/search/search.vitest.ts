@@ -28,14 +28,13 @@ function getListSearch(
   return (term: string = '') => {
     if (!term) return choices;
 
-    return choices.filter((choice) => {
-      return (
+    return choices.filter(
+      (choice) =>
         Separator.isSeparator(choice) ||
         (choice.name ?? choice.value)
           .toLocaleLowerCase()
-          .includes(term.toLocaleLowerCase())
-      );
-    });
+          .includes(term.toLocaleLowerCase()),
+    );
   };
 }
 
@@ -381,9 +380,7 @@ describe('search prompt', () => {
 
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a family',
-      source: (term: string = '') => {
-        return choices.filter((choice) => choice.includes(term));
-      },
+      source: (term: string = '') => choices.filter((choice) => choice.includes(term)),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -860,9 +857,7 @@ describe('search prompt', () => {
           value: file,
         }));
       },
-      validate: (value: string) => {
-        return FILES.includes(value) ? true : 'Invalid file';
-      },
+      validate: (value: string) => (FILES.includes(value) ? true : 'Invalid file'),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`

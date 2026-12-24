@@ -303,15 +303,14 @@ describe('input prompt', () => {
   it('handle asynchronous validation', async () => {
     const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'Answer 2 ===',
-      validate: (value: string) => {
-        return new Promise<string | boolean>((resolve) => {
+      validate: (value: string) =>
+        new Promise<string | boolean>((resolve) => {
           if (value === '2') {
             resolve(true);
           } else {
             resolve('Answer must be 2');
           }
-        });
-      },
+        }),
     });
 
     expect(getScreen()).toMatchInlineSnapshot(`"? Answer 2 ==="`);

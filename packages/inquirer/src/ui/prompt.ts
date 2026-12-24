@@ -226,11 +226,11 @@ function isPromptConstructor(
  * Base interface class other can inherits from
  */
 export default class PromptsRunner<A extends Answers> {
-  private prompts: PromptCollection;
+  private readonly prompts: PromptCollection;
   answers: Partial<A> = {};
   process: InteropObservable<AnswerEvent> = EMPTY;
   private abortController: AbortController = new AbortController();
-  private opt: StreamOptions;
+  private readonly opt: StreamOptions;
 
   constructor(prompts: PromptCollection, opt: StreamOptions = {}) {
     this.opt = opt;
@@ -287,7 +287,7 @@ export default class PromptsRunner<A extends Answers> {
     }
   }
 
-  private prepareQuestion = async (question: Question<A>) => {
+  private readonly prepareQuestion = async (question: Question<A>) => {
     const type = question.type ?? 'input';
     if (!Object.hasOwn(this.prompts, type)) {
       throw new UnknownPromptTypeError(type, this.prompts);
@@ -306,14 +306,16 @@ export default class PromptsRunner<A extends Answers> {
         if (typeof choice === 'object' && choice != null) {
           const disabled = 'disabled' in choice ? choice.disabled : undefined;
 
+          let value: unknown;
+          if ('value' in choice) {
+            value = choice.value;
+          } else if ('name' in choice) {
+            value = choice.name;
+          }
+
           choiceObj = {
             ...choice,
-            value:
-              'value' in choice
-                ? choice.value
-                : 'name' in choice
-                  ? choice.name
-                  : undefined,
+            value,
             // The legacy `disabled` function form receives the answers.
             ...(isDisabledGetter(disabled) ? { disabled: disabled(this.answers) } : {}),
           };
@@ -345,21 +347,23 @@ export default class PromptsRunner<A extends Answers> {
 
     if (question.validate) {
       const originalValidate = question.validate;
-      wrappedQuestion.validate = (value: any) => {
+      wrappedQuestion.validate = (value: any) =>
         // Run through runAsync for the legacy this.async() callback. A string
         // rejection (done('msg'), Promise.reject('msg')) is a validation
         // message, like in v9.
-        return runAsync(originalValidate)(value, this.answers).catch((error: unknown) => {
+        runAsync(originalValidate)(value, this.answers).catch((error: unknown) => {
           if (typeof error === 'string') return error;
           throw error;
         });
-      };
     }
 
     return wrappedQuestion;
   };
 
-  private fetchAnswer = async (rawQuestion: Question<A>, signal: AbortSignal) => {
+  private readonly fetchAnswer = async (
+    rawQuestion: Question<A>,
+    signal: AbortSignal,
+  ) => {
     const question = await this.prepareQuestion(rawQuestion);
     const prompt = this.prompts[question.type];
 
@@ -447,7 +451,7 @@ export default class PromptsRunner<A extends Answers> {
     this.abortController.abort();
   };
 
-  private shouldRun = async (question: Question<A>): Promise<boolean> => {
+  private readonly shouldRun = async (question: Question<A>): Promise<boolean> => {
     if (
       question.askAnswered !== true &&
       _.get(this.answers, question.name) !== undefined

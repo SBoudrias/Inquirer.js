@@ -17,10 +17,8 @@ const demo = async (): Promise<void> => {
   );
 };
 
-if (import.meta.url.startsWith('file:')) {
-  if (process.argv[1] === import.meta.filename) {
-    await demo();
-  }
+if (import.meta.url.startsWith('file:') && process.argv[1] === import.meta.filename) {
+  await demo();
 }
 
 export default demo;

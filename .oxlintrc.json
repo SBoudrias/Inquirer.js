@@ -15,6 +15,7 @@
     "perf": "error"
   },
   "rules": {
+    "arrow-body-style": "error",
     "no-array-constructor": "error",
     "no-case-declarations": "error",
     // `allowSeparateTypeImports` keeps this rule compatible with the
@@ -26,6 +27,8 @@
     "no-fallthrough": "error",
     "no-implicit-coercion": "error",
     "no-multi-assign": "error",
+    "no-nested-ternary": "error",
+    "no-param-reassign": "error",
     "no-promise-executor-return": "error",
     "no-prototype-builtins": "error",
     "no-regex-spaces": "error",
@@ -39,6 +42,7 @@
     "prefer-spread": "error",
     "prefer-template": "error",
     "typescript/ban-ts-comment": "error",
+    "typescript/ban-types": "error",
     "typescript/explicit-module-boundary-types": "error",
     "typescript/no-dynamic-delete": "error",
     "typescript/no-empty-object-type": "error",
@@ -54,6 +58,7 @@
     "typescript/no-unsafe-member-access": "error",
     "typescript/no-unsafe-return": "error",
     "typescript/prefer-literal-enum-member": "error",
+    "typescript/prefer-readonly": "error",
     "typescript/prefer-reduce-type-parameter": "error",
     "typescript/prefer-return-this-type": "error",
     "typescript/related-getter-setter-pairs": "error",
@@ -120,6 +125,7 @@
     "unicorn/explicit-length-check": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "unicorn/no-hex-escape": "error",
+    "unicorn/no-lonely-if": "error",
     "unicorn/no-magic-array-flat-depth": "error",
     "unicorn/no-typeof-undefined": "error",
     "unicorn/no-unnecessary-slice-end": "error",
