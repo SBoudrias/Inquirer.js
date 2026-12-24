@@ -65,7 +65,7 @@ export const _ = {
         .filter(Boolean)
         .reduce(
           // @ts-expect-error implicit any on res[key]
-          (res: object | undefined, key) => (res == null ? undefined : res[key]),
+          (res: object | undefined, key) => res?.[key],
           obj,
         );
     const result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);

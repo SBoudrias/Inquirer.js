@@ -1602,6 +1602,8 @@ describe('promptModule(...)', () => {
     });
 
     it('should not run prompt if the nested answer itself is null', async () => {
+      // A null leaf already counted as answered before this change: it pins
+      // that a null intermediate (the test above) is the only case that flips.
       const answers = await promptModule(
         [{ type: 'input', name: 'db.host', message: 'message', when: throwFunc }],
         { db: { host: null } },
@@ -2218,6 +2220,16 @@ describe('set utility function tests', () => {
 
     expect(obj.a.store).toBe(store);
     expect(store.port).toBe(443);
+  });
+
+  it('Should replace null with an object when a path is provided that overrides that null', () => {
+    const obj: any = { a: null };
+    const path = 'a.b';
+    const value = 'c';
+
+    _.set(obj, path, value);
+
+    expect(obj.a.b).toBe('c');
   });
 
   /* oxlint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
