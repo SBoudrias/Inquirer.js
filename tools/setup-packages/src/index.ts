@@ -1,10 +1,10 @@
-import fs from 'node:fs/promises';
 import path from 'node:path';
-import { globby } from 'globby';
-import { parse as parseJsonc } from 'jsonc-parser';
+import { jsonc } from '@mem-fs/jsonc';
+import { create as createMemFs } from 'mem-fs';
+import { create as createEditor } from 'mem-fs-editor';
+import type { MemFsEditorFile } from 'mem-fs-editor';
 import type { PackageJson, TsConfigJson } from 'type-fest';
-import { fileExists, readFile, readJSONFile } from './utils/fs.ts';
-import { diffJsonPaths, renderJSON } from './utils/jsonc.ts';
+import { diffJsonPaths } from './utils/jsonc.ts';
 import { applyMetadataRules, cleanupPackage } from './rules/metadata.ts';
 import { applyTypeScriptRules } from './rules/build.ts';
 import { validateRootPackage } from './rules/root.ts';
@@ -13,10 +13,13 @@ import { validateRootPackage } from './rules/root.ts';
  * Generate the workspace setup (package.json metadata & tsconfig.json wiring)
  * for every package in the monorepo.
  *
- * In write mode (`check: false`, the default) files are updated in place.
- * In check mode (`check: true`) nothing is written; instead one message per
- * missing or outdated file is returned, so callers can fail (e.g. in CI)
- * without a git diff.
+ * Every setup file is loaded into a mem-fs editor; the rules mutate the parsed
+ * files in memory and the rendered text is staged back in the editor. In write
+ * mode (the default) `commit()` persists the staged files in one pass. In
+ * check mode nothing is written; instead one message per missing or outdated
+ * file is returned, so callers can fail (e.g. in CI) without a git diff — a
+ * file is reported when its values differ from what the rules would write, not
+ * when only its ordering does (`stageJSON` below says why).
  */
 export async function setupPackages({
   check,
@@ -25,30 +28,29 @@ export async function setupPackages({
   check: boolean;
   cwd?: string;
 }): Promise<string[]> {
+  const editor = createEditor(createMemFs<MemFsEditorFile>(), { cwd, json: jsonc });
   const drift: string[] = [];
 
-  // Write (or in check mode, validate) a JSON file against the current one on
-  // disk. Paths are POSIX-style (globby's), so messages read the same on
-  // Windows.
-  async function writeJSON(filepath: string, content: unknown) {
-    // globby returns paths relative to `cwd`; resolve them back before touching
-    // the filesystem so an explicit `cwd` option works from any directory.
-    const absolute = path.resolve(cwd, filepath);
-    const text = (await fileExists(absolute)) ? await readFile(absolute) : undefined;
-
-    if (!check) {
-      const rendered = renderJSON(text, content);
-      if (rendered !== text) await fs.writeFile(absolute, rendered);
-      return;
-    }
+  // Stage the final text of every setup file and, in check mode, report its
+  // drift: a file the rules changed is missing or outdated. Byte-identical
+  // stages are no-ops at commit, so up-to-date files are never rewritten.
+  // Ordering-insensitive value differences define drift: `yarn setup` runs
+  // oxfmt after this tool, which normalizes array and key order, so a
+  // differently-ordered file with the right values is not drift (write mode
+  // still stages it, keeping the text normalized).
+  function stageJSON(filepath: string, content: unknown) {
+    const text = editor.exists(filepath) ? editor.read(filepath) : undefined;
+    // Staged either way: in check mode this only touches the in-memory store,
+    // since `commit()` is skipped below.
+    editor.writeJSON(filepath, content);
+    if (!check) return;
 
     if (text === undefined) {
       drift.push(`${filepath} is missing`);
       return;
     }
 
-    const current: unknown = parseJsonc(text);
-    const paths = diffJsonPaths(current, content);
+    const paths = diffJsonPaths(jsonc.parse(text), content);
     if (paths.length > 0) {
       const summary =
         paths.length > 10 ? `${paths.slice(0, 10).join(', ')}, …` : paths.join(', ');
@@ -56,54 +58,59 @@ export async function setupPackages({
     }
   }
 
-  const rootPkg = validateRootPackage(
-    await readJSONFile<PackageJson>(path.join(cwd, 'package.json')),
-  );
-  // Globs are POSIX-style (a backslash is an escape), and `path.join` would
-  // yield backslashes on Windows. Returned paths are relative to `cwd`.
-  const paths = await globby(
+  const rootPkg = editor.readJSON<PackageJson>('package.json');
+  if (rootPkg === undefined) {
+    throw new Error(`No package.json found in ${cwd}`);
+  }
+  const validatedRoot = validateRootPackage(rootPkg);
+  // Glob paths are POSIX-style (a backslash is an escape); the editor resolves
+  // them relative to `cwd`, so every derived path is POSIX and messages read
+  // the same on Windows.
+  const paths = await editor.globAsync(
     [
-      ...rootPkg.workspaces.map((workspace) =>
+      ...validatedRoot.workspaces.map((workspace) =>
         path.posix.join(workspace, 'package.json'),
       ),
       '!**/node_modules',
     ],
-    { cwd },
+    { relative: true },
   );
 
-  const packages = await Promise.all(
-    paths.map(async (pkgPath): Promise<[string, PackageJson]> => [
-      pkgPath,
-      await readJSONFile<PackageJson>(path.resolve(cwd, pkgPath)),
-    ]),
-  );
+  const packages: { pkgPath: string; pkg: PackageJson }[] = [];
+  for (const pkgPath of paths) {
+    // `readJSON` throws on a parse error, so this is only the missing file
+    // case (globAsync only matches files that exist).
+    const pkg = editor.readJSON<PackageJson>(pkgPath);
+    if (pkg === undefined) {
+      throw new Error(`Missing ${pkgPath}`);
+    }
+    packages.push({ pkgPath, pkg });
+  }
   // Every TS package is pinned to the first TypeScript version the workspace
   // declares.
   let typescriptVersion: string | undefined;
-  for (const [, pkg] of packages) {
+  for (const { pkg } of packages) {
     typescriptVersion =
       pkg.dependencies?.['typescript'] ?? pkg.devDependencies?.['typescript'];
     if (typescriptVersion !== undefined) break;
   }
 
-  for (const [pkgPath, pkg] of packages) {
-    // globby paths are POSIX-style; keep every derived path POSIX too.
+  for (const { pkgPath, pkg } of packages) {
     const dir = path.posix.dirname(pkgPath);
     const tsconfigPath = path.posix.join(dir, 'tsconfig.json');
 
-    await applyMetadataRules(pkg, { rootPkg, dir, cwd });
-    const tsconfig = await applyTypeScriptRules(pkg, {
+    applyMetadataRules(pkg, { rootPkg: validatedRoot, dir, editor });
+    const tsconfig = applyTypeScriptRules(pkg, {
       dir,
-      cwd,
-      tsconfig: (await fileExists(path.resolve(cwd, tsconfigPath)))
-        ? await readJSONFile<TsConfigJson>(path.resolve(cwd, tsconfigPath))
-        : undefined,
+      editor,
+      tsconfig: editor.readJSON<TsConfigJson>(tsconfigPath),
       typescriptVersion,
     });
 
-    await writeJSON(pkgPath, cleanupPackage(pkg));
-    if (tsconfig) await writeJSON(tsconfigPath, tsconfig);
+    stageJSON(pkgPath, cleanupPackage(pkg));
+    if (tsconfig) stageJSON(tsconfigPath, tsconfig);
   }
 
+  if (!check) await editor.commit();
   return drift;
 }
