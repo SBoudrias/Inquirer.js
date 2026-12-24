@@ -39,6 +39,7 @@
     "prefer-spread": "error",
     "prefer-template": "error",
     "typescript/ban-ts-comment": "error",
+    "typescript/explicit-module-boundary-types": "error",
     "typescript/no-dynamic-delete": "error",
     "typescript/no-empty-object-type": "error",
     "typescript/no-explicit-any": "error",

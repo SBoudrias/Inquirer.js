@@ -1,6 +1,6 @@
 import { checkbox, Separator } from '@inquirer/prompts';
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   let answer;
 
   answer = await checkbox({

@@ -30,7 +30,7 @@ const alphabet = [
   { value: 'Z' },
 ];
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   let answer;
 
   answer = await select({

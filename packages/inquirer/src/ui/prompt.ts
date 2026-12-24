@@ -443,7 +443,7 @@ export default class PromptsRunner<A extends Answers> {
   /**
    * Close the interface and cleanup listeners
    */
-  close = () => {
+  close = (): void => {
     this.abortController.abort();
   };
 

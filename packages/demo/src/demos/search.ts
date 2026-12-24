@@ -20,7 +20,7 @@ async function isDirectory(path: string) {
 
 const root = path.dirname(path.join(import.meta.filename, '../../..'));
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   let answer;
 
   // Demo: Search results from an API

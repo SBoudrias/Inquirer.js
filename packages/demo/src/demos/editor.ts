@@ -1,6 +1,6 @@
 import { editor } from '@inquirer/prompts';
 
-const demo = async () => {
+const demo = async (): Promise<void> => {
   console.log(
     'Answer:',
     await editor({

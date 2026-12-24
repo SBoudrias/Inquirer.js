@@ -56,12 +56,19 @@ function findNodeModulesPackageJson(name: string, fromDirectory: string) {
   });
 }
 
-export function readPackageJsonFile(filepath: string) {
+export function readPackageJsonFile(filepath: string): PackageJson {
   return asPackageJson(parseJsonc(fs.readFileSync(filepath, 'utf8')), filepath);
 }
 
-export async function writePackageJsonFile(filepath: string, packageJson: PackageJson) {
-  await fsPromises.writeFile(filepath, `${JSON.stringify(packageJson, null, 2)}\n`);
+export async function writePackageJsonFile(
+  filepath: string,
+  packageJson: PackageJson,
+): Promise<void> {
+  await fsPromises.writeFile(
+    filepath,
+    `${JSON.stringify(packageJson, null, 2)}
+`,
+  );
 }
 
 export function resolveDependencyPackageJson(
