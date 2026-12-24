@@ -1,13 +1,9 @@
+import { setImmediate } from 'node:timers/promises';
 import { expect, vi } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { render } from '@inquirer/testing';
 import { ValidationError } from '@inquirer/core';
 import select, { Separator } from '../src/index.ts';
-
-// Captured before vi.useFakeTimers() replaces it: renders must flush on the
-// real check phase, while the prompt's own timeouts (the 700ms delay that
-// clears a typed digit line) stay frozen so they never fire mid-run.
-const nativeSetImmediate = globalThis.setImmediate;
 
 type Item = { name: string; value: string; enabled: boolean };
 
@@ -100,7 +96,7 @@ function assertActiveMatches(model: Model, real: Real): void {
 }
 
 async function afterKeypress(): Promise<void> {
-  await new Promise<void>((resolve) => nativeSetImmediate(resolve));
+  await setImmediate();
 }
 
 class Press implements fc.AsyncCommand<Model, Real> {

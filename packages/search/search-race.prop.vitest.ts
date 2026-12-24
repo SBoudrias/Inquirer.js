@@ -1,14 +1,11 @@
+import { setImmediate } from 'node:timers/promises';
 import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { render } from '@inquirer/testing';
 import search from './src/index.ts';
 
-// Captured before any timer mocking: renders flush on the real check phase
-// even when the surrounding suite fakes timers.
-const nativeSetImmediate = globalThis.setImmediate;
-
 async function flush(): Promise<void> {
-  await new Promise<void>((resolve) => nativeSetImmediate(resolve));
+  await setImmediate();
 }
 
 // Every query gets two entries whose names encode the query they answer, so
