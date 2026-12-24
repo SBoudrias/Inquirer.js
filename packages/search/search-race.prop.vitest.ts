@@ -4,6 +4,8 @@ import { fc, test } from '@fast-check/vitest';
 import { render } from '@inquirer/testing';
 import search from './src/index.ts';
 
+// node:timers/promises is not faked by vi.useFakeTimers(), so renders flush on
+// the real check phase even when the surrounding suite fakes timers.
 async function flush(): Promise<void> {
   await setImmediate();
 }

@@ -95,6 +95,8 @@ function assertActiveMatches(model: Model, real: Real): void {
   );
 }
 
+// node:timers/promises is not faked by vi.useFakeTimers(), so renders flush on
+// the real check phase while the prompt's own timeouts stay frozen.
 async function afterKeypress(): Promise<void> {
   await setImmediate();
 }

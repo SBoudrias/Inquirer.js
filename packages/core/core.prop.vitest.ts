@@ -133,9 +133,10 @@ function createRealPrompt(): RealPrompt {
   return real;
 }
 
-// Give the event loop two real check-phase turns so deferred renders, the
-// readline close path and the settlement microtasks all land before the
-// invariants are checked.
+// node:timers/promises is not faked by vi.useFakeTimers(), so these wait on
+// the real check phase even while the suite fakes timers.
+// Two ticks: one for the deferred render, one for the readline close path,
+// so they and the settlement microtasks all land before the invariants run.
 async function settleEventLoop(): Promise<void> {
   await setImmediate();
   await setImmediate();

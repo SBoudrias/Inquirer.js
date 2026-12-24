@@ -2,7 +2,7 @@ import { EventEmitter, PassThrough } from 'node:stream';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
 import { stripVTControlCharacters } from 'node:util';
-import { setImmediate, setTimeout as delay } from 'node:timers/promises';
+import { setImmediate } from 'node:timers/promises';
 import {
   createPrompt,
   useEffect,
@@ -1112,7 +1112,7 @@ it('should ignore keypresses buffered before prompt creation on a TTY', async ()
   // The buffered Enter should NOT resolve the prompt
   const result = await Promise.race([
     answer.then(() => 'resolved'),
-    delay(200, 'pending'),
+    new Promise((resolve) => setTimeout(() => resolve('pending'), 200)),
   ]);
   expect(result).toBe('pending');
 
