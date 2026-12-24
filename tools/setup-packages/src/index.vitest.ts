@@ -1,11 +1,11 @@
 import fs from 'node:fs/promises';
-import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createTempDirs, writeJson } from '@repo/test-helpers';
 import { setupPackages } from './index.ts';
 import { fileExists, readJSONFile } from './utils/fs.ts';
 
-const tempDirs: string[] = [];
+const { makeTempDir, removeTempDirs } = createTempDirs('setup-packages-');
 const originalArgv = process.argv;
 const originalExitCode = process.exitCode;
 
@@ -13,14 +13,8 @@ afterEach(async () => {
   process.argv = originalArgv;
   process.exitCode = originalExitCode;
   vi.restoreAllMocks();
-  await Promise.all(tempDirs.map((dir) => fs.rm(dir, { recursive: true, force: true })));
-  tempDirs.length = 0;
+  await removeTempDirs();
 });
-
-async function writeJson(filepath: string, value: unknown) {
-  await fs.mkdir(path.dirname(filepath), { recursive: true });
-  await fs.writeFile(filepath, JSON.stringify(value, null, 2) + '\n');
-}
 
 /**
  * Create a one-package workspace in a temp dir, with the given app
@@ -34,8 +28,7 @@ async function makeWorkspace(
     exports: { '.': './src/index.ts' },
   },
 ) {
-  const cwd = await fs.mkdtemp(path.join(os.tmpdir(), 'setup-packages-'));
-  tempDirs.push(cwd);
+  const cwd = await makeTempDir();
   await writeJson(path.join(cwd, 'package.json'), {
     name: 'root',
     private: true,

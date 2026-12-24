@@ -2829,6 +2829,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@repo/test-helpers@workspace:*, @repo/test-helpers@workspace:tools/test-helpers":
+  version: 0.0.0-use.local
+  resolution: "@repo/test-helpers@workspace:tools/test-helpers"
+  dependencies:
+    "@repo/tsconfig": "workspace:*"
+    "@types/node": "npm:^26.1.1"
+    typescript: "npm:^7.0.2"
+  languageName: unknown
+  linkType: soft
+
 "@repo/tsconfig@workspace:*, @repo/tsconfig@workspace:tools/tsconfig":
   version: 0.0.0-use.local
   resolution: "@repo/tsconfig@workspace:tools/tsconfig"
@@ -2962,6 +2972,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@sboudrias/package@workspace:tools/package"
   dependencies:
+    "@repo/test-helpers": "workspace:*"
     "@repo/tsconfig": "workspace:*"
     "@types/node": "npm:^26.1.1"
     "@types/semver": "npm:^7.7.1"
@@ -8682,6 +8693,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "setup-packages@workspace:tools/setup-packages"
   dependencies:
+    "@repo/test-helpers": "workspace:*"
     "@repo/tsconfig": "workspace:*"
     "@types/semver": "npm:^7.7.1"
     clipanion: "npm:^4.0.0-rc.4"
