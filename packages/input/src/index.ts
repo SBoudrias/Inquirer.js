@@ -97,7 +97,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
     } else if (isBackspaceKey(key) && !value) {
       setDefaultValue('');
     } else if (isTabKey(key)) {
-      if (!value && defaultValue) {
+      if (!value && defaultValue !== '') {
         setDefaultValue('');
         rl.clearLine(0); // Remove the tab character.
         rl.write(defaultValue);

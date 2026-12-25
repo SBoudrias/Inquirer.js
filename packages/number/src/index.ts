@@ -135,7 +135,7 @@ export default createPrompt(
       } else if (isBackspaceKey(key) && !value) {
         setDefaultValue(undefined);
       } else if (isTabKey(key)) {
-        if (!value && defaultValue) {
+        if (!value && defaultValue !== '') {
           setDefaultValue(undefined);
           rl.clearLine(0); // Remove the tab character.
           rl.write(defaultValue);
