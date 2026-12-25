@@ -838,6 +838,40 @@ describe('search prompt', () => {
     await expect(answer).resolves.toEqual('NB');
   });
 
+  it('keeps the search term on tab when there is nothing to complete', async () => {
+    const source = vi.fn((term: string | undefined) =>
+      [{ value: 'France', disabled: true }, { value: 'Spain' }].filter(
+        ({ value }) => !term || value.startsWith(term),
+      ),
+    );
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a country',
+      source,
+    });
+
+    for (const [typed, term, result] of [
+      ['Fr', 'Fr', '- France (disabled)'],
+      ['x', 'Frx', '> No results found'],
+    ] as const) {
+      events.type(typed);
+      await nextRender();
+      events.type('\t');
+      expect(getScreen()).toContain(`? Select a country ${term}\n${result}`);
+      expect(source).toHaveBeenLastCalledWith(term, expect.anything());
+    }
+
+    // The next edit continues from the same term.
+    events.keypress('backspace');
+    await nextRender();
+    expect(source).toHaveBeenLastCalledWith('Fr', expect.anything());
+
+    events.keypress({ name: 'backspace', ctrl: true });
+    events.type('Sp');
+    await nextRender();
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Spain');
+  });
+
   it('Autocomplete when pressing enter fail validation', async () => {
     const FOLDERS = ['src', 'dist'];
     const FILES = ['src/index.mts', 'dist/index.js'];
