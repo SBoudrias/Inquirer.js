@@ -935,6 +935,8 @@ describe('search prompt', () => {
         default: 'York',
         source,
         validate: (value: string) => value !== 'York' || 'York is unavailable',
+        // Non-looping, so moving past the end stays on the rejected choice.
+        loop: false,
       });
 
       events.keypress('enter');
