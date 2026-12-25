@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [14.1.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcore%4014.0.2...%40inquirer%2Fcore%4014.1.0) (2026-12-25)
+
+### Bug Fixes
+
+- **@inquirer/core:** move the cursor between rows of a wrapped answer ([#2598](https://github.com/SBoudrias/Inquirer.js/issues/2598)) ([5a9e5a3](https://github.com/SBoudrias/Inquirer.js/commit/5a9e5a3eb45ca105f78f0cd13b86e348bcf21afd))
+- **@inquirer/core:** surface useKeypress errors after piped stdin ends ([#2568](https://github.com/SBoudrias/Inquirer.js/issues/2568)) ([a758f73](https://github.com/SBoudrias/Inquirer.js/commit/a758f730abbd65d150f6df30010a93eec7958ee4))
+- **core:** keep the input text across a failed validation in the prop test ([#2600](https://github.com/SBoudrias/Inquirer.js/issues/2600)) ([f385449](https://github.com/SBoudrias/Inquirer.js/commit/f385449fc72b94773c980e7de97a10b30cadc04f))
+
+### Features
+
+- loop changes ([#2539](https://github.com/SBoudrias/Inquirer.js/issues/2539)) ([f6a1ca5](https://github.com/SBoudrias/Inquirer.js/commit/f6a1ca538532f3baf92e0e1aae1466afc032e65d))
+
+### Performance Improvements
+
+- **@inquirer/core:** paint once per paste instead of once per character ([#2572](https://github.com/SBoudrias/Inquirer.js/issues/2572)) ([ff4321a](https://github.com/SBoudrias/Inquirer.js/commit/ff4321ad6ac3987399482738181155bfdf714609))
+
 ## [14.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fcore%4014.0.1...%40inquirer%2Fcore%4014.0.2) (2026-12-21)
 
 ### Bug Fixes

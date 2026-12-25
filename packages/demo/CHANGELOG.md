@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [3.1.4](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fdemo%403.1.3...%40inquirer%2Fdemo%403.1.4) (2026-12-25)
+
+**Note:** Version bump only for package @inquirer/demo
+
 ## [3.1.3](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fdemo%403.1.2...%40inquirer%2Fdemo%403.1.3) (2026-12-21)
 
 **Note:** Version bump only for package @inquirer/demo

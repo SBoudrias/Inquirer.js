@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [4.0.5](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Ftesting%404.0.4...%40inquirer%2Ftesting%404.0.5) (2026-12-25)
+
+### Bug Fixes
+
+- ignore tab on non-empty values in input and number ([#2602](https://github.com/SBoudrias/Inquirer.js/issues/2602)) ([0a20ab0](https://github.com/SBoudrias/Inquirer.js/commit/0a20ab0969b38501b016683f0f59ceca8b2b64b8))
+
 ## [4.0.4](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Ftesting%404.0.3...%40inquirer%2Ftesting%404.0.4) (2026-12-21)
 
 **Note:** Version bump only for package @inquirer/testing

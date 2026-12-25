@@ -3,6 +3,15 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [16.0.3](https://github.com/SBoudrias/Inquirer.js/compare/inquirer%4016.0.2...inquirer%4016.0.3) (2026-12-25)
+
+### Bug Fixes
+
+- **inquirer:** ask nested questions when their parent answer is null ([#2575](https://github.com/SBoudrias/Inquirer.js/issues/2575)) ([aa1695e](https://github.com/SBoudrias/Inquirer.js/commit/aa1695e700ec64a8792a947e0a1a35fd8984f290))
+- **inquirer:** default the message to the question name ([#2599](https://github.com/SBoudrias/Inquirer.js/issues/2599)) ([8268505](https://github.com/SBoudrias/Inquirer.js/commit/8268505fc9673f6e264c11f12b04ac802f57466c))
+- **inquirer:** keep nested answers out of the caller's objects ([#2588](https://github.com/SBoudrias/Inquirer.js/issues/2588)) ([ab6181f](https://github.com/SBoudrias/Inquirer.js/commit/ab6181faec682676558edfb4e40cd6a2b69ca16c))
+- **inquirer:** resolve disabled choice functions with the answers ([#2571](https://github.com/SBoudrias/Inquirer.js/issues/2571)) ([6e401e6](https://github.com/SBoudrias/Inquirer.js/commit/6e401e6c1580b79f80b4abf2cb667ecb8bec1d4f))
+
 ## [16.0.2](https://github.com/SBoudrias/Inquirer.js/compare/inquirer%4016.0.1...inquirer%4016.0.2) (2026-12-21)
 
 ### Bug Fixes

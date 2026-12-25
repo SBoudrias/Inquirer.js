@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+# [6.1.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fsearch%406.0.2...%40inquirer%2Fsearch%406.1.0) (2026-12-25)
+
+### Bug Fixes
+
+- **@inquirer/search:** keep the term on tab without a match ([#2601](https://github.com/SBoudrias/Inquirer.js/issues/2601)) ([c827698](https://github.com/SBoudrias/Inquirer.js/commit/c8276981fdf6bb9576610266126d04837f91ade5))
+- **@inquirer/search:** reveal the selection after a validation error ([#2569](https://github.com/SBoudrias/Inquirer.js/issues/2569)) ([ea264f8](https://github.com/SBoudrias/Inquirer.js/commit/ea264f8a0747b6e847e085794f04a84c6f289740))
+
+### Features
+
+- loop changes ([#2539](https://github.com/SBoudrias/Inquirer.js/issues/2539)) ([f6a1ca5](https://github.com/SBoudrias/Inquirer.js/commit/f6a1ca538532f3baf92e0e1aae1466afc032e65d))
+
 ## [6.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fsearch%406.0.1...%40inquirer%2Fsearch%406.0.2) (2026-12-21)
 
 ### Bug Fixes
