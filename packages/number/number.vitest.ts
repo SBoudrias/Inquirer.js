@@ -479,6 +479,74 @@ describe('number prompt', () => {
     await expect(answer).resolves.toEqual(808);
   });
 
+  it('ignores tab when the input already has a value', async () => {
+    const { answer, events, getScreen } = await render(number, {
+      message: 'What is your age',
+      default: 35,
+    });
+
+    events.type('42');
+    events.keypress('tab');
+    expect(getScreen()).toBe('? What is your age 42');
+
+    // Backspace deletes the last typed digit, not a hidden tab.
+    events.keypress('backspace');
+    expect(getScreen()).toBe('? What is your age 4');
+
+    events.type('2');
+    events.keypress('tab');
+    events.type('1');
+    expect(getScreen()).toBe('? What is your age 421');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(421);
+  });
+
+  it('ignores a second tab after filling a zero default', async () => {
+    const { answer, events, getScreen } = await render(number, {
+      message: 'Offset',
+      default: 0,
+    });
+
+    events.keypress('tab');
+    expect(getScreen()).toBe('? Offset 0');
+
+    events.keypress('tab');
+    events.type('5');
+    expect(getScreen()).toBe('? Offset 05');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(5);
+  });
+
+  it('keeps the validation error when tab has nothing to fill', async () => {
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      required: true,
+      validate: (value: number | undefined) => value !== 80 || 'Port already in use',
+    });
+
+    // Empty with no default: tab does nothing and keeps the error.
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('You must provide a valid numeric value');
+    events.keypress('tab');
+    expect(getScreen()).toContain('You must provide a valid numeric value');
+
+    // Non-empty rejected value: tab does nothing and keeps the error.
+    events.type('80');
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Port already in use');
+    events.keypress('tab');
+    expect(getScreen()).toContain('? Which port 80');
+    expect(getScreen()).toContain('Port already in use');
+
+    events.type('8');
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(808);
+  });
+
   it('handle editing the answer (properly tracks cursor position)', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'What is your age',

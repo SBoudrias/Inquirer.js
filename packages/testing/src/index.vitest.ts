@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPrompt, isEnterKey, useKeypress } from '@inquirer/core';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
 import input from '@inquirer/input';
 import { render } from './index.ts';
 
@@ -50,9 +50,18 @@ describe('render()', () => {
   it("delivers special keys to the prompt's readline line", async () => {
     // keypress() sends the terminal's byte sequence, so space and tab reach
     // rl.line like a physical keystroke — the previous synthetic event
-    // never did. The literal \t is the prompt-side tab-into-a-non-empty-
-    // value bug, now visible to the harness and tracked separately.
-    const { answer, events } = await render(input, { message: 'Question?' });
+    // never did. Use a minimal prompt that forwards rl.line verbatim so the
+    // test exercises the harness without depending on a prompt's tab handling.
+    const prompt = createPrompt<string, { message: string }>((config, done) => {
+      const [value, setValue] = useState('');
+      useKeypress((key, rl) => {
+        if (isEnterKey(key)) done(value);
+        else setValue(rl.line);
+      });
+      return `${config.message} ${value}`;
+    });
+
+    const { answer, events } = await render(prompt, { message: 'Question?' });
 
     events.type('ab');
     events.keypress('space');
