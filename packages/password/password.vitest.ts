@@ -252,6 +252,8 @@ describe('password prompt', () => {
       ctrl+t toggle visibility"
     `);
     expect(getScreen({ raw: true })).toContain(cursorShow);
+    // The cursor sits right after the revealed value ('? Enter your password John').
+    expect(getScreen({ raw: true })).toContain(cursorTo(26));
 
     events.keypress({ name: 't', ctrl: true });
     expect(getScreen({ raw: true })).toContain(cursorHide);
