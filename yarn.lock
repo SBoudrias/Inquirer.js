@@ -1069,8 +1069,8 @@ __metadata:
     "@commitlint/cli": "npm:^21.2.4"
     "@commitlint/config-conventional": "npm:^21.2.4"
     "@fast-check/vitest": "npm:^0.6.0"
-    "@lerna-lite/cli": "npm:^5.6.0"
-    "@lerna-lite/publish": "npm:^5.6.0"
+    "@lerna-lite/cli": "npm:^5.10.0"
+    "@lerna-lite/publish": "npm:^5.10.0"
     "@repo/tsconfig": "workspace:*"
     "@sboudrias/package": "workspace:*"
     "@swc/core": "npm:^1.16.20"
@@ -1689,12 +1689,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@lerna-lite/cli@npm:5.9.2, @lerna-lite/cli@npm:^5.6.0":
-  version: 5.9.2
-  resolution: "@lerna-lite/cli@npm:5.9.2"
+"@lerna-lite/cli@npm:5.10.0, @lerna-lite/cli@npm:^5.10.0":
+  version: 5.10.0
+  resolution: "@lerna-lite/cli@npm:5.10.0"
   dependencies:
-    "@lerna-lite/core": "npm:5.9.2"
-    "@lerna-lite/init": "npm:5.9.2"
+    "@lerna-lite/core": "npm:5.10.0"
+    "@lerna-lite/init": "npm:5.10.0"
     "@lerna-lite/npmlog": "npm:5.4.1"
     dotenv: "npm:^18.0.10"
     import-local: "npm:^3.2.0"
@@ -1714,13 +1714,13 @@ __metadata:
       optional: true
   bin:
     lerna: dist/cli.js
-  checksum: 10/72ab8440a2731e95f775ac1cce7dca8e546cbf5302421d416e9b2da85ff603e0dc52e9fceba295784b6ddd3dfcc91e23184383787f48613f177e257ed635e997
+  checksum: 10/a794258864892bec85920f9ea54c524e38d7e56d71e77918fa2c563554b6353afac946682783129515136791b0177842969b5540057d4ebc723153ecba067e02
   languageName: node
   linkType: hard
 
-"@lerna-lite/core@npm:5.9.2":
-  version: 5.9.2
-  resolution: "@lerna-lite/core@npm:5.9.2"
+"@lerna-lite/core@npm:5.10.0":
+  version: 5.10.0
+  resolution: "@lerna-lite/core@npm:5.10.0"
   dependencies:
     "@inquirer/expand": "npm:^5.2.2"
     "@inquirer/input": "npm:^5.2.2"
@@ -1737,17 +1737,17 @@ __metadata:
     write-json-file: "npm:^7.0.0"
     yaml: "npm:^2.9.1"
     zeptomatch: "npm:^2.1.0"
-  checksum: 10/a041b1d1f95c09b0ed468f758c4c7dd08145723ae4b99b3977c9afa84a33533bd92503f14aa13a97fde7ed22a541b584ed6bcf0643149857a2817b10a0f19107
+  checksum: 10/5a32c9fec84c2a421d81551a89b1a25927d016a87683a26e32af95e92eeea7730a03ed56ccb0b8ff2e664b4b88075796d8d96b8c9678da3bd851e171cb851c41
   languageName: node
   linkType: hard
 
-"@lerna-lite/init@npm:5.9.2":
-  version: 5.9.2
-  resolution: "@lerna-lite/init@npm:5.9.2"
+"@lerna-lite/init@npm:5.10.0":
+  version: 5.10.0
+  resolution: "@lerna-lite/init@npm:5.10.0"
   dependencies:
-    "@lerna-lite/core": "npm:5.9.2"
+    "@lerna-lite/core": "npm:5.10.0"
     write-json-file: "npm:^7.0.0"
-  checksum: 10/1d37089ad5bd1f45d3caa199f2c456e05c8b5149e15c799c6c7880840bc97338abae2f6f9cdc9e450d276378ce5329145dab1a56f966893237c68957c1fcf6c1
+  checksum: 10/cf6aaff9ef2a5e0d24497ca680a281095a3d4250b0d67550727f3e2457069e5ee0004dfa07e85742b8dbb0709e0e20330f6f180b8c77dabbe1ccd79fdbe89214
   languageName: node
   linkType: hard
 
@@ -1761,14 +1761,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@lerna-lite/publish@npm:^5.6.0":
-  version: 5.9.2
-  resolution: "@lerna-lite/publish@npm:5.9.2"
+"@lerna-lite/publish@npm:^5.10.0":
+  version: 5.10.0
+  resolution: "@lerna-lite/publish@npm:5.10.0"
   dependencies:
-    "@lerna-lite/cli": "npm:5.9.2"
-    "@lerna-lite/core": "npm:5.9.2"
+    "@lerna-lite/cli": "npm:5.10.0"
+    "@lerna-lite/core": "npm:5.10.0"
     "@lerna-lite/npmlog": "npm:5.4.1"
-    "@lerna-lite/version": "npm:5.9.2"
+    "@lerna-lite/version": "npm:5.10.0"
     "@npmcli/arborist": "npm:^9.9.4"
     "@npmcli/package-json": "npm:^7.0.5"
     ci-info: "npm:^4.5.0"
@@ -1779,20 +1779,20 @@ __metadata:
     npm-registry-fetch: "npm:^19.1.1"
     pacote: "npm:^21.5.3"
     ssri: "npm:^13.0.1"
-    tar: "npm:^8.1.5"
+    tar: "npm:^8.1.9"
     verkit: "npm:^0.5.0"
-  checksum: 10/2a0d05817fdb0c0703f5695f56d41cdfec0d7bc6bcffb9edcd85ceb1201afe5f4c2de6bdb93cf7b2fa9519046e86a48f7f2b908f847849a4b32e2197947210f3
+  checksum: 10/839e932b5fa04f898d86f727ec224102800c44379d2d5a038b3502a42a438167ec447c16cb9edbd0db5bbc4cfa8e090ba65d62ea4168963220e44fa34bede11a
   languageName: node
   linkType: hard
 
-"@lerna-lite/version@npm:5.9.2":
-  version: 5.9.2
-  resolution: "@lerna-lite/version@npm:5.9.2"
+"@lerna-lite/version@npm:5.10.0":
+  version: 5.10.0
+  resolution: "@lerna-lite/version@npm:5.10.0"
   dependencies:
     "@conventional-changelog/git-client": "npm:^3.2.0"
     "@conventional-changelog/template": "npm:^1.4.1"
-    "@lerna-lite/cli": "npm:5.9.2"
-    "@lerna-lite/core": "npm:5.9.2"
+    "@lerna-lite/cli": "npm:5.10.0"
+    "@lerna-lite/core": "npm:5.10.0"
     "@lerna-lite/npmlog": "npm:5.4.1"
     "@octokit/plugin-enterprise-rest": "npm:^6.0.1"
     "@octokit/rest": "npm:^22.0.1"
@@ -1807,7 +1807,7 @@ __metadata:
     verkit: "npm:^0.5.0"
     write-json-file: "npm:^7.0.0"
     zeptomatch: "npm:^2.1.0"
-  checksum: 10/16755f2e7cde07046456c6ac2cb153ed1d2403c6ba037a0a832f8ee6a8abd137bd23556e51e6e0e4e5a49b2bdcaa1fa0029579c7f26a61acecb4854453693e45
+  checksum: 10/d680d503af1df7e4351f81f00ab1f470f7ad25b291965c8ffb0a28d83877d934b0632bb1576201d6bbf4f4c8384e8eee4f9107500149329edd4e75079bd78561
   languageName: node
   linkType: hard
 
@@ -8531,10 +8531,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"tar@npm:^8.1.5":
-  version: 8.1.9
-  resolution: "tar@npm:8.1.9"
-  checksum: 10/79a84535f1b7d84bcae0575194b04d24e46529fc002488c95b347e996929d1c23cca76995382c3f001652327ed48a9bb90bb0bf5527dfb382da89a9ff69185a7
+"tar@npm:^8.1.9":
+  version: 8.1.12
+  resolution: "tar@npm:8.1.12"
+  checksum: 10/98b6e60addf6924ad5d52e2f6475dbf8a9439f43f0946b1470c4c8b88a7c72b51a7f0aca9af71ef284555f4c2424f62acf62488bde70a3bb5d11ba95a1558035
   languageName: node
   linkType: hard
 

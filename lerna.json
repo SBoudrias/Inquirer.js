@@ -6,6 +6,7 @@
   "ignoreChanges": ["**/*.vitest.ts", "**/*.jest.ts", "**/__snapshots__/**", "**/*.snap"],
   "command": {
     "version": {
+      "excludeDevDependents": true,
       "message": "chore(release): publish"
     }
   }
