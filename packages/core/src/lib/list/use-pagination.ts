@@ -1,4 +1,3 @@
-import { useRef } from '../use-ref.ts';
 import { readlineWidth, breakLines } from '../utils.ts';
 
 function hasAtLeastNonNullItems(
@@ -35,90 +34,26 @@ function usePointerPosition({
   getItemLines,
   exceedsPageSize,
   pageSize,
-  loop,
 }: {
   active: number;
   items: ReadonlyArray<unknown>;
   getItemLines: (index: number) => string[];
   exceedsPageSize: boolean;
   pageSize: number;
-  loop: boolean;
 }) {
   const itemCount = items.length;
-  const state = useRef<{
-    lastPointer: number | undefined;
-    lastActive: number | undefined;
-  }>({
-    lastPointer: undefined,
-    lastActive: undefined,
-  });
 
   if (itemCount === 0) {
-    state.current.lastPointer = undefined;
-    state.current.lastActive = undefined;
     return 0;
   }
 
-  const { lastActive } = state.current;
-  const lastPointer = state.current.lastPointer ?? active;
   const middle = Math.floor(pageSize / 2);
 
   let pointer: number;
 
   if (!exceedsPageSize) {
     pointer = sumLinesUpTo(getItemLines, 0, active, pageSize + 1);
-  } else if (loop) {
-    /**
-     * Creates the next position for the pointer considering an infinitely
-     * looping list of items to be rendered on the page.
-     *
-     * The goal is to progressively move the cursor to the middle position as the user move down, and then keep
-     * the cursor there. When the user move up, maintain the cursor position.
-     */
-
-    // By default, keep the cursor position as-is.
-    pointer = lastPointer;
-
-    if (
-      // First render, skip this logic.
-      lastActive != null &&
-      // Only move the pointer down when the user moves down.
-      lastActive < active &&
-      // Check user didn't move up across page boundary.
-      active - lastActive < pageSize
-    ) {
-      if (lastPointer >= middle) {
-        // Already at or past the middle; clamping to `middle` doesn't need item heights.
-        pointer = middle;
-      } else if (Math.abs(active - lastActive) === 1) {
-        // Every non-null item renders at least one line, so `middle` non-null
-        // items before `active` guarantee the natural offset is at least `middle`.
-        const linesBeforeActive = hasAtLeastNonNullItems(items, 0, active, middle)
-          ? middle
-          : sumLinesUpTo(getItemLines, 0, active, middle);
-        pointer = Math.min(
-          // Furthest allowed position for the pointer is the middle of the list
-          middle,
-          // Move the pointer at most the height of the last active item.
-          lastPointer + getItemLines(lastActive).length,
-          // If the user moved by one item, move the pointer to the natural position of the active item as
-          // long as it doesn't move the cursor up.
-          Math.max(linesBeforeActive, lastPointer),
-        );
-      } else {
-        // Otherwise, move the pointer down by the difference between the active and last active item.
-        pointer = Math.min(middle, lastPointer + active - lastActive);
-      }
-    }
   } else {
-    /**
-     * Creates the next position for the pointer considering a finite list of
-     * items to be rendered on a page.
-     *
-     * The goal is to keep the pointer in the middle of the page whenever possible, until
-     * we reach the bounds of the list (top or bottom). In which case, the cursor moves progressively
-     * to the bottom or top of the list.
-     */
     const neededUnder = pageSize - middle;
     const spaceUnderActive = hasAtLeastNonNullItems(items, active, itemCount, neededUnder)
       ? neededUnder
@@ -134,10 +69,6 @@ function usePointerPosition({
       pointer = Math.min(sumLinesUpTo(getItemLines, 0, active, middle), middle);
     }
   }
-
-  // Save state for the next render
-  state.current.lastPointer = pointer;
-  state.current.lastActive = active;
 
   return pointer;
 }
@@ -221,7 +152,6 @@ export function usePagination<T>({
     getItemLines: getCachedItemLines,
     exceedsPageSize,
     pageSize,
-    loop,
   });
 
   if (isEmpty) {

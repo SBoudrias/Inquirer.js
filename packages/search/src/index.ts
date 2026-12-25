@@ -49,6 +49,7 @@ type SearchConfig<Value = string> = {
     | Promise<ReadonlyArray<Value | Choice<Value> | Separator>>;
   validate?: (value: Value) => boolean | string | Promise<string | boolean>;
   pageSize?: number;
+  loop?: boolean;
   default?: NoInfer<Value>;
   initialValue?: string;
   theme?: PartialDeep<Theme<SearchTheme>>;
@@ -71,7 +72,7 @@ const EMPTY_RESULTS: ReadonlyArray<never> = [];
 
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
-    const { pageSize = 7, validate = () => true } = config;
+    const { loop = true, pageSize = 7, validate = () => true } = config;
     const theme = useMemo(
       () => makeTheme<SearchTheme>(searchTheme, config.theme),
       [config.theme],
@@ -111,7 +112,7 @@ export default createPrompt(
     const { active, page } = useListPrompt({
       choices: batch,
       pageSize,
-      loop: false,
+      loop,
       initialActive: (list) => {
         const shouldPreselect =
           source.value !== undefined && !defaultApplied.current && 'default' in config;

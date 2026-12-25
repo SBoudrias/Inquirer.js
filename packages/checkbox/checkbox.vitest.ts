@@ -399,8 +399,8 @@ describe('checkbox prompt', () => {
     events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a number
+       ◯ 10
       ❯◉ 11
-       ◉ 12
 
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
