@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render } from '@inquirer/testing';
-import { cursorTo } from '@inquirer/ansi';
+import { cursorHide, cursorShow, cursorTo } from '@inquirer/ansi';
 import { stripVTControlCharacters } from 'node:util';
 import password from './src/index.ts';
 
@@ -233,6 +233,28 @@ describe('password prompt', () => {
       "? Enter your password [input is masked]
       ctrl+t toggle visibility"
     `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('shows the cursor while the value is revealed (no mask)', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+    });
+
+    events.type('John');
+    expect(getScreen({ raw: true })).toContain(cursorHide);
+
+    events.keypress({ name: 't', ctrl: true });
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password John
+      ctrl+t toggle visibility"
+    `);
+    expect(getScreen({ raw: true })).toContain(cursorShow);
+
+    events.keypress({ name: 't', ctrl: true });
+    expect(getScreen({ raw: true })).toContain(cursorHide);
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('John');
