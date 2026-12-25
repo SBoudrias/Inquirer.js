@@ -159,9 +159,15 @@ export default createPrompt(
     };
 
     useKeypress(async (key, rl) => {
-      if (submission.status === 'validating' || (status === 'loading' && isTabKey(key))) {
+      // Rewrite readline's line when a key landed in it that does not belong to the
+      // term: the tab character, or any key pressed while validating.
+      const replaceLine = (next: string) => {
         rl.clearLine(0);
-        rl.write(searchTerm);
+        rl.write(next);
+      };
+
+      if (submission.status === 'validating' || (status === 'loading' && isTabKey(key))) {
+        replaceLine(searchTerm);
         return;
       }
       if (isEnterKey(key)) {
@@ -196,9 +202,11 @@ export default createPrompt(
         }
       } else if (isTabKey(key)) {
         // Remove the tab character, also when there is nothing to complete.
-        rl.clearLine(0);
-        rl.write(active ? active.name : searchTerm);
-        if (active) updateSearchTerm(active.name);
+        const completion = active?.name;
+        replaceLine(completion ?? searchTerm);
+        if (completion !== undefined) {
+          updateSearchTerm(completion);
+        }
       } else if (status !== 'loading' && (isUpKey(key) || isDownKey(key))) {
         if (rl.line !== searchTerm) {
           rl.clearLine(0);
