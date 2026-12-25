@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   useKeypress,
+  useVimNavigation,
   usePrefix,
   useRef,
   useEffect,
@@ -109,11 +110,26 @@ export default createPrompt(
     }
 
     const [errorMsg, setError] = useState<string>();
+    // Digits jump straight to an item, so they are not collected as counts.
+    const parseVimMotion = useVimNavigation(keybindings, { allowCount: false });
 
     useKeypress((key, rl) => {
       clearTimeout(searchTimeoutRef.current);
       if (errorMsg) {
         setError(undefined);
+      }
+
+      const vimMotion = parseVimMotion(key);
+      if (vimMotion) {
+        rl.clearLine(0);
+        if (vimMotion.type !== 'pending') {
+          const target =
+            vimMotion.type === 'first'
+              ? choices.find((choice) => choice.isSelectable())
+              : choices.findLast((choice) => choice.isSelectable());
+          target?.setActive();
+        }
+        return;
       }
 
       if (isEnterKey(key)) {
@@ -170,10 +186,13 @@ export default createPrompt(
 
     const message = theme.style.message(config.message, status);
 
-    const helpLine = theme.style.keysHelpTip([
+    const keys: [string, string][] = [
       ['↑↓', 'navigate'],
       ['⏎', 'select'],
-    ]);
+    ];
+    if (keybindings.includes('vim')) keys.push(['gg/G', 'first/last']);
+
+    const helpLine = theme.style.keysHelpTip(keys);
 
     if (status === 'done') {
       return theme.style.statusLine({
