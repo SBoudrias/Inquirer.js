@@ -134,12 +134,19 @@ export default createPrompt(
         }
       } else if (isBackspaceKey(key) && !value) {
         setDefaultValue(undefined);
-      } else if (isTabKey(key) && !value) {
-        setDefaultValue(undefined);
-        rl.clearLine(0); // Remove the tab character.
-        rl.write(defaultValue);
-        setValue(defaultValue);
-        setError(undefined);
+      } else if (isTabKey(key)) {
+        if (!value && defaultValue) {
+          setDefaultValue(undefined);
+          rl.clearLine(0); // Remove the tab character.
+          rl.write(defaultValue);
+          setValue(defaultValue);
+          setError(undefined);
+        } else if (rl.line !== value) {
+          // Tab into a non-empty value (or without a default) is a no-op; strip
+          // the tab character readline added to its line.
+          rl.clearLine(0);
+          rl.write(value);
+        }
       } else {
         setValue(rl.line);
         setError(undefined);

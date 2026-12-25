@@ -523,18 +523,66 @@ describe('input prompt', () => {
 
     expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike"`);
 
-    // Tab now reaches readline's line buffer, like in a real terminal, and
-    // inserts a literal \t — a prompt-side bug (tab into a non-empty value
-    // should be ignored), now visible to the harness and tracked separately.
-    // getScreen() trims, so the trailing tab is only visible in the answer
-    // and in the screen once more text follows it.
-    events.keypress('tab');
+    events.keypress('tab'); // Does nothing when value is already present
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike"`);
+
     events.type('y');
-    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mike\ty"`);
+    expect(getScreen()).toMatchInlineSnapshot(`"? What is your name Mikey"`);
 
     events.keypress('enter');
-    await expect(answer).resolves.toEqual('Mike\ty');
-    expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mike\ty"`);
+    await expect(answer).resolves.toEqual('Mikey');
+    expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mikey"`);
+  });
+
+  it('ignores tab when the input already has a value', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'What is your name',
+      default: 'Default',
+    });
+
+    events.type('Mik');
+    events.keypress('tab');
+    expect(getScreen()).toBe('? What is your name Mik');
+
+    // Backspace deletes the last typed character, not a hidden tab.
+    events.keypress('backspace');
+    expect(getScreen()).toBe('? What is your name Mi');
+
+    events.type('ke');
+    events.keypress('tab');
+    events.type('y');
+    expect(getScreen()).toBe('? What is your name Mikey');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Mikey');
+  });
+
+  it('keeps the validation error when tab has nothing to fill', async () => {
+    const { answer, events, getScreen, nextRender } = await render(input, {
+      message: 'What is your name',
+      required: true,
+      validate: (value) => value !== 'bad' || 'Name already taken',
+    });
+
+    // Empty with no default: tab does nothing and keeps the error.
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('You must provide a value');
+    events.keypress('tab');
+    expect(getScreen()).toContain('You must provide a value');
+
+    // Non-empty rejected value: tab does nothing and keeps the error.
+    events.type('bad');
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Name already taken');
+    events.keypress('tab');
+    expect(getScreen()).toContain('? What is your name bad');
+    expect(getScreen()).toContain('Name already taken');
+
+    events.type('ger');
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('badger');
   });
 
   it('submits an empty answer when the editable default is erased', async () => {
