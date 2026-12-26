@@ -1836,6 +1836,20 @@ describe('promptModule(...)', () => {
       ]);
       expect(answers).toEqual({ extra: 'bar', foo: 'bar' });
     });
+
+    it('should not end the caller-provided output stream', async () => {
+      const output = new stream.PassThrough();
+      const localPromptModule = createTestPromptModule({ output });
+      localPromptModule.registerPrompt('stub', StubPrompt);
+
+      const answers = await localPromptModule([
+        { type: 'stub', name: 'q1', message: 'message' },
+      ]);
+
+      expect(answers).toEqual({ q1: 'bar' });
+      expect(output.writableEnded).toBe(false);
+      expect(getEventListeners(output, 'drain')).toHaveLength(0);
+    });
   });
 
   describe('#restoreDefaultPrompts()', () => {

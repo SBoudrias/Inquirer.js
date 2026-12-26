@@ -183,7 +183,8 @@ function setupReadlineOptions(opt: StreamOptions) {
 
   // Add mute capabilities to the output
   const ms = new MuteStream();
-  ms.pipe(opt.output ?? process.stdout);
+  // Do not end the caller-provided stream: it can be shared between prompts.
+  ms.pipe(opt.output ?? process.stdout, { end: false });
   const output = ms;
 
   return {
