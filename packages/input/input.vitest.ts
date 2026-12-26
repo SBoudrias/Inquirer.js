@@ -121,6 +121,26 @@ describe('input prompt', () => {
     await expect(answer).rejects.toThrow(ExitPromptError);
   });
 
+  it('renders consecutive prompts on the same output stream', async () => {
+    const stdout = new PassThrough();
+    let screen = '';
+    stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      screen += chunk;
+    });
+
+    for (const { message, value } of [
+      { message: 'First name', value: 'Ada' },
+      { message: 'Last name', value: 'Lovelace' },
+    ]) {
+      const stdin = new PassThrough();
+      const answer = input({ message }, { input: stdin, output: stdout });
+      stdin.end(`${value}\n`);
+      await expect(answer).resolves.toBe(value);
+      expect(screen).toContain(message);
+      expect(stdout.listenerCount('drain')).toBe(0);
+    }
+  });
+
   it('accepts a piped answer when its validation completes after EOF', async () => {
     const stdin = new PassThrough();
     const stdout = new PassThrough();
