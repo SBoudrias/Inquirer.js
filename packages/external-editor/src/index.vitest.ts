@@ -228,6 +228,37 @@ describe('custom options', () => {
     expect(path.basename(usedPath)).toMatch(/.+end\.post$/);
   });
 
+  it('template', () => {
+    const captureFile = path.join(os.tmpdir(), randomUUID());
+    const editor = new ExternalEditor('testing', {
+      template: 'commit-XXXXXX.md',
+    });
+    editor.editor = {
+      bin: process.execPath,
+      args: ['-e', capturePathScript, captureFile],
+    };
+    editor.run();
+    const usedPath = readFileSync(captureFile, 'utf8');
+    unlinkSync(captureFile);
+    expect(path.basename(usedPath)).toMatch(/^commit-.+\.md$/);
+    expect(path.basename(usedPath)).not.toContain('XXXXXX');
+  });
+
+  it('sanitizes template path separators', () => {
+    const captureFile = path.join(os.tmpdir(), randomUUID());
+    const editor = new ExternalEditor('testing', {
+      template: '../commit-XXXXXX.md',
+    });
+    editor.editor = {
+      bin: process.execPath,
+      args: ['-e', capturePathScript, captureFile],
+    };
+    editor.run();
+    const usedPath = readFileSync(captureFile, 'utf8');
+    unlinkSync(captureFile);
+    expect(path.basename(usedPath)).toMatch(/^\.\._commit-.+\.md$/);
+  });
+
   it('dir', () => {
     const captureFile = path.join(os.tmpdir(), randomUUID());
     const editor = new ExternalEditor('testing', { dir: import.meta.dirname });

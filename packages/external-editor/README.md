@@ -187,6 +187,7 @@ setx VISUAL '"C:\Program Files\Microsoft VS Code\Code.exe" --wait'
 
 - `prefix` (string) _Optional_ A prefix for the file name.
 - `postfix` (string) _Optional_ A postfix for the file name. Useful if you want to provide an extension.
+- `template` (string) _Optional_ A template for the file name, where `XXXXXX` is replaced by a random id (e.g. `commit-XXXXXX.md`). Takes precedence over `prefix` and `postfix`.
 - `mode` (number) _Optional_ Which mode to create the file with. e.g. 644
 - `dir` (string) _Optional_ Which path to store the file.
 

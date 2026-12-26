@@ -74,6 +74,10 @@ export type FileOptions = {
   prefix?: string;
   postfix?: string;
   mode?: number;
+  /**
+   * File name template, where `XXXXXX` is replaced by a random id
+   * (e.g. `commit-XXXXXX.md`). Takes precedence over `prefix` and `postfix`.
+   */
   template?: string;
   dir?: string;
 };
@@ -226,9 +230,12 @@ export class ExternalEditor {
       const baseDir = path.resolve(this.fileOptions.dir ?? os.tmpdir());
       this.tempDir = mkdtempSync(path.join(baseDir, 'inquirer-editor-'));
       const id = getRandomUUID();
-      const prefix = sanitizeAffix(this.fileOptions.prefix);
-      const postfix = sanitizeAffix(this.fileOptions.postfix);
-      const filename = `${prefix}${id}${postfix}`;
+      // A template names the whole file: `XXXXXX` stands for the random id,
+      // and `prefix`/`postfix` do not apply. Like them, it is sanitized so
+      // path separators in it cannot escape the temporary directory.
+      const filename = this.fileOptions.template
+        ? sanitizeAffix(this.fileOptions.template).replace('XXXXXX', id)
+        : `${sanitizeAffix(this.fileOptions.prefix)}${id}${sanitizeAffix(this.fileOptions.postfix)}`;
       this.tempFile = path.join(this.tempDir, filename);
       const opt: WriteFileOptions = { encoding: 'utf8', flag: 'wx' };
       if (Object.hasOwn(this.fileOptions, 'mode')) {
