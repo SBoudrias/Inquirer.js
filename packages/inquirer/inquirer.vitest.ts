@@ -1844,9 +1844,10 @@ describe('promptModule(...)', () => {
 
       const answers = await localPromptModule([
         { type: 'stub', name: 'q1', message: 'message' },
+        { type: 'stub', name: 'q2', message: 'message' },
       ]);
 
-      expect(answers).toEqual({ q1: 'bar' });
+      expect(answers).toEqual({ q1: 'bar', q2: 'bar' });
       expect(output.writableEnded).toBe(false);
       expect(getEventListeners(output, 'drain')).toHaveLength(0);
     });
