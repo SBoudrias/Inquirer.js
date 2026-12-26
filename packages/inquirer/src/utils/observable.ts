@@ -73,15 +73,15 @@ function normalizeObserver<T>(
   error?: ErrorHandler | null,
   complete?: CompleteHandler | null,
 ): Observer<T> {
-  if (typeof observerOrNext === 'function') {
-    return {
-      next: observerOrNext,
-      ...(error ? { error } : {}),
-      ...(complete ? { complete } : {}),
-    };
+  if (observerOrNext != null && typeof observerOrNext !== 'function') {
+    return observerOrNext;
   }
 
-  return observerOrNext ?? {};
+  return {
+    ...(observerOrNext ? { next: observerOrNext } : {}),
+    ...(error ? { error } : {}),
+    ...(complete ? { complete } : {}),
+  };
 }
 
 function reportObserverError(error: unknown) {
