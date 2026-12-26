@@ -1629,6 +1629,16 @@ describe('promptModule(...)', () => {
       expectTypeOf(answers.db.server).toEqualTypeOf<{ host: any; port: number }>();
     });
 
+    it('keeps an array prefilled value as an array', async () => {
+      const prefilled = { items: [{ a: 1 }] };
+      const answers = await promptModule(
+        [{ type: 'stub', name: 'items.b', message: 'B', answer: 'x' }],
+        prefilled,
+      );
+
+      expectTypeOf(answers.items).toEqualTypeOf<readonly { a: number }[]>();
+    });
+
     it('uses the whole prefilled value for a question without a dotted name', async () => {
       const prefilled = { user: { role: 'admin' } };
       const answers = await promptModule<
