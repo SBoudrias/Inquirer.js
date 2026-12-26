@@ -2289,6 +2289,17 @@ describe('set utility function tests', () => {
     expect(obj.constructor).toBe('c');
   });
 
+  it('Should not write through an inherited container', () => {
+    const obj: any = { a: {} };
+
+    _.set(obj, 'a.constructor.prototype.x', 1);
+
+    expect(Object.hasOwn(obj.a, 'constructor')).toBe(true);
+    expect(obj.a.constructor.prototype).toEqual({ x: 1 });
+    const probe: any = {};
+    expect(probe.x).toBeUndefined();
+  });
+
   it('Should not let a __proto__ segment overwrite a sibling answer', () => {
     const obj: any = { a: { b: 1 } };
 

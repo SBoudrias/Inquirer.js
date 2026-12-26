@@ -91,8 +91,8 @@ export const _ = {
         .filter(Boolean)
         .reduce(
           // Only own properties count as answers: an inherited member
-          // (`toString`, `constructor`, `__proto__`, ...) must not make a
-          // question look already answered.
+          // (`toString`, `constructor`, `__proto__`, ...) or an inherited
+          // accessor must not make a question look already answered.
           (res: unknown, key: string): unknown =>
             res != null && Object.hasOwn(res, key)
               ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion
