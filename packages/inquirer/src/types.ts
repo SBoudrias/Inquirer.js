@@ -78,7 +78,27 @@ type WidenAnswerLiterals<T> = T extends string
                   }
                 : T;
 
-type MergeAnswerObjects<Base, Override> = Prettify<Omit<Base, keyof Override> & Override>;
+type ChildPaths<Paths, Key> = Paths extends `${Key & string}.${infer Rest}`
+  ? Rest
+  : never;
+
+// Only dotted questions add fields to a prefilled object. At a leaf, keep
+// the prefilled type even when the answer itself is an object.
+type MergeAnswerValue<Base, Override, Paths> = [Paths] extends [never]
+  ? Override
+  : Override extends ReadonlyArray<unknown>
+    ? Override
+    : Override extends object
+      ? MergeAnswerObjects<Base, Override, Paths>
+      : Override;
+
+type MergeAnswerObjects<Base, Override, Paths> = Prettify<
+  Omit<Base, keyof Override> & {
+    [K in keyof Override]: K extends keyof Base
+      ? MergeAnswerValue<Base[K], Override[K], ChildPaths<Paths, K>>
+      : Override[K];
+  }
+>;
 
 export type AsyncGetterFunction<T, A extends Answers> = (
   this: {
@@ -195,7 +215,7 @@ export type QuestionSequence<Q> = Q | readonly Q[] | Observable<Q>;
 export type MergedAnswers<
   A extends Answers,
   Prefilled extends Answers,
-> = MergeAnswerObjects<NormalizeAnswers<A>, WidenAnswerLiterals<Prefilled>>;
+> = MergeAnswerObjects<NormalizeAnswers<A>, WidenAnswerLiterals<Prefilled>, keyof A>;
 
 export type QuestionDictionary<A extends Answers, Q> = {
   [name in keyof A]: Q;
@@ -206,7 +226,8 @@ export type DictionaryAnswers<
   Prefilled extends Answers,
 > = MergeAnswerObjects<
   NormalizeAnswers<Answers<Extract<keyof A, string>>>,
-  WidenAnswerLiterals<Prefilled>
+  WidenAnswerLiterals<Prefilled>,
+  keyof A
 >;
 
 export type PromptModulePublicQuestion<A extends Answers, Flat extends Answers = A> = {
