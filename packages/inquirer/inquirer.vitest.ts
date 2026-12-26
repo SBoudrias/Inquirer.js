@@ -2290,14 +2290,18 @@ describe('set utility function tests', () => {
   });
 
   it('Should not write through an inherited container', () => {
-    const obj: any = { a: {} };
+    class Holder {
+      declare cache: Map<string, unknown>;
+    }
+    const shared = new Map<string, unknown>();
+    Holder.prototype.cache = shared;
+    const obj: any = { a: new Holder() };
 
-    _.set(obj, 'a.constructor.prototype.x', 1);
+    _.set(obj, 'a.cache.x', 1);
 
-    expect(Object.hasOwn(obj.a, 'constructor')).toBe(true);
-    expect(obj.a.constructor.prototype).toEqual({ x: 1 });
-    const probe: any = {};
-    expect(probe.x).toBeUndefined();
+    expect(Object.hasOwn(obj.a, 'cache')).toBe(true);
+    expect(obj.a.cache).toEqual({ x: 1 });
+    expect(shared).not.toHaveProperty('x');
   });
 
   it('Should not let a __proto__ segment overwrite a sibling answer', () => {
