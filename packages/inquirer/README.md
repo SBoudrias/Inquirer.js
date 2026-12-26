@@ -185,14 +185,13 @@ A question object is a `hash` containing question related values:
   Array values can be simple `numbers`, `strings`, or `objects` containing a `name` (to display in list), a `value` (to save in the answers hash), and a `short` (to display after selection) properties. The choices array can also contain [a `Separator`](#separator).
 - **validate**: (Function) Receive the user input and answers hash. Should return `true` if the value is valid, and an error message (`String`) otherwise. If `false` is returned, a default error message is provided.
 - **filter**: (Function) Receive the user input and answers hash. Returns the filtered value to be used inside the program. The value returned will be added to the _Answers_ hash.
-- **transformer**: (Function) Receive the user input, answers hash and option flags, and return a transformed value to display to the user. The transformation only impacts what is shown while editing. It does not modify the answers hash.
+- **transformer**: (Function) Return a transformed value to display to the user. It does not modify the answers hash. Supported by `input`, where it receives the user input and option flags (`{ isFinal }`), and by `confirm`, where it receives the boolean answer.
 - **when**: (Function, Boolean) Receive the current user answers hash and should return `true` or `false` depending on whether or not this question should be asked. The value can also be a simple boolean.
 - **pageSize**: (Number) Change the number of lines that will be rendered when using `select`, `checkbox` or `search`.
-- **prefix**: (String) Change the default _prefix_ message.
-- **suffix**: (String) Change the default _suffix_ message.
+- **theme**: (Object) Customize the styling of the prompt, for example `theme.prefix` to change the default _prefix_.
 - **askAnswered**: (Boolean) Force to prompt the question if the answer already exists.
 - **loop**: (Boolean) Enable list looping. Defaults: `true`
-- **waitUserInput**: (Boolean) Flag to enable/disable wait for user input before opening system editor - Defaults: `true`
+- **waitForUserInput**: (Boolean) Flag to enable/disable wait for user input before opening system editor - Defaults: `true`
 
 `default`, `choices`(if defined as functions), `validate`, `filter` and `when` functions can be called asynchronously. Either return a promise or use `this.async()` to get a callback you'll call with the final value.
 
@@ -304,7 +303,7 @@ Take `type`, `name`, `message`, `choices`[, `filter`, `validate`, `default`, `lo
 
 Choices marked as `{checked: true}` will be checked by default.
 
-Choices whose property `disabled` is truthy will be unselectable. If `disabled` is a string, then the string will be outputted next to the disabled choice, otherwise it'll default to `"Disabled"`. The `disabled` property can also be a synchronous function receiving the current answers as argument and returning a boolean or a string.
+Choices whose property `disabled` is truthy will be unselectable. If `disabled` is a string, then the string will be outputted next to the disabled choice, otherwise it'll default to `"(disabled)"`. The `disabled` property can also be a synchronous function receiving the current answers as argument and returning a boolean or a string.
 
 ![Checkbox prompt](https://cdn.rawgit.com/SBoudrias/Inquirer.js/28ae8337ba51d93e359ef4f7ee24e79b69898962/assets/screenshots/checkbox.svg)
 
@@ -326,25 +325,25 @@ Take `type`, `name`, `message`[, `default`, `filter`, `validate`, `transformer`]
 
 ---
 
-#### Input - `{type: 'number'}`
+#### Number - `{type: 'number'}`
 
-Take `type`, `name`, `message`[, `default`, `filter`, `validate`, `transformer`] properties.
+Take `type`, `name`, `message`[, `default`, `filter`, `validate`, `min`, `max`, `step`, `required`] properties.
 
 ---
 
 #### Password - `{type: 'password'}`
 
-Take `type`, `name`, `message`, `mask`,[, `default`, `filter`, `validate`] properties.
+Take `type`, `name`, `message`[, `mask`, `filter`, `validate`] properties.
 
 ![Password prompt](https://cdn.rawgit.com/SBoudrias/Inquirer.js/28ae8337ba51d93e359ef4f7ee24e79b69898962/assets/screenshots/password.svg)
 
 ---
 
-Note that `mask` is required to hide the actual user input.
+The input is hidden by default. Set `mask` to `true` or to a character to show one character per typed character.
 
 #### Editor - `{type: 'editor'}`
 
-Take `type`, `name`, `message`[, `default`, `filter`, `validate`, `postfix`, `waitUserInput`] properties
+Take `type`, `name`, `message`[, `default`, `filter`, `validate`, `postfix`, `waitForUserInput`] properties
 
 Launches an instance of the users preferred editor on a temporary file. Once the user exits their editor, the contents of the temporary file are read in as the result. The editor to use is determined by reading the $VISUAL or $EDITOR environment variables. If neither of those are present, notepad (on Windows) or vim (Linux or Mac) is used.
 
