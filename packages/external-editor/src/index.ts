@@ -74,7 +74,6 @@ export type FileOptions = {
   prefix?: string;
   postfix?: string;
   mode?: number;
-  template?: string;
   dir?: string;
 };
 
