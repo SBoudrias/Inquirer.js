@@ -68,6 +68,8 @@ function getObservableSymbol(): symbol | '@@observable' {
     : '@@observable';
 }
 
+// A subscribe(next?, error?, complete?) call keeps only the handlers it was
+// given: falsy ones are dropped so callObserver's optional calls stay no-ops.
 function normalizeObserver<T>(
   observerOrNext?: Observer<T> | NextHandler<T> | null,
   error?: ErrorHandler | null,
