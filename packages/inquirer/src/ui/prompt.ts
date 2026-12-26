@@ -28,25 +28,51 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null;
 }
 
+// Assigning to `__proto__` would set the object's prototype instead of
+// storing an answer under that name, so define it as an own data property.
+// Other names (`constructor`, `toString`, ...) shadow the inherited member
+// with a plain assignment.
+function setOwnValue(
+  pointer: Record<string, unknown>,
+  key: string,
+  value: unknown,
+): void {
+  if (key === '__proto__') {
+    Object.defineProperty(pointer, key, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true,
+    });
+  } else {
+    pointer[key] = value;
+  }
+}
+
 export const _ = {
   set: (obj: Record<string, unknown>, path = '', value: unknown): void => {
     let pointer = obj;
     path.split('.').forEach((key, index, arr) => {
-      if (key === '__proto__' || key === 'constructor') return;
-
       if (index === arr.length - 1) {
-        pointer[key] = value;
-      } else if (pointer[key] === null || typeof pointer[key] !== 'object') {
-        pointer[key] = {};
+        setOwnValue(pointer, key, value);
+      } else if (
+        !Object.hasOwn(pointer, key) ||
+        pointer[key] === null ||
+        typeof pointer[key] !== 'object'
+      ) {
+        // Only an own container is walked into: an inherited one (the
+        // `__proto__` prototype, a class prototype property) is not an
+        // answer container, and writing into it would mutate shared state.
+        setOwnValue(pointer, key, {});
       } else {
         // The caller may still hold this object (prefilled answers, choice values), so
         // write into a copy. Anything else (a class instance, a Date, a Map...) is still
         // written through in place: a copy would lose its prototype.
         const child = pointer[key];
         if (Array.isArray(child)) {
-          pointer[key] = [...child];
+          setOwnValue(pointer, key, [...child]);
         } else if (isPlainObject(child)) {
-          pointer[key] = { ...child };
+          setOwnValue(pointer, key, { ...child });
         }
       }
 
@@ -64,8 +90,14 @@ export const _ = {
         .call(path, regexp)
         .filter(Boolean)
         .reduce(
-          // @ts-expect-error implicit any on res[key]
-          (res: object | undefined, key) => res?.[key],
+          // Only own properties count as answers: an inherited member
+          // (`toString`, `constructor`, `__proto__`, ...) must not make a
+          // question look already answered.
+          (res: unknown, key: string): unknown =>
+            res != null && Object.hasOwn(res, key)
+              ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+                (res as Record<string, unknown>)[key]
+              : undefined,
           obj,
         );
     const result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);

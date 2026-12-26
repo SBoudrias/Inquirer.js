@@ -1598,6 +1598,32 @@ describe('promptModule(...)', () => {
       expectTypeOf(answers.prefilled).toEqualTypeOf<{ nested: string }>();
     });
 
+    it('should run prompt for a question named after an Object.prototype member', async () => {
+      const answers = await promptModule([
+        { type: 'stub', name: 'toString', message: 'message', answer: 'bar' },
+      ]);
+
+      expect(answers).toEqual({ toString: 'bar' });
+    });
+
+    it('should run prompt for a nested question named after an Object.prototype member', async () => {
+      const answers = await promptModule(
+        [{ type: 'stub', name: 'user.toString', message: 'message', answer: 'bar' }],
+        { user: {} },
+      );
+
+      expect(answers).toEqual({ user: { toString: 'bar' } });
+    });
+
+    it('should not run prompt if an own answer named after an Object.prototype member exists', async () => {
+      const answers = await promptModule(
+        [{ type: 'input', name: 'toString', message: 'message', when: throwFunc }],
+        { toString: 'prefilled' },
+      );
+
+      expect(answers).toEqual({ toString: 'prefilled' });
+    });
+
     it('should not write nested answers into the prefilled answers', async () => {
       const prefilled = { user: { role: 'admin' } };
 
@@ -2241,6 +2267,35 @@ describe('set utility function tests', () => {
 
     expect(obj.a.store).toBe(store);
     expect(store.port).toBe(443);
+  });
+
+  it('Should store a __proto__ path as an own property without polluting Object.prototype', () => {
+    const obj: any = {};
+
+    _.set(obj, '__proto__.polluted', 'x');
+
+    expect(Object.hasOwn(obj, '__proto__')).toBe(true);
+    expect(obj.__proto__).toEqual({ polluted: 'x' });
+    const probe: any = {};
+    expect(probe.polluted).toBeUndefined();
+  });
+
+  it('Should store a constructor answer as an own property', () => {
+    const obj: any = {};
+
+    _.set(obj, 'constructor', 'c');
+
+    expect(Object.hasOwn(obj, 'constructor')).toBe(true);
+    expect(obj.constructor).toBe('c');
+  });
+
+  it('Should not let a __proto__ segment overwrite a sibling answer', () => {
+    const obj: any = { a: { b: 1 } };
+
+    _.set(obj, 'a.__proto__.b', 2);
+
+    expect(obj.a.b).toBe(1);
+    expect(obj.a.__proto__).toEqual({ b: 2 });
   });
 
   it('Should replace null with an object when a path is provided that overrides that null', () => {
