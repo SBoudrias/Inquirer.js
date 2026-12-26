@@ -96,7 +96,7 @@ export function createPrompt<Value, Config>(
 
     // Add mute capabilities to the output
     const output = new MuteStream();
-    output.pipe(context.output ?? process.stdout);
+    output.pipe(context.output ?? process.stdout, { end: false });
 
     /* oxlint-disable typescript/no-unsafe-type-assertion */
     const rl = readline.createInterface({
