@@ -1237,6 +1237,26 @@ describe('promptModule(...)', () => {
     ]);
   });
 
+  it('should notify process subscribers of errors with a null next handler', async () => {
+    const onError = vi.fn();
+    const promise = promptModule([{ type: 'failing', name: 'q1', message: 'message' }]);
+    promise.ui.process.subscribe(null, onError);
+
+    await expect(promise).rejects.toThrow('This test prompt always reject');
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'This test prompt always reject' }),
+    );
+  });
+
+  it('should notify process subscribers of completion without a next handler', async () => {
+    const onComplete = vi.fn();
+    const promise = promptModule([{ type: 'stub', name: 'q1', message: 'message' }]);
+    promise.ui.process.subscribe(undefined, null, onComplete);
+
+    await promise;
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
   it('should stop notifying subscribers that unsubscribe while an answer is being processed', async () => {
     const seen: string[] = [];
     const promise = promptModule([
