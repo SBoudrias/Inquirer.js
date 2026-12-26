@@ -79,11 +79,11 @@ function normalizeObserver<T>(
     return observerOrNext;
   }
 
-  return {
-    ...(observerOrNext ? { next: observerOrNext } : {}),
-    ...(error ? { error } : {}),
-    ...(complete ? { complete } : {}),
-  };
+  const observer: Observer<T> = {};
+  if (observerOrNext) observer.next = observerOrNext;
+  if (error) observer.error = error;
+  if (complete) observer.complete = complete;
+  return observer;
 }
 
 function reportObserverError(error: unknown) {
