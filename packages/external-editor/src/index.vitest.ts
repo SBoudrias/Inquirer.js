@@ -232,6 +232,8 @@ describe('custom options', () => {
     const captureFile = path.join(os.tmpdir(), randomUUID());
     const editor = new ExternalEditor('testing', {
       template: 'commit-XXXXXX.md',
+      prefix: 'pre-',
+      postfix: '-post',
     });
     editor.editor = {
       bin: process.execPath,
@@ -242,6 +244,19 @@ describe('custom options', () => {
     unlinkSync(captureFile);
     expect(path.basename(usedPath)).toMatch(/^commit-.+\.md$/);
     expect(path.basename(usedPath)).not.toContain('XXXXXX');
+  });
+
+  it('uses a template without XXXXXX as the whole file name', () => {
+    const captureFile = path.join(os.tmpdir(), randomUUID());
+    const editor = new ExternalEditor('testing', { template: 'notes.md' });
+    editor.editor = {
+      bin: process.execPath,
+      args: ['-e', capturePathScript, captureFile],
+    };
+    editor.run();
+    const usedPath = readFileSync(captureFile, 'utf8');
+    unlinkSync(captureFile);
+    expect(path.basename(usedPath)).toBe('notes.md');
   });
 
   it('sanitizes template path separators', () => {

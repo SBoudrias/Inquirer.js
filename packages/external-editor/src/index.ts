@@ -75,8 +75,9 @@ export type FileOptions = {
   postfix?: string;
   mode?: number;
   /**
-   * File name template, where `XXXXXX` is replaced by a random id
-   * (e.g. `commit-XXXXXX.md`). Takes precedence over `prefix` and `postfix`.
+   * File name template, where each `XXXXXX` is replaced by a random id
+   * (e.g. `commit-XXXXXX.md`). When set, `prefix` and `postfix` are ignored;
+   * a template without `XXXXXX` is used as-is.
    */
   template?: string;
   dir?: string;
@@ -233,8 +234,9 @@ export class ExternalEditor {
       // A template names the whole file: `XXXXXX` stands for the random id,
       // and `prefix`/`postfix` do not apply. Like them, it is sanitized so
       // path separators in it cannot escape the temporary directory.
-      const filename = this.fileOptions.template
-        ? sanitizeAffix(this.fileOptions.template).replace('XXXXXX', id)
+      const { template } = this.fileOptions;
+      const filename = template
+        ? sanitizeAffix(template).replaceAll('XXXXXX', id)
         : `${sanitizeAffix(this.fileOptions.prefix)}${id}${sanitizeAffix(this.fileOptions.postfix)}`;
       this.tempFile = path.join(this.tempDir, filename);
       const opt: WriteFileOptions = { encoding: 'utf8', flag: 'wx' };
