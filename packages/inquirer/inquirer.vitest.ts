@@ -1611,8 +1611,33 @@ describe('promptModule(...)', () => {
       );
 
       expect(first).toEqual({ user: { role: 'admin', name: 'Ada' } });
+      expectTypeOf(first.user).toEqualTypeOf<{ role: string; name: any }>();
       expect(second).toEqual({ user: { role: 'admin', name: 'Grace' } });
       expect(prefilled).toEqual({ user: { role: 'admin' } });
+    });
+
+    it('keeps prompted and prefilled siblings in a nested question map', async () => {
+      const answers = await promptModule(
+        {
+          'db.server.host': { type: 'stub', message: 'Host', answer: 'localhost' },
+          'db.server.port': { type: 'stub', message: 'Port', when: throwFunc },
+        },
+        { db: { server: { port: 5432 } } },
+      );
+
+      expect(answers).toEqual({ db: { server: { host: 'localhost', port: 5432 } } });
+      expectTypeOf(answers.db.server).toEqualTypeOf<{ host: any; port: number }>();
+    });
+
+    it('uses the whole prefilled value for a question without a dotted name', async () => {
+      const prefilled = { user: { role: 'admin' } };
+      const answers = await promptModule<
+        { user: { role: string; name: string } },
+        typeof prefilled
+      >({ type: 'input', name: 'user', message: 'User', when: throwFunc }, prefilled);
+
+      expect(answers).toEqual(prefilled);
+      expectTypeOf(answers).toEqualTypeOf<typeof prefilled>();
     });
 
     it('should run prompt for a nested question whose parent answer is null', async () => {
