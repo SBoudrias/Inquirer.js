@@ -400,6 +400,70 @@ describe('promptModule(...)', () => {
       await expect(events.next()).rejects.toThrow(AbortPromptError);
     });
 
+    it.each(['array', 'completed Observable'] as const)(
+      'does not start the next question after cancellation (%s)',
+      async (source) => {
+        const controller = new AbortController();
+        const localPrompt = createTestPromptModule({ signal: controller.signal });
+        const when = vi.fn(() => false);
+        const questions: Question[] = [
+          { type: 'stub', name: 'q1', message: 'message' },
+          { type: 'stub', name: 'q2', message: 'message', when },
+        ];
+        const promise = localPrompt(source === 'array' ? questions : of(...questions));
+        const onError = vi.fn();
+        const onAnswer = vi.fn(() => controller.abort('cancelled'));
+        promise.ui.process.subscribe({ next: onAnswer, error: onError });
+
+        await expect(promise).rejects.toMatchObject({
+          name: 'AbortPromptError',
+          cause: 'cancelled',
+        });
+        expect(when).not.toHaveBeenCalled();
+        expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ name: 'q1', answer: 'bar' });
+        expect(onError).toHaveBeenCalledOnce();
+        expect(onError).toHaveBeenCalledWith(expect.any(AbortPromptError));
+      },
+    );
+
+    it('does not prepare a question after cancellation during asynchronous when', async () => {
+      const controller = new AbortController();
+      const localPrompt = createTestPromptModule({ signal: controller.signal });
+      const message = vi.fn(() => 'message');
+
+      await expect(
+        localPrompt({
+          type: 'stub',
+          name: 'q1',
+          message,
+          async when() {
+            await Promise.resolve();
+            controller.abort('cancelled');
+            return true;
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'AbortPromptError', cause: 'cancelled' });
+      expect(message).not.toHaveBeenCalled();
+    });
+
+    it('rejects when a cancelled asynchronous when resolves false', async () => {
+      const controller = new AbortController();
+      const localPrompt = createTestPromptModule({ signal: controller.signal });
+
+      await expect(
+        localPrompt({
+          type: 'stub',
+          name: 'q1',
+          message: 'message',
+          async when() {
+            await Promise.resolve();
+            controller.abort('cancelled');
+            return false;
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'AbortPromptError', cause: 'cancelled' });
+    });
+
     it('does not subscribe to Observable questions when already aborted', async () => {
       const localPrompt = createTestPromptModule({ signal: AbortSignal.abort() });
       const questions = new Subject<Question>();
@@ -805,33 +869,32 @@ describe('promptModule(...)', () => {
   });
 
   it('should pass previous answers to the validate function', async () => {
-    const answers = await promptModule([
+    const answers = promptModule<{ first_name: string; last_name: string }>([
       {
         type: 'stub',
         name: 'first_name',
         answer: 'John',
         message: 'First name',
       },
-      /* oxlint-disable typescript/no-unsafe-type-assertion */
       {
-        type: 'stub',
+        type: 'input',
         name: 'last_name',
-        answer: 'Doe',
         message: 'Last name',
-        validate(
-          _value: string,
-          previousAnswers: Partial<{ first_name: string; last_name: string }>,
-        ) {
-          expect(previousAnswers).toBeDefined();
-          expect(previousAnswers.first_name).toEqual('John');
+        validate(value, previousAnswers) {
+          expectTypeOf(value).toEqualTypeOf<string>();
+          expectTypeOf(previousAnswers).toEqualTypeOf<
+            Partial<{ first_name: string; last_name: string }>
+          >();
+          expect(previousAnswers).toEqual({ first_name: 'John' });
           return true;
         },
-      } as any,
-      /* oxlint-enable typescript/no-unsafe-type-assertion */
+      },
     ]);
 
-    expect(answers['first_name']).toEqual('John');
-    expect(answers['last_name']).toEqual('Doe');
+    await screen.next();
+    screen.type('Doe');
+    screen.keypress('enter');
+    await expect(answers).resolves.toEqual({ first_name: 'John', last_name: 'Doe' });
   });
 
   it('should resolve asynchronous `filter`', async () => {

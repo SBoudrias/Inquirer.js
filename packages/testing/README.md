@@ -139,6 +139,10 @@ For testing full CLI applications that use Inquirer prompts internally, use the 
 
 ### Vitest
 
+Importing `@inquirer/testing/vitest` automatically connects built-in Inquirer prompts to the shared `screen`, including prompts imported internally by installed dependencies such as `inquirer` and `@inquirer/i18n`. This works with Vitest's default dependency externalization — no `server.deps.inline` configuration is needed.
+
+The adapter uses Node.js module hooks to mock the ten built-in prompt packages, `@inquirer/prompts`, and `@inquirer/external-editor` when Node loads them from `node_modules`. Import the adapter before your CLI so the hooks are installed before those packages load.
+
 ```ts
 import { describe, it, expect } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
@@ -166,6 +170,8 @@ describe('my CLI', () => {
 ```
 
 ### Jest
+
+Jest already mocks prompts imported by installed dependencies through its own module registry. No Node.js module hooks or additional dependency configuration are needed.
 
 ```ts
 import { screen } from '@inquirer/testing/jest';
@@ -232,9 +238,16 @@ jest.mock('@my-company/custom-prompt', () => {
 
 ### Important Notes
 
-1. **Import order matters**: Import `@inquirer/testing/vitest` or `@inquirer/testing/jest` BEFORE importing modules that use Inquirer prompts
-2. **Editor prompt**: The external editor is mocked — `screen.type()` buffers text, and `screen.keypress('enter')` submits it (same pattern as other prompts). Works with both `waitForUserInput: true` and `false`
+1. **Import order matters**: Import `@inquirer/testing/vitest` or `@inquirer/testing/jest` BEFORE importing your CLI or any dependency that uses Inquirer prompts. This registers the mocks (and, for Vitest, Node.js module hooks) before those packages load
+2. **Editor prompt**: The external editor is mocked — `screen.type()` buffers text, and `screen.keypress('enter')` submits it (same pattern as other prompts). Works with both `waitForUserInput: true` and `false`, including prompts loaded through installed dependencies
 3. **Sequential prompts**: Multiple prompts are supported, but they must run sequentially (not concurrently)
+
+### Troubleshooting
+
+- **Vitest runtime support**: Mocking prompts imported internally by installed packages relies on Node.js's `module.registerHooks()` API, available in all Node.js versions supported by `@inquirer/testing`. Older Node.js versions and non-Node runtimes are not covered by this installed-package support
+- **Existing Vitest inlining configuration**: The adapter still registers `vi.mock()` factories for modules handled by Vitest. Existing `server.deps.inline` settings continue to work, but are not required for installed-package mocking
+- **Vitest module resets**: `vi.resetModules()` does not clear Node.js's module cache for externalized packages. Prompts remain mocked, but state in those packages (such as `@inquirer/i18n`'s cached locale) is not reset. This is existing Vitest behavior
+- **Package manager coverage**: Installed-package mocking was tested with a `node_modules` fixture. Yarn PnP and pnpm layouts have not been exercised in a fixture
 
 ### E2E Testing Example
 

@@ -7,6 +7,7 @@ import {
   mockPromptModule,
   mockPromptsBarrel,
 } from './mock-module.ts';
+import { installNodeModuleMocking } from './node-mock.ts';
 
 // Global screen instance - exported for tests. Anchored on globalThis so
 // every evaluation of this module shares one Screen: `vi.resetModules()` (in
@@ -47,8 +48,8 @@ export function wrapPrompt<Value, Config>(
 }
 
 // Mock individual prompt packages (covers `import input from '@inquirer/input'` style).
-// All prompt packages are optional peer dependencies, so factories silently skip
-// packages that aren't installed in the consumer's project.
+// All prompt packages are optional peer dependencies, so factories silently
+// skip packages that aren't installed in the consumer's project.
 vi.mock('@inquirer/input', async (importOriginal) =>
   mockPromptModule(screenInstance, importOriginal),
 );
@@ -111,6 +112,21 @@ vi.mock('@inquirer/external-editor', async (importOriginal) => {
     type: () => vi.spyOn(screenInstance, 'type'),
     keypress: () => vi.spyOn(screenInstance, 'keypress'),
   });
+});
+
+// Installed packages (`node_modules`) are imported by Node itself — Vitest
+// externalizes them by default — so the `vi.mock()` registrations above never
+// see the imports an installed package makes internally (the `inquirer`
+// legacy package pulling `@inquirer/prompts`, `@inquirer/i18n`, the editor
+// prompt pulling `@inquirer/external-editor`...). Redirect those packages at
+// the Node module boundary so a consumer's CLI is covered out of the box.
+installNodeModuleMocking({
+  wrapPrompt: (prompt) => wrapPromptWith(screenInstance, prompt),
+  externalEditor: () =>
+    mockExternalEditor({
+      type: () => vi.spyOn(screenInstance, 'type'),
+      keypress: () => vi.spyOn(screenInstance, 'keypress'),
+    }),
 });
 
 // Re-export Screen class and KeypressEvent type for advanced use cases

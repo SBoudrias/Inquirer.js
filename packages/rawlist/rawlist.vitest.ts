@@ -723,6 +723,42 @@ describe('rawlist prompt', () => {
     await expect(answer).resolves.toEqual('no');
   });
 
+  describe('custom keys that differ only by surrounding whitespace', () => {
+    const choices = [
+      { key: 'a', value: 'first' },
+      { key: ' a ', value: 'second' },
+    ];
+
+    it.each([
+      ['a', 'first'],
+      [' a ', 'second'],
+      ['  a  ', 'first'],
+    ])('resolves "%s" to the exact key before a trimmed match', async (key, expected) => {
+      const { answer, events } = await render(rawlist, { message: 'Choose', choices });
+      events.type(key);
+      events.keypress('enter');
+      await expect(answer).resolves.toBe(expected);
+    });
+
+    it('preselects the exact key of the default choice', async () => {
+      const { answer, events } = await render(rawlist, {
+        message: 'Choose',
+        choices,
+        default: 'second',
+      });
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('second');
+    });
+
+    it('reaches the second choice with the arrow keys', async () => {
+      const { answer, events } = await render(rawlist, { message: 'Choose', choices });
+      events.keypress('down');
+      events.keypress('down');
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('second');
+    });
+  });
+
   it('selects by index with surrounding whitespace when custom keys are set', async () => {
     const { answer, events } = await render(rawlist, {
       message: 'Select a number',
