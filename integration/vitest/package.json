@@ -1,0 +1,21 @@
+{
+  "name": "@inquirer/vitest-integration-tests",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "test": "vitest --run"
+  },
+  "devDependencies": {
+    "@inquirer/i18n": "workspace:*",
+    "@inquirer/prompts": "workspace:*",
+    "@inquirer/testing": "workspace:*",
+    "inquirer": "workspace:*",
+    "vite": "^8.3.0",
+    "vitest": "^5.0.0"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  }
+}
