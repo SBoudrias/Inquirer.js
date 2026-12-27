@@ -187,7 +187,7 @@ jobs:
           # subdirectory at start, so run order doesn't matter.
           files: coverage/vitest/coverage-final.json,coverage/jest/coverage-final.json
 
-  # Required check (main ruleset: 'End to End build tests'). The five isolated
+  # Required check (main ruleset: 'End to End build tests'). The six isolated
   # suites run in parallel via Turbo (`yarn e2e`), sharing one checkout/setup
   # and caching results against the built workspace graph.
   e2e:
