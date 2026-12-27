@@ -1505,6 +1505,30 @@ describe('checkbox prompt', () => {
     },
   );
 
+  it('clears the error while the resubmitted answer is validating', async () => {
+    const { promise: secondValidation, resolve: resolveSecond } =
+      Promise.withResolvers<boolean>();
+    let validations = 0;
+    const { answer, events, getScreen, nextRender } = await render(checkbox, {
+      message: 'Pick modules',
+      choices: ['parser', 'lexer'],
+      validate: () =>
+        ++validations === 1 ? 'Pick at least two modules' : secondValidation,
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Pick at least two modules');
+
+    // Resubmitting settles the flow back into validation: the previous
+    // rejection is gone before the new answer is judged.
+    events.keypress('enter');
+    expect(getScreen()).not.toContain('Pick at least two modules');
+
+    resolveSecond(true);
+    await expect(answer).resolves.toEqual([]);
+  });
+
   it('clears a validation error when toggling with a shortcut', async () => {
     let attempts = 0;
     const { answer, events, nextRender, getScreen } = await render(checkbox, {

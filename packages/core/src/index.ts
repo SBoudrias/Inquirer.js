@@ -13,6 +13,7 @@ export {
 export * from './lib/errors.ts';
 export { usePrefix } from './lib/use-prefix.ts';
 export { useState } from './lib/use-state.ts';
+export { useReducer } from './lib/use-reducer.ts';
 export { useEffect } from './lib/use-effect.ts';
 export { useMemo } from './lib/use-memo.ts';
 export { useRef } from './lib/use-ref.ts';

@@ -1,7 +1,7 @@
 import {
   createPrompt,
   useMemo,
-  useState,
+  useReducer,
   useKeypress,
   usePrefix,
   useEffect,
@@ -57,13 +57,54 @@ type SearchConfig<Value = string> = {
 
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
-// Submission flow state, separate from the source subscription: a pending
-// or rejected `validate()` run. The error clears on a query edit or a
-// selection change.
-type SubmissionState = {
-  status: 'idle' | 'validating' | 'done';
-  error: string | undefined;
-};
+// Flow state of the prompt: the query the source searches on, and the
+// submission of the active choice (a pending `validate()` run, a rejected one
+// carrying its error, or the accepted answer). Only the idle state has an
+// error field, so a validating or done prompt cannot carry a stale error.
+// The source subscription (`useAsyncSource`) and the list (`useListPrompt`)
+// keep their own state.
+type SearchState =
+  | { status: 'idle'; term: string; error: string | undefined }
+  | { status: 'validating'; term: string }
+  | { status: 'done'; term: string };
+
+// Transitions rather than keys: `input` is a new query (which also dismisses
+// a rejection or ends a validation of the previous term), `navigate` moves
+// the cursor to another choice and dismisses the rejected choice's error.
+type SearchAction =
+  | { type: 'input'; term: string }
+  | { type: 'navigate' }
+  | { type: 'submit' }
+  | { type: 'accept' }
+  | { type: 'reject'; error: string };
+
+function searchReducer(state: SearchState, action: SearchAction): SearchState {
+  if (state.status === 'done') return state;
+
+  switch (action.type) {
+    case 'input':
+      // Returning the same state skips the render.
+      return state.status === 'idle' &&
+        state.term === action.term &&
+        state.error === undefined
+        ? state
+        : { status: 'idle', term: action.term, error: undefined };
+    case 'navigate':
+      return state.status === 'idle' && state.error !== undefined
+        ? { status: 'idle', term: state.term, error: undefined }
+        : state;
+    case 'submit':
+      return state.status === 'idle' ? { status: 'validating', term: state.term } : state;
+    case 'accept':
+      return state.status === 'validating' ? { status: 'done', term: state.term } : state;
+    case 'reject':
+      return state.status === 'validating'
+        ? { status: 'idle', term: state.term, error: action.error }
+        : state;
+    default:
+      return state;
+  }
+}
 
 // Shared only while no batch has settled yet (mount, or an errored source):
 // settled batches are always fresh arrays, so `useListPrompt` treats each
@@ -77,11 +118,12 @@ export default createPrompt(
       () => makeTheme<SearchTheme>(searchTheme, config.theme),
       [config.theme],
     );
-    const [searchTerm, setSearchTerm] = useState<string>(config.initialValue ?? '');
-    const [submission, setSubmission] = useState<SubmissionState>({
+    const [state, dispatch] = useReducer<SearchState, SearchAction>(searchReducer, {
       status: 'idle',
+      term: config.initialValue ?? '',
       error: undefined,
     });
+    const searchTerm = state.term;
 
     const source = useAsyncSource<SearchResults<Value>>(
       (opt) => config.source(searchTerm || undefined, opt),
@@ -100,9 +142,7 @@ export default createPrompt(
     const defaultApplied = useRef(false);
 
     const status: Status =
-      submission.status === 'idle' && source.status === 'pending'
-        ? 'loading'
-        : submission.status;
+      state.status === 'idle' && source.status === 'pending' ? 'loading' : state.status;
 
     const prefix = usePrefix({
       status: status === 'validating' ? 'loading' : status,
@@ -146,19 +186,6 @@ export default createPrompt(
       }
     }, []);
 
-    // Clear the rejected choice's error in the same render as the edit
-    // or cursor movement so the newly active choice is visible.
-    const clearValidationError = () => {
-      setSubmission((prev) =>
-        prev.error === undefined ? prev : { ...prev, error: undefined },
-      );
-    };
-
-    const updateSearchTerm = (next: string) => {
-      setSearchTerm(next);
-      clearValidationError();
-    };
-
     useKeypress(async (key, rl) => {
       // Rewrite readline's line when a key landed in it that does not belong to the
       // term: the tab character, or any key pressed while validating.
@@ -167,17 +194,17 @@ export default createPrompt(
         rl.write(next);
       };
 
-      if (submission.status === 'validating' || (status === 'loading' && isTabKey(key))) {
+      if (state.status === 'validating' || (status === 'loading' && isTabKey(key))) {
         replaceLine(searchTerm);
         return;
       }
       if (isEnterKey(key)) {
         if (active && status === 'idle') {
-          setSubmission({ status: 'validating', error: undefined });
+          dispatch({ type: 'submit' });
           const isValid = await validate(active.value);
 
           if (isValid === true) {
-            setSubmission({ status: 'done', error: undefined });
+            dispatch({ type: 'accept' });
             done(active.value);
           } else if (active.name === searchTerm) {
             // The line event cleared readline's line, unless keys pressed while
@@ -185,16 +212,15 @@ export default createPrompt(
             // does not duplicate it.
             rl.clearLine(0);
             rl.write(searchTerm);
-            setSubmission({
-              status: 'idle',
+            dispatch({
+              type: 'reject',
               error: isValid || 'You must provide a valid value',
             });
           } else {
             // Reset line with new search term
             rl.clearLine(0);
             rl.write(active.name);
-            setSubmission({ status: 'idle', error: undefined });
-            updateSearchTerm(active.name);
+            dispatch({ type: 'input', term: active.name });
           }
         } else {
           // Reset the readline line value to the previous value. On line event, the value
@@ -206,7 +232,7 @@ export default createPrompt(
         const completion = active?.name;
         replaceLine(completion ?? searchTerm);
         if (completion !== undefined) {
-          updateSearchTerm(completion);
+          dispatch({ type: 'input', term: completion });
         }
       } else if (status !== 'loading' && (isUpKey(key) || isDownKey(key))) {
         if (rl.line !== searchTerm) {
@@ -216,10 +242,10 @@ export default createPrompt(
         const target = isUpKey(key) ? active?.prev() : active?.next();
         if (target && target !== active) {
           target.setActive();
-          clearValidationError();
+          dispatch({ type: 'navigate' });
         }
       } else {
-        updateSearchTerm(rl.line);
+        dispatch({ type: 'input', term: rl.line });
       }
     });
 
@@ -241,9 +267,12 @@ export default createPrompt(
           : 'Search failed';
     }
 
+    // Only the idle state carries a rejection; `done` returned its answer above.
+    const rejection = state.status === 'idle' ? state.error : undefined;
+
     let error;
-    if (submission.error !== undefined) {
-      error = theme.style.error(submission.error);
+    if (rejection !== undefined) {
+      error = theme.style.error(rejection);
     } else if (sourceMessage) {
       error = theme.style.error(sourceMessage);
     } else if (batch.length === 0 && searchTerm !== '' && status === 'idle') {

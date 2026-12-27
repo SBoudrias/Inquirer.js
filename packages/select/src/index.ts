@@ -1,7 +1,7 @@
 import {
   createPrompt,
   useMemo,
-  useState,
+  useReducer,
   useKeypress,
   usePrefix,
   useRef,
@@ -27,6 +27,35 @@ import figures from '@inquirer/figures';
 // start to finish, so JS-numeric forms like `2e1` or `0x2` don't jump the
 // cursor to a bogus index.
 const numberLineRegex = /^\d+$/;
+
+// The flow state of the prompt: `done` has no error field, so a settled
+// prompt cannot keep (or render) a rejection, and it is terminal — no action
+// changes it. Everything the list owns (active choice, page, search line)
+// stays in `useListPrompt`.
+type SelectState = { status: 'idle'; error: string | undefined } | { status: 'done' };
+
+// Transitions rather than keys: `input` is every keypress that only moves the
+// cursor or edits the search line, all of which dismiss a previous rejection.
+type SelectAction =
+  | { type: 'submit' }
+  | { type: 'reject'; error: string }
+  | { type: 'input' };
+
+function selectReducer(state: SelectState, action: SelectAction): SelectState {
+  if (state.status === 'done') return state;
+
+  switch (action.type) {
+    case 'submit':
+      return { status: 'done' };
+    case 'reject':
+      return { status: 'idle', error: action.error };
+    case 'input':
+      // Returning the same state skips the render.
+      return state.error === undefined ? state : { status: 'idle', error: undefined };
+    default:
+      return state;
+  }
+}
 
 type SelectTheme = {
   icon: { cursor: string };
@@ -65,7 +94,11 @@ export default createPrompt(
       [config.theme],
     );
     const { keybindings } = theme;
-    const [status, setStatus] = useState<Status>('idle');
+    const [state, dispatch] = useReducer<SelectState, SelectAction>(selectReducer, {
+      status: 'idle',
+      error: undefined,
+    });
+    const status: Status = state.status;
     const prefix = usePrefix({ status, theme });
     const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
 
@@ -108,22 +141,22 @@ export default createPrompt(
       );
     }
 
-    const [errorMsg, setError] = useState<string>();
-
     useKeypress((key, rl) => {
       clearTimeout(searchTimeoutRef.current);
-      if (errorMsg) {
-        setError(undefined);
-      }
 
       if (isEnterKey(key)) {
         if (!active.isSelectable()) {
-          setError(theme.i18n.disabledError);
+          dispatch({ type: 'reject', error: theme.i18n.disabledError });
         } else {
-          setStatus('done');
+          dispatch({ type: 'submit' });
           done(active.value);
         }
-      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
+        return;
+      }
+
+      dispatch({ type: 'input' });
+
+      if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         rl.clearLine(0);
         if (isUpKey(key, keybindings)) {
           active.prev().setActive();
@@ -175,7 +208,7 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    if (status === 'done') {
+    if (state.status === 'done') {
       return theme.style.statusLine({
         prefix,
         message,
@@ -188,7 +221,7 @@ export default createPrompt(
       page,
       ' ',
       active.description ? theme.style.description(active.description) : '',
-      errorMsg ? theme.style.error(errorMsg) : '',
+      state.error ? theme.style.error(state.error) : '',
       helpLine,
     ]
       .filter(Boolean)
