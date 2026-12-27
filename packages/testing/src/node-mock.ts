@@ -21,7 +21,7 @@ import { mockedPromptNames } from './mock-module.ts';
  */
 
 /** `globalThis` key the adapter publishes its wrapping helpers under. */
-export const harnessKey = '@inquirer/testing/harness';
+const harnessKey = '@inquirer/testing/harness';
 
 /**
  * Directory the virtual modules live under, as a `file:` URL. They have no
@@ -32,18 +32,7 @@ export const harnessKey = '@inquirer/testing/harness';
 const virtualDirectory = new URL('./mock/', import.meta.url).href;
 
 /** Prompt packages exposing a default-exported prompt. */
-const promptPackages = [
-  '@inquirer/input',
-  '@inquirer/select',
-  '@inquirer/confirm',
-  '@inquirer/checkbox',
-  '@inquirer/password',
-  '@inquirer/expand',
-  '@inquirer/rawlist',
-  '@inquirer/number',
-  '@inquirer/search',
-  '@inquirer/editor',
-];
+const promptPackages = mockedPromptNames.map((name) => `@inquirer/${name}`);
 
 /** The barrel re-exporting the prompt packages as named exports. */
 const barrelPackage = '@inquirer/prompts';
@@ -77,19 +66,28 @@ export type NodeMockHarness = {
  * specifier) catches imports made through a deep path or a file URL, and
  * works the same under pnpm and Yarn PnP layouts — all keep the
  * `node_modules/<name>/` segment.
+ *
+ * The last `node_modules/` segment is the package the file belongs to: a
+ * nested install (a package's own copy of a diverging prompt package, e.g.
+ * `node_modules/inquirer/node_modules/@inquirer/prompts/…`) is the inner one.
  */
 function mockedPackageOf(url: string): { name: string; root: string } | undefined {
   if (!url.startsWith('file:')) return undefined;
   // `package.json` lookups must keep returning the real manifest.
   if (url.endsWith('/package.json')) return undefined;
-  const nodeModulesSegment = /\/node_modules\/((?:@[^/]+\/)?[^/]+)\//g;
-  let last: RegExpExecArray | null = null;
-  let match: RegExpExecArray | null;
-  while ((match = nodeModulesSegment.exec(url)) !== null) last = match;
-  if (!last) return undefined;
-  const name = last[1]!;
-  if (!(name in mockedPackages)) return undefined;
-  return { name, root: url.slice(0, last.index + last[0].length) };
+  const marker = '/node_modules/';
+  const markerIndex = url.lastIndexOf(marker);
+  if (markerIndex === -1) return undefined;
+  const afterMarker = markerIndex + marker.length;
+  // The package name is the first path segment after the marker: a scoped
+  // name spans two (`@scope/name`).
+  const match = /^((?:@[^/]+\/)?[^/]+)\//.exec(url.slice(afterMarker));
+  if (!match) return undefined;
+  const name = match[1]!;
+  // `hasOwn`: a package named after an Object.prototype member (`constructor`,
+  // `toString`, …) must not read as a mocked package.
+  if (!Object.hasOwn(mockedPackages, name)) return undefined;
+  return { name, root: url.slice(0, afterMarker + match[0].length) };
 }
 
 /**

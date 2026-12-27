@@ -87,6 +87,31 @@ const otherPackageDir = installPackage('other-prompt-package', {
   'index.js': `export default function otherPrompt() { return 'not mocked'; }\n`,
 });
 
+// A dependency can carry its own copy of a prompt package (a diverging
+// version): the inner `node_modules` is the package the file belongs to.
+const outerPackageDir = installPackage('outer-package', {
+  'index.js': `export const outer = 'outer';\n`,
+  'node_modules/@inquirer/input/package.json': JSON.stringify({
+    name: '@inquirer/input',
+    version: '0.0.1',
+    type: 'module',
+    exports: { '.': './index.js' },
+  }),
+  'node_modules/@inquirer/input/index.js': `
+export default function nestedPrompt(config, context) {
+  context.output.write('? ' + config.message);
+  return new Promise((resolve) => {
+    context.input.once('data', (chunk) => resolve(String(chunk).trim()));
+  });
+}
+`,
+});
+
+// Named after an Object.prototype member: only the mocked packages may match.
+const constructorNamedDir = installPackage('constructor', {
+  'index.js': `export default function notAPrompt() { return 'not mocked'; }\n`,
+});
+
 /** Import a fixture module natively; the caller types the result. */
 async function importFixture(url: string): Promise<unknown> {
   const loaded: unknown = await import(url);
@@ -170,6 +195,29 @@ describe('vitest adapter: prompts imported from installed packages', () => {
 
     expect(String(other.default)).toContain('function otherPrompt');
     expect(other.default()).toBe('not mocked');
+  });
+
+  it('wraps a prompt package nested in another package node_modules', async () => {
+    const nested = (await importFixture(
+      fileUrl(
+        path.join(outerPackageDir, 'node_modules', '@inquirer', 'input', 'index.js'),
+      ),
+    )) as { default: Prompt<string, { message: string }> };
+
+    const answer = nested.default({ message: 'Nested name' });
+    expect(screen.getScreen()).toContain('Nested name');
+    screen.type('ada\n');
+
+    await expect(answer).resolves.toBe('ada');
+  });
+
+  it('leaves a package named after an Object.prototype member untouched', async () => {
+    const named = (await importFixture(entry(constructorNamedDir))) as {
+      default: () => string;
+    };
+
+    expect(String(named.default)).toContain('function notAPrompt');
+    expect(named.default()).toBe('not mocked');
   });
 
   it('keeps package manifests importable', async () => {
