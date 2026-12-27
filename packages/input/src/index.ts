@@ -107,10 +107,8 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setValue(defaultValue);
         setError(undefined);
       } else if (rl.line !== value) {
-        // Tab into a non-empty value (or without a default) is a no-op; strip
-        // the tab character readline added to its line.
-        rl.clearLine(0);
-        rl.write(value);
+        // Undo just the tab readline inserted, keeping the cursor in place.
+        rl.write('', { name: 'backspace' });
       }
     } else {
       setValue(rl.line);
@@ -141,10 +139,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
     defaultStr = theme.style.defaultAnswer(defaultValue);
   }
 
-  let error = '';
-  if (errorMsg) {
-    error = theme.style.error(errorMsg);
-  }
+  const error = errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '';
 
   return [
     theme.style.statusLine({

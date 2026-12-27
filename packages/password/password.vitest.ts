@@ -146,6 +146,24 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('12345678');
   });
 
+  it('clears the error when the same answer is accepted on resubmit', async () => {
+    let validations = 0;
+    const { answer, events, getScreen, nextRender } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      validate: () => ++validations > 1 || 'Server is not reachable',
+    });
+
+    events.type('1234');
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Server is not reachable');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('1234');
+    expect(getScreen()).toBe('✔ Enter your password ****');
+  });
+
   it('disables reveal and its help line with toggleMask false (mask: true)', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',

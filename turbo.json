@@ -152,6 +152,25 @@
         "!**/.turbo/**"
       ],
       "outputs": []
+    },
+    "//#e2e:vitest": {
+      "dependsOn": [
+        "inquirer#tsc",
+        "@inquirer/i18n#tsc",
+        "@inquirer/testing#tsc",
+        "isolate-monorepo-package#tsc"
+      ],
+      "inputs": [
+        "package.json",
+        ".yarnrc.yml",
+        "integration/vitest/**",
+        "tools/tsconfig/**",
+        "tools/isolate-monorepo-package/**",
+        "!**/dist/**",
+        "!**/node_modules/**",
+        "!**/.turbo/**"
+      ],
+      "outputs": []
     }
   }
 }
