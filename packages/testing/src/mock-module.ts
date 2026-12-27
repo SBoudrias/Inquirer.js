@@ -22,7 +22,7 @@ type EditorSpies = {
  * re-exports other members (like `Separator`) that must pass through
  * unmodified.
  */
-const mockedPromptNames = [
+export const mockedPromptNames: string[] = [
   'input',
   'select',
   'confirm',
