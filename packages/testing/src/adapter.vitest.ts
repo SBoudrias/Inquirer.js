@@ -79,6 +79,14 @@ describe('vitest adapter (public API)', () => {
     expect(await answer).toBe('yes');
   });
 
+  it('wraps a prompt only once', () => {
+    // The same prompt can reach the screen through both the vi.mock()
+    // registry and the Node module hooks of installed packages; a second
+    // wrap must be a no-op, not a second output stream.
+    const wrapped = wrapPrompt(yesNoPrompt);
+    expect(wrapPrompt(wrapped)).toBe(wrapped);
+  });
+
   it('drives the full fixture CLI flow', async () => {
     const result = main();
 

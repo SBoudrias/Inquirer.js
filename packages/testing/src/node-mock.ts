@@ -104,12 +104,16 @@ function virtualModuleSource(pkg: string, realUrl: string): string {
   const kind = mockedPackages[pkg];
 
   if (kind === 'barrel') {
-    const imports = mockedPromptNames.map((name) => `${name} as _${name}`).join(', ');
+    // Imported as a namespace: a `@inquirer/prompts` older than one of the
+    // prompt packages this adapter knows about must not fail to link.
     const exports = mockedPromptNames
-      .map((name) => `export const ${name} = ${harness}.wrapPrompt(_${name});`)
+      .map(
+        (name) =>
+          `export const ${name} = actual.${name} && ${harness}.wrapPrompt(actual.${name});`,
+      )
       .join('\n');
     return [
-      `import { ${imports} } from ${specifier};`,
+      `import * as actual from ${specifier};`,
       `export * from ${specifier};`,
       exports,
     ].join('\n');
