@@ -111,6 +111,40 @@ describe('search prompt', () => {
     },
   );
 
+  it('keeps the pending query on up arrow when readline has history', async () => {
+    const pending = Promise.withResolvers<Array<string>>();
+    const source = vi.fn((term: string | undefined) =>
+      term === 'Ol' || term === 'Oli' ? pending.promise : [],
+    );
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      source,
+    });
+
+    // Seed readline history with an earlier enter on an empty-result query.
+    events.type('Old');
+    await nextRender();
+    events.keypress('enter');
+
+    // Edit the query so a new search is pending, then press Up before it settles.
+    events.keypress('backspace');
+    await nextRender();
+    const callsBefore = source.mock.calls.length;
+    events.keypress('up');
+
+    expect(getScreen().split('\n')[0]?.trimEnd()).toBe('? Select a province Ol');
+    expect(source).toHaveBeenCalledTimes(callsBefore);
+
+    // Typing continues editing the pending query instead of the recalled history.
+    events.type('i');
+    expect(source).toHaveBeenLastCalledWith('Oli', expect.anything());
+
+    pending.resolve(['Oliver']);
+    await nextRender();
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Oliver');
+  });
+
   // Surface the prompt status in the message text: the default theme only
   // distinguishes `loading` through the spinner prefix (delayed 300ms), while
   // these tests assert the status painted at the moment a keystroke-triggered

@@ -250,15 +250,16 @@ export default createPrompt(
           replaceLine(completion);
           dispatch({ type: 'input', term: completion });
         }
-      } else if (status !== 'loading' && (isUpKey(key) || isDownKey(key))) {
+      } else if (isUpKey(key) || isDownKey(key)) {
         if (rl.line !== searchTerm) {
-          rl.clearLine(0);
-          rl.write(searchTerm);
+          replaceLine(searchTerm);
         }
-        const target = isUpKey(key) ? active?.prev() : active?.next();
-        if (target && target !== active) {
-          target.setActive();
-          dispatch({ type: 'navigate' });
+        if (status !== 'loading') {
+          const target = isUpKey(key) ? active?.prev() : active?.next();
+          if (target && target !== active) {
+            target.setActive();
+            dispatch({ type: 'navigate' });
+          }
         }
       } else {
         dispatch({ type: 'input', term: rl.line });
