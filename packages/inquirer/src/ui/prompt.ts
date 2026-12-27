@@ -196,10 +196,6 @@ class TTYError extends Error {
   isTtyError = true;
 }
 
-function abortError(signal: AbortSignal): AbortPromptError | undefined {
-  return signal.aborted ? new AbortPromptError({ cause: signal.reason }) : undefined;
-}
-
 function setupReadlineOptions(opt: StreamOptions) {
   // Inquirer 8.x:
   // opt.skipTTYChecks = opt.skipTTYChecks === undefined ? opt.input !== undefined : opt.skipTTYChecks;
@@ -286,15 +282,14 @@ export default class PromptsRunner<A extends Answers> {
     this.answers = typeof answers === 'object' ? { ...answers } : {};
 
     try {
-      let abort: AbortPromptError | undefined;
       for await (const question of this.getQuestions(questions, signal)) {
-        abort = abortError(signal);
-        if (abort) break;
+        if (signal.aborted) break;
 
         const shouldRun = await this.shouldRun(question);
-        // A `when` getter can await, and the abort can land while it runs.
-        abort = abortError(signal);
-        if (abort) break;
+        // A `when` getter can await, and the abort can land while it runs, which
+        // TypeScript cannot see: it narrowed `aborted` to false at the check above.
+        // oxlint-disable-next-line typescript/no-unnecessary-condition
+        if (signal.aborted) break;
 
         if (!shouldRun) continue;
 
@@ -303,8 +298,8 @@ export default class PromptsRunner<A extends Answers> {
         processController.next(answer);
       }
 
-      if (abort) {
-        throw abort;
+      if (signal.aborted) {
+        throw new AbortPromptError({ cause: signal.reason });
       }
 
       processController.complete();
