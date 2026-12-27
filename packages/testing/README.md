@@ -165,6 +165,23 @@ describe('my CLI', () => {
 });
 ```
 
+By default, Vitest loads the packages in `node_modules` directly through Node, and its mocks don't reach the imports made inside them. Prompts called from inside an installed package, like `inquirer` or `@inquirer/i18n`, then render to the real terminal instead of `screen`, and the test waits for an answer that never comes. The editor prompt is affected too: `@inquirer/editor` imports the external editor itself, so the real editor gets launched. Have Vitest process the Inquirer packages with `server.deps.inline`, so the mocks apply inside them too:
+
+```ts
+// vitest.config.ts
+import { defineConfig } from 'vitest/config';
+
+export default defineConfig({
+  test: {
+    server: {
+      deps: {
+        inline: ['inquirer', '@inquirer/prompts', '@inquirer/editor', '@inquirer/i18n'],
+      },
+    },
+  },
+});
+```
+
 ### Jest
 
 ```ts
@@ -235,6 +252,7 @@ jest.mock('@my-company/custom-prompt', () => {
 1. **Import order matters**: Import `@inquirer/testing/vitest` or `@inquirer/testing/jest` BEFORE importing modules that use Inquirer prompts
 2. **Editor prompt**: The external editor is mocked — `screen.type()` buffers text, and `screen.keypress('enter')` submits it (same pattern as other prompts). Works with both `waitForUserInput: true` and `false`
 3. **Sequential prompts**: Multiple prompts are supported, but they must run sequentially (not concurrently)
+4. **Yarn Plug'n'Play**: The adapters can only mock the packages your project depends on directly. Add `@inquirer/prompts` to your dev dependencies when your prompts come through `inquirer` or `@inquirer/i18n`, and `@inquirer/external-editor` when you use the editor prompt
 
 ### E2E Testing Example
 
