@@ -80,7 +80,7 @@ export default createPrompt(
       validateNumber(config.default, { min, max, step }) === true
         ? config.default?.toString()
         : undefined;
-    const [defaultValue = '', setDefaultValue] = useState<string>(validDefault);
+    const [defaultValue, setDefaultValue] = useState<string>(validDefault ?? '');
     const [errorMsg, setError] = useState<string>();
 
     const prefix = usePrefix({ status, theme });
@@ -133,10 +133,13 @@ export default createPrompt(
           setStatus('idle');
         }
       } else if (isBackspaceKey(key) && !value) {
-        setDefaultValue(undefined);
+        if (defaultValue !== '') {
+          setDefaultValue('');
+          setError(undefined);
+        }
       } else if (isTabKey(key)) {
         if (!value && defaultValue !== '') {
-          setDefaultValue(undefined);
+          setDefaultValue('');
           rl.clearLine(0); // Remove the tab character.
           rl.write(defaultValue);
           setValue(defaultValue);

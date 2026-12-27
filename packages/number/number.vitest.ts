@@ -479,6 +479,39 @@ describe('number prompt', () => {
     await expect(answer).resolves.toEqual(808);
   });
 
+  it('clears the error when backspace removes the default', async () => {
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      default: 80,
+      validate: (value: number | undefined) => value !== 80 || 'Port already in use',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Port already in use');
+
+    events.keypress('backspace');
+    expect(getScreen()).toBe('? Which port');
+
+    events.type('808');
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(808);
+  });
+
+  it('keeps the validation error when backspace has no default to remove', async () => {
+    const { events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      required: true,
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('You must provide a valid numeric value');
+
+    events.keypress('backspace');
+    expect(getScreen()).toContain('You must provide a valid numeric value');
+  });
+
   it('keeps the cursor in place when tab is ignored mid-answer', async () => {
     const { answer, events } = await render(number, { message: 'What is your age' });
 

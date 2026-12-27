@@ -94,7 +94,10 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setStatus('idle');
       }
     } else if (isBackspaceKey(key) && !value) {
-      setDefaultValue('');
+      if (defaultValue !== '') {
+        setDefaultValue('');
+        setError(undefined);
+      }
     } else if (isTabKey(key)) {
       if (!value && defaultValue !== '') {
         setDefaultValue('');
