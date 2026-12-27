@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
-import { askLegacyName } from '../src/cli-legacy.mjs';
+import { askLegacyName } from '@inquirer/consumer-fixture/legacy';
 
 // The legacy `inquirer` package resolves `@inquirer/prompts` inside its own
 // installed files.

@@ -768,6 +768,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@inquirer/consumer-fixture@workspace:*, @inquirer/consumer-fixture@workspace:integration/fixtures":
+  version: 0.0.0-use.local
+  resolution: "@inquirer/consumer-fixture@workspace:integration/fixtures"
+  dependencies:
+    "@inquirer/i18n": "workspace:*"
+    "@inquirer/prompts": "workspace:*"
+    inquirer: "workspace:*"
+  languageName: unknown
+  linkType: soft
+
 "@inquirer/core@npm:^12.1.2":
   version: 12.1.2
   resolution: "@inquirer/core@npm:12.1.2"
@@ -985,6 +995,22 @@ __metadata:
   peerDependenciesMeta:
     "@types/node":
       optional: true
+  languageName: unknown
+  linkType: soft
+
+"@inquirer/jest-integration-tests@workspace:integration/jest":
+  version: 0.0.0-use.local
+  resolution: "@inquirer/jest-integration-tests@workspace:integration/jest"
+  dependencies:
+    "@inquirer/consumer-fixture": "workspace:*"
+    "@inquirer/i18n": "workspace:*"
+    "@inquirer/prompts": "workspace:*"
+    "@inquirer/testing": "workspace:*"
+    "@jest/globals": "npm:^30.5.2"
+    "@swc/core": "npm:^1.16.20"
+    "@swc/jest": "npm:^0.2.39"
+    inquirer: "workspace:*"
+    jest: "npm:^30.5.2"
   languageName: unknown
   linkType: soft
 
@@ -1246,6 +1272,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/vitest-integration-tests@workspace:integration/vitest"
   dependencies:
+    "@inquirer/consumer-fixture": "workspace:*"
     "@inquirer/i18n": "workspace:*"
     "@inquirer/prompts": "workspace:*"
     "@inquirer/testing": "workspace:*"
@@ -1451,7 +1478,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jest/globals@npm:30.5.2":
+"@jest/globals@npm:30.5.2, @jest/globals@npm:^30.5.2":
   version: 30.5.2
   resolution: "@jest/globals@npm:30.5.2"
   dependencies:
