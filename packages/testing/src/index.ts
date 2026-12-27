@@ -8,6 +8,9 @@ import { BufferedStream } from './buffered-stream.ts';
 import { withEditableTerminal } from './with-editable-terminal.ts';
 import { interpretTerminalOutput } from './terminal.ts';
 import { keypressSequence } from './key-sequences.ts';
+import { trackPromptAnswer } from './prompts-settled.ts';
+
+export { assertPromptsSettled } from './prompts-settled.ts';
 
 export async function render<Value, const Config>(
   prompt: Prompt<Value, Config>,
@@ -37,6 +40,7 @@ export async function render<Value, const Config>(
   const answer = withEditableTerminal(() =>
     prompt(config, { ...options, input, output }),
   );
+  trackPromptAnswer(answer);
 
   // The first render is synchronous. If our BufferedStream received a write, we're ready.
   if (output.writeCount === 0) {

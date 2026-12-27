@@ -99,6 +99,23 @@ describe('input prompt', () => {
   - `type(text: string)` - Type text into the prompt
 - `getFullOutput` (`() => Promise<string>`) - Returns the full output interpreted through a virtual terminal, resolving ANSI escape sequences into the actual screen state
 
+### Settle every prompt your test renders
+
+A prompt is settled once its `answer` resolved (the prompt was accepted) or was rejected through an `AbortController` signal, and the test awaited it. A prompt left pending is rejected later, when the test worker exits, and the runner reports it as an unhandled error with no test to blame.
+
+`render()` records each `answer` it creates. Calling `assertPromptsSettled()` in `afterEach` throws for the ones a test left pending, so the failure lands on that test:
+
+```ts
+import { afterEach } from 'vitest';
+import { assertPromptsSettled } from '@inquirer/testing';
+
+afterEach(() => {
+  assertPromptsSettled();
+});
+```
+
+It is opt-in: nothing fails unless you call it. The tracked answers that settled are dropped as you go, so a suite that never calls it holds nothing.
+
 ### Async actions and `nextRender()`
 
 When a keypress triggers an asynchronous action (such as input validation), the screen won't update synchronously. Use `nextRender()` to wait for the prompt to settle before reading the screen:
