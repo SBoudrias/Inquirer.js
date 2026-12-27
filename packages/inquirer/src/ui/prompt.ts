@@ -281,9 +281,18 @@ export default class PromptsRunner<A extends Answers> {
     // Keep global reference to the answers
     this.answers = typeof answers === 'object' ? { ...answers } : {};
 
+    const throwIfAborted = () => {
+      if (signal.aborted) {
+        throw new AbortPromptError({ cause: signal.reason });
+      }
+    };
+
     try {
       for await (const question of this.getQuestions(questions, signal)) {
-        if (await this.shouldRun(question)) {
+        throwIfAborted();
+        const shouldRun = await this.shouldRun(question);
+        throwIfAborted();
+        if (shouldRun) {
           const answer = await this.fetchAnswer(question, signal);
           _.set(this.answers, answer.name, answer.answer);
           processController.next(answer);
