@@ -115,11 +115,17 @@ function getSelectedChoice<Value>(
   let selectedChoice: NormalizedChoice<Value> | undefined;
   const navigableChoices = choices.filter(isNavigableChoice);
 
-  // First, try to match by custom key (exact match, then ignoring surrounding whitespace)
+  // Keep the first trimmed match as a fallback: a later key may match exactly.
   const trimmedInput = input.trim();
-  selectedChoice = navigableChoices.find(
-    (choice) => choice.key === input || choice.key === trimmedInput,
-  );
+  for (const choice of navigableChoices) {
+    if (choice.key === input) {
+      selectedChoice = choice;
+      break;
+    }
+    if (!selectedChoice && choice.key === trimmedInput) {
+      selectedChoice = choice;
+    }
+  }
 
   // If no custom key match and input is numeric, try 1-based index
   if (!selectedChoice && numberRegex.test(trimmedInput)) {
