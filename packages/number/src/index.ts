@@ -133,7 +133,10 @@ export default createPrompt(
           setStatus('idle');
         }
       } else if (isBackspaceKey(key) && !value) {
-        setDefaultValue(undefined);
+        if (defaultValue !== '') {
+          setDefaultValue(undefined);
+          setError(undefined);
+        }
       } else if (isTabKey(key)) {
         if (!value && defaultValue !== '') {
           setDefaultValue(undefined);
