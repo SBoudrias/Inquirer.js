@@ -5,6 +5,10 @@ export default defineConfig({
     fsModuleCache: true,
     include: ['**/*.vitest.ts'],
     exclude: ['integration/**', ...defaultExclude],
+    // Every prompt a test renders through `render()` must be settled when the
+    // test ends; this repo turns the package's opt-in check on here (see
+    // vitest.setup.ts).
+    setupFiles: ['./vitest.setup.ts'],
     // Affected-test selection (CI: `vitest --changed`) resolves tests through
     // the import graph. Files that change how modules resolve or compile are
     // invisible to that graph — a workspace package.json (dependency or
