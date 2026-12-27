@@ -291,11 +291,12 @@ export default class PromptsRunner<A extends Answers> {
         abort = abortError(signal);
         if (abort) break;
 
-        if (!(await this.shouldRun(question))) continue;
-
+        const shouldRun = await this.shouldRun(question);
         // A `when` getter can await, and the abort can land while it runs.
         abort = abortError(signal);
         if (abort) break;
+
+        if (!shouldRun) continue;
 
         const answer = await this.fetchAnswer(question, signal);
         _.set(this.answers, answer.name, answer.answer);

@@ -446,6 +446,24 @@ describe('promptModule(...)', () => {
       expect(message).not.toHaveBeenCalled();
     });
 
+    it('rejects when a cancelled asynchronous when resolves false', async () => {
+      const controller = new AbortController();
+      const localPrompt = createTestPromptModule({ signal: controller.signal });
+
+      await expect(
+        localPrompt({
+          type: 'stub',
+          name: 'q1',
+          message: 'message',
+          async when() {
+            await Promise.resolve();
+            controller.abort('cancelled');
+            return false;
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'AbortPromptError', cause: 'cancelled' });
+    });
+
     it('does not subscribe to Observable questions when already aborted', async () => {
       const localPrompt = createTestPromptModule({ signal: AbortSignal.abort() });
       const questions = new Subject<Question>();
