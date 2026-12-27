@@ -1,4 +1,5 @@
 /// <reference types="node" />
+import type { Key } from 'node:readline';
 import type { Duplex } from 'node:stream';
 /**
  * `InquirerReadline` is a re-implementation of `readline.Interface` from Node.js.
@@ -14,7 +15,7 @@ export type InquirerReadline = {
   getCursorPos: () => { rows: number; cols: number };
   setPrompt: (prompt: string) => void;
   line: string;
-  write: (data: string) => void;
+  write: (data: string, key?: Key) => void;
   on: (event: string, listener: (...args: unknown[]) => void) => void;
   removeListener: (event: string, listener: (...args: unknown[]) => void) => void;
   pause: () => void;

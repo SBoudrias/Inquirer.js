@@ -872,6 +872,48 @@ describe('search prompt', () => {
     await expect(answer).resolves.toBe('Spain');
   });
 
+  it('keeps the cursor in place on tab when there is nothing to complete', async () => {
+    const abortController = new AbortController();
+    const { answer, events, getScreen, nextRender } = await render(
+      search,
+      { message: 'Select a country', source: () => [] },
+      { signal: abortController.signal },
+    );
+
+    events.type('Mke');
+    await nextRender();
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('tab');
+    events.type('i');
+    await nextRender();
+    expect(getScreen()).toContain('? Select a country Mike');
+
+    abortController.abort();
+    await expect(answer).rejects.toThrow();
+  });
+
+  it('keeps the cursor in place on tab while the search is pending', async () => {
+    const { promise, resolve } = Promise.withResolvers<Array<string>>();
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a country',
+      source: (term: string | undefined) => (term ? promise : []),
+    });
+
+    events.type('Mke');
+    await nextRender();
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('tab');
+    events.type('i');
+    expect(getScreen()).toContain('? Select a country Mike');
+
+    resolve(['Mike']);
+    await nextRender();
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Mike');
+  });
+
   it('Autocomplete when pressing enter fail validation', async () => {
     const FOLDERS = ['src', 'dist'];
     const FILES = ['src/index.mts', 'dist/index.js'];
