@@ -55,11 +55,12 @@
   "scripts": {
     "demo": "node --watch-path=packages/ packages/demo/src/index.ts",
     "dev": "turbo watch tsc",
-    "e2e": "turbo run e2e:demo-yarn e2e:demo-npm e2e:esm e2e:cjs",
+    "e2e": "turbo run e2e:demo-yarn e2e:demo-npm e2e:esm e2e:cjs e2e:vitest",
     "e2e:cjs": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/cjs-integration-tests yarn test",
     "e2e:demo-npm": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/demo npm tsc",
     "e2e:demo-yarn": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/demo yarn tsc",
     "e2e:esm": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/esm-integration-tests yarn test",
+    "e2e:vitest": "node ./tools/isolate-monorepo-package/src/e2e.ts @inquirer/vitest-integration-tests yarn test",
     "lint": "turbo run lint:oxlint lint:oxfmt lint:package lint:setup lint:jscpd",
     "lint:jscpd": "jscpd",
     "lint:oxfmt": "oxfmt --check .",
