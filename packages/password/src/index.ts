@@ -56,7 +56,6 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       setStatus('loading');
       const isValid = await validate(answer);
       if (isValid === true) {
-        setError(undefined);
         setValue(answer);
         setStatus('done');
         done(answer);
