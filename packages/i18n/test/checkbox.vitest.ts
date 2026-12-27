@@ -40,7 +40,7 @@ describe('checkbox (zh)', () => {
       choices: [...choices, { name: '选项四', value: '4', disabled: true }],
     });
     screen.keypress('4');
-    expect(screen.getScreen()).toContain('该选项已被禁用，无法切换。');
+    expect(screen.getScreen()).toContain('该选项已被禁用，无法选择。');
 
     screen.keypress('1');
     expect(screen.getScreen()).not.toContain('该选项已被禁用');

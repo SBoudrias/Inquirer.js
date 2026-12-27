@@ -17,7 +17,7 @@ export const locale: Locale = {
     helpSubmit: 'soumettre',
     helpAll: 'tout',
     helpInvert: 'inverser',
-    disabledError: 'Cette option est désactivée et ne peut pas être cochée ou décochée.',
+    disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
   },
   search: {
     helpNavigate: 'naviguer',
