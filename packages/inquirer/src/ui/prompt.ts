@@ -283,11 +283,23 @@ export default class PromptsRunner<A extends Answers> {
 
     try {
       for await (const question of this.getQuestions(questions, signal)) {
-        if (await this.shouldRun(question)) {
-          const answer = await this.fetchAnswer(question, signal);
-          _.set(this.answers, answer.name, answer.answer);
-          processController.next(answer);
-        }
+        if (signal.aborted) break;
+
+        const shouldRun = await this.shouldRun(question);
+        // A `when` getter can await, and the abort can land while it runs, which
+        // TypeScript cannot see: it narrowed `aborted` to false at the check above.
+        // oxlint-disable-next-line typescript/no-unnecessary-condition
+        if (signal.aborted) break;
+
+        if (!shouldRun) continue;
+
+        const answer = await this.fetchAnswer(question, signal);
+        _.set(this.answers, answer.name, answer.answer);
+        processController.next(answer);
+      }
+
+      if (signal.aborted) {
+        throw new AbortPromptError({ cause: signal.reason });
       }
 
       processController.complete();
