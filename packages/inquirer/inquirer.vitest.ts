@@ -834,6 +834,70 @@ describe('promptModule(...)', () => {
     expect(goesInDefault).toEqual(true);
   });
 
+  it('should not select an undefined choice when `default` is omitted in select', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'select',
+        name: 'env',
+        message: 'Target environment',
+        choices: [
+          { name: 'Production', value: 'prod' },
+          { name: 'None', value: undefined },
+        ],
+      },
+    ]);
+
+    await screen.next();
+    expect(screen.getScreen()).toContain('❯ Production');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ env: 'prod' });
+  });
+
+  it('should not select an undefined choice when `default` is omitted in search', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'search',
+        name: 'env',
+        message: 'Target environment',
+        source: () => [
+          { name: 'Production', value: 'prod' },
+          { name: 'None', value: undefined },
+        ],
+      },
+    ]);
+
+    await screen.next();
+    expect(screen.getScreen()).toContain('❯ Production');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ env: 'prod' });
+  });
+
+  it('should preserve an explicit `default: undefined` in select', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'select',
+        name: 'env',
+        message: 'Target environment',
+        default: undefined,
+        choices: [
+          { name: 'Production', value: 'prod' },
+          { name: 'None', value: undefined },
+        ],
+      },
+    ]);
+
+    await screen.next();
+    expect(screen.getScreen()).toContain('❯ None');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ env: undefined });
+  });
+
   it('should pass previous answers to the prompt constructor', async () => {
     class Stub2Prompt {
       constructor(
