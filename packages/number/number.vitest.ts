@@ -479,6 +479,18 @@ describe('number prompt', () => {
     await expect(answer).resolves.toEqual(808);
   });
 
+  it('keeps the cursor in place when tab is ignored mid-answer', async () => {
+    const { answer, events } = await render(number, { message: 'What is your age' });
+
+    events.type('13');
+    events.keypress('left');
+    events.keypress('tab');
+    events.type('2');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toBe(123);
+  });
+
   it('clears the error when the same answer is accepted on resubmit', async () => {
     let validations = 0;
     const { answer, events, getScreen, nextRender } = await render(number, {

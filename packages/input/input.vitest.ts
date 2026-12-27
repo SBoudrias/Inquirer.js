@@ -554,6 +554,19 @@ describe('input prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ What is your name Mikey"`);
   });
 
+  it('keeps the cursor in place when tab is ignored mid-answer', async () => {
+    const { answer, events } = await render(input, { message: 'What is your name' });
+
+    events.type('Mke');
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('tab');
+    events.type('i');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toBe('Mike');
+  });
+
   it('ignores tab when the input already has a value', async () => {
     const { answer, events, getScreen } = await render(input, {
       message: 'What is your name',

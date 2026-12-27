@@ -189,19 +189,17 @@ export default createPrompt(
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         setError(undefined);
 
-        // An arrow pick rewrites the displayed key while readline's line was
-        // cleared by the clearLine below; write the shown key back so the
-        // next keystroke edits it instead of replacing it.
-        const lineHadInput = rl.line !== '';
-        rl.clearLine(0);
-
+        // Look the new key up first: readline's line is only rewritten when
+        // the key changes. Clearing it for the same text (an arrow stopped at
+        // the edge, a repeated key) would move the cursor to the end of the
+        // typed input.
+        let nextKey;
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
           const firstChoice = isDownKey(key, keybindings)
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
-          setValue(firstChoice.key);
-          rl.write(firstChoice.key);
+          nextKey = firstChoice.key;
         } else if (
           loop ||
           (isUpKey(key, keybindings) && active !== bounds.first) ||
@@ -214,12 +212,20 @@ export default createPrompt(
             next = (next + offset + choices.length) % choices.length;
             nextChoice = choices[next];
           } while (!isNavigableChoice(nextChoice));
-          setValue(nextChoice.key);
-          rl.write(nextChoice.key);
-        } else if (lineHadInput) {
-          // Stopped at the edge: the typed input stays displayed, so restore
-          // the line the clearLine above emptied.
-          rl.write(value);
+          nextKey = nextChoice.key;
+        }
+
+        const target = nextKey ?? value;
+        if (nextKey !== undefined) {
+          setValue(nextKey);
+        }
+        // Write the shown key back so the next keystroke edits it instead of
+        // replacing it. Readline can also change its own line on an arrow
+        // (history recall, vim/emacs bindings): rewrite it to the shown key
+        // when it drifted. When it didn't, leave the line and the cursor alone.
+        if (rl.line !== target) {
+          rl.clearLine(0);
+          rl.write(target);
         }
       } else {
         setValue(rl.line);

@@ -1038,6 +1038,47 @@ describe('rawlist prompt', () => {
       await expect(answer).resolves.toBe(row.answer);
     });
 
+    it('keeps the cursor when an arrow stops at the edge', async () => {
+      const { events, getScreen } = await render(rawlist, {
+        message: 'Select a letter',
+        loop: false,
+        choices: [
+          { key: 'a', name: 'Alpha', value: 'alpha' },
+          { key: 'b', name: 'Beta', value: 'beta' },
+        ],
+      });
+      const promptLine = () => (getScreen().split('\n')[0] ?? '').trimEnd();
+
+      events.type('b');
+      events.keypress('left');
+      events.keypress('down');
+      events.type('a');
+
+      expect(promptLine()).toBe('? Select a letter ab');
+    });
+
+    it('restores the shown key when an arrow recalls readline history', async () => {
+      const { events, getScreen } = await render(rawlist, {
+        message: 'Select a letter',
+        loop: false,
+        choices: [
+          { key: 'a', name: 'Alpha', value: 'alpha' },
+          { key: 'b', name: 'Beta', value: 'beta' },
+        ],
+      });
+      const promptLine = () => (getScreen().split('\n')[0] ?? '').trimEnd();
+
+      // The rejected answer lands in readline's history; Up at the top edge
+      // recalls it into the line even though the shown key stays 'a'.
+      events.type('aa');
+      events.keypress('enter');
+      events.keypress('backspace');
+      events.keypress('up');
+      events.type('x');
+
+      expect(promptLine()).toBe('? Select a letter ax');
+    });
+
     it('after an arrow pick of a multi-character key', async () => {
       const { answer, events, getScreen } = await render(rawlist, {
         message: 'Select a letter',
