@@ -165,7 +165,7 @@ describe('my CLI', () => {
 });
 ```
 
-By default, Vitest loads the packages in `node_modules` directly through Node, and its mocks don't reach the imports made inside them. Prompts called from inside an installed package, like `inquirer` or `@inquirer/i18n`, then render to the real terminal instead of `screen`, and the test waits for an answer that never comes. The editor prompt is affected too: `@inquirer/editor` imports the external editor itself, so the real editor gets launched. Have Vitest process the Inquirer packages with `server.deps.inline`, so the mocks apply inside them too:
+By default, Vitest loads the packages in `node_modules` directly through Node, and its mocks don't reach the imports made inside them. Prompts called from inside an installed package, like `inquirer` or `@inquirer/i18n`, then render to the real terminal instead of `screen`, and the test hangs until it times out. The editor prompt is affected too: `@inquirer/editor` imports the external editor itself, so the real editor gets launched. Have Vitest process the Inquirer packages with `server.deps.inline`, so the mocks apply inside them too:
 
 ```ts
 // vitest.config.ts
@@ -181,6 +181,8 @@ export default defineConfig({
   },
 });
 ```
+
+Add any other `@inquirer/*` prompts your installed helper imports the same way.
 
 ### Jest
 
@@ -249,10 +251,10 @@ jest.mock('@my-company/custom-prompt', () => {
 
 ### Important Notes
 
-1. **Import order matters**: Import `@inquirer/testing/vitest` or `@inquirer/testing/jest` BEFORE importing modules that use Inquirer prompts
+1. **Import order matters**: Import `@inquirer/testing/vitest` or `@inquirer/testing/jest` BEFORE importing modules that use Inquirer prompts. When those prompts come from an installed package, also see the Vitest section above
 2. **Editor prompt**: The external editor is mocked — `screen.type()` buffers text, and `screen.keypress('enter')` submits it (same pattern as other prompts). Works with both `waitForUserInput: true` and `false`
 3. **Sequential prompts**: Multiple prompts are supported, but they must run sequentially (not concurrently)
-4. **Yarn Plug'n'Play**: The adapters can only mock the packages your project depends on directly. Add `@inquirer/prompts` to your dev dependencies when your prompts come through `inquirer` or `@inquirer/i18n`, and `@inquirer/external-editor` when you use the editor prompt
+4. **Yarn Plug'n'Play**: A project can only resolve the packages it depends on, so the adapters can only mock those. Add `@inquirer/prompts` to your dev dependencies when your prompts come through `inquirer` or `@inquirer/i18n`, and `@inquirer/external-editor` when you use the editor prompt
 
 ### E2E Testing Example
 
