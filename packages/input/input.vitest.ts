@@ -536,7 +536,7 @@ describe('input prompt', () => {
   });
 
   it('keeps the validation error when backspace has no default to remove', async () => {
-    const { events, getScreen, nextRender } = await render(input, {
+    const { answer, events, getScreen, nextRender } = await render(input, {
       message: 'What is your name',
       required: true,
     });
@@ -547,6 +547,10 @@ describe('input prompt', () => {
 
     events.keypress('backspace');
     expect(getScreen()).toContain('You must provide a value');
+
+    events.type('Mike');
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Mike');
   });
 
   it("handle editing the default option when prefill is set to 'tab'", async () => {
