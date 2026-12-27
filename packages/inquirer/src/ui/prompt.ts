@@ -196,6 +196,12 @@ class TTYError extends Error {
   isTtyError = true;
 }
 
+function throwIfAborted(signal: AbortSignal): void {
+  if (signal.aborted) {
+    throw new AbortPromptError({ cause: signal.reason });
+  }
+}
+
 function setupReadlineOptions(opt: StreamOptions) {
   // Inquirer 8.x:
   // opt.skipTTYChecks = opt.skipTTYChecks === undefined ? opt.input !== undefined : opt.skipTTYChecks;
@@ -281,17 +287,12 @@ export default class PromptsRunner<A extends Answers> {
     // Keep global reference to the answers
     this.answers = typeof answers === 'object' ? { ...answers } : {};
 
-    const throwIfAborted = () => {
-      if (signal.aborted) {
-        throw new AbortPromptError({ cause: signal.reason });
-      }
-    };
-
     try {
       for await (const question of this.getQuestions(questions, signal)) {
-        throwIfAborted();
+        throwIfAborted(signal);
         const shouldRun = await this.shouldRun(question);
-        throwIfAborted();
+        // A `when` getter can await, and the abort can land while it runs.
+        throwIfAborted(signal);
         if (shouldRun) {
           const answer = await this.fetchAnswer(question, signal);
           _.set(this.answers, answer.name, answer.answer);
