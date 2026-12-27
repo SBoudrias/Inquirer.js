@@ -1,7 +1,7 @@
 import { describe, expect, it } from '@jest/globals';
 // The adapter must be imported before the CLI, as documented.
 import { screen } from '@inquirer/testing/jest';
-import { askNameAndFlavor } from '../src/cli-i18n.mjs';
+import { askNameAndFlavor } from '@inquirer/consumer-fixture/i18n';
 
 // `@inquirer/i18n` is an installed package importing `@inquirer/prompts`
 // itself: the adapter's jest.doMock() registrations have to reach it through

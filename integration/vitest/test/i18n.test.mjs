@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 // The adapter must be imported before the CLI, as documented.
 import { screen } from '@inquirer/testing/vitest';
-import { askNameAndFlavor } from '../src/cli-i18n.mjs';
+import { askNameAndFlavor } from '@inquirer/consumer-fixture/i18n';
 
 // `@inquirer/i18n` is an installed package importing `@inquirer/prompts`
 // itself: the adapter has to reach it at the module boundary, or the prompts

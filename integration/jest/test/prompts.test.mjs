@@ -1,9 +1,9 @@
 import { describe, expect, it } from '@jest/globals';
 import { screen } from '@inquirer/testing/jest';
-import { askDirectName } from '../src/cli-prompts.mjs';
+import { askDirectName } from '@inquirer/consumer-fixture/prompts';
 
-// Baseline: the CLI imports the prompt package itself, so Jest's own module
-// registry already covers it through the adapter's jest.doMock() calls.
+// Baseline: the CLI imports the prompt package itself rather than reaching it
+// through another package — the direct shape, kept as the control case.
 describe('@inquirer/prompts consumer', () => {
   it('drives a prompt imported by the CLI itself', async () => {
     const answer = askDirectName();

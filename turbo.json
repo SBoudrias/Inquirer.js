@@ -163,6 +163,7 @@
       "inputs": [
         "package.json",
         ".yarnrc.yml",
+        "integration/fixtures/**",
         "integration/jest/**",
         "tools/tsconfig/**",
         "tools/isolate-monorepo-package/**",
@@ -182,6 +183,7 @@
       "inputs": [
         "package.json",
         ".yarnrc.yml",
+        "integration/fixtures/**",
         "integration/vitest/**",
         "tools/tsconfig/**",
         "tools/isolate-monorepo-package/**",

@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
-import { askDirectName } from '../src/cli-prompts.mjs';
+import { askDirectName } from '@inquirer/consumer-fixture/prompts';
 
-// Baseline: the CLI imports the prompt package itself, which Vitest inlines —
-// this already worked through the adapter's vi.mock() registry.
+// Baseline: the CLI imports the prompt package itself rather than reaching it
+// through another package — the direct shape, kept as the control case.
 describe('@inquirer/prompts consumer', () => {
   it('drives a prompt imported by the CLI itself', { timeout: 5000 }, async () => {
     const answer = askDirectName();

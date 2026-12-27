@@ -1,0 +1,22 @@
+{
+  "name": "@inquirer/consumer-fixture",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Consumer CLIs shared by the vitest and jest e2e fixtures",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./editor": "./src/cli-editor.mjs",
+    "./i18n": "./src/cli-i18n.mjs",
+    "./legacy": "./src/cli-legacy.mjs",
+    "./prompts": "./src/cli-prompts.mjs"
+  },
+  "dependencies": {
+    "@inquirer/i18n": "workspace:*",
+    "@inquirer/prompts": "workspace:*",
+    "inquirer": "workspace:*"
+  },
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  }
+}

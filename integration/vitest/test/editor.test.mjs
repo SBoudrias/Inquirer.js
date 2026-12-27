@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
-import { askPoem } from '../src/cli-editor.mjs';
+import { askPoem } from '@inquirer/consumer-fixture/editor';
 
 // If the installed `@inquirer/external-editor` were not mocked, the prompt
 // would spawn this script and answer with the text it writes to the temp file.

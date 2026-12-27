@@ -8,6 +8,7 @@
     "test": "vitest --run"
   },
   "devDependencies": {
+    "@inquirer/consumer-fixture": "workspace:*",
     "@inquirer/i18n": "workspace:*",
     "@inquirer/prompts": "workspace:*",
     "@inquirer/testing": "workspace:*",

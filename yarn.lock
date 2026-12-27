@@ -768,6 +768,16 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@inquirer/consumer-fixture@workspace:*, @inquirer/consumer-fixture@workspace:integration/fixtures":
+  version: 0.0.0-use.local
+  resolution: "@inquirer/consumer-fixture@workspace:integration/fixtures"
+  dependencies:
+    "@inquirer/i18n": "workspace:*"
+    "@inquirer/prompts": "workspace:*"
+    inquirer: "workspace:*"
+  languageName: unknown
+  linkType: soft
+
 "@inquirer/core@npm:^12.1.2":
   version: 12.1.2
   resolution: "@inquirer/core@npm:12.1.2"
@@ -992,6 +1002,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/jest-integration-tests@workspace:integration/jest"
   dependencies:
+    "@inquirer/consumer-fixture": "workspace:*"
     "@inquirer/i18n": "workspace:*"
     "@inquirer/prompts": "workspace:*"
     "@inquirer/testing": "workspace:*"
@@ -1261,6 +1272,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "@inquirer/vitest-integration-tests@workspace:integration/vitest"
   dependencies:
+    "@inquirer/consumer-fixture": "workspace:*"
     "@inquirer/i18n": "workspace:*"
     "@inquirer/prompts": "workspace:*"
     "@inquirer/testing": "workspace:*"

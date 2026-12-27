@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@jest/globals';
 import { screen } from '@inquirer/testing/jest';
-import { askLegacyName } from '../src/cli-legacy.mjs';
+import { askLegacyName } from '@inquirer/consumer-fixture/legacy';
 
 // The legacy `inquirer` package resolves `@inquirer/prompts` inside its own
 // installed files.
