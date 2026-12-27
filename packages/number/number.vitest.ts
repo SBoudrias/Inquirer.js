@@ -479,6 +479,41 @@ describe('number prompt', () => {
     await expect(answer).resolves.toEqual(808);
   });
 
+  it('clears the error when the same answer is accepted on resubmit', async () => {
+    let validations = 0;
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      validate: () => ++validations > 1 || 'Server is not reachable',
+    });
+
+    events.type('80');
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Server is not reachable');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(80);
+    expect(getScreen()).toBe('✔ Which port 80');
+  });
+
+  it('clears the error when the empty answer is accepted after dropping the default', async () => {
+    let validations = 0;
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      default: 80,
+      validate: () => ++validations > 1 || 'Port already in use',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Port already in use');
+
+    events.keypress('backspace');
+    events.keypress('enter');
+    await expect(answer).resolves.toBeUndefined();
+    expect(getScreen()).toBe('✔ Which port');
+  });
+
   it('ignores tab when the input already has a value', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'What is your age',
