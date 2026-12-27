@@ -163,10 +163,7 @@ export default createPrompt(
       defaultStr = theme.style.defaultAnswer(defaultValue);
     }
 
-    let error = '';
-    if (errorMsg) {
-      error = theme.style.error(errorMsg);
-    }
+    const error = errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '';
 
     return [
       theme.style.statusLine({
