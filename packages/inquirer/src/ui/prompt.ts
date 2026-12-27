@@ -196,10 +196,8 @@ class TTYError extends Error {
   isTtyError = true;
 }
 
-function throwIfAborted(signal: AbortSignal): void {
-  if (signal.aborted) {
-    throw new AbortPromptError({ cause: signal.reason });
-  }
+function abortError(signal: AbortSignal): AbortPromptError | undefined {
+  return signal.aborted ? new AbortPromptError({ cause: signal.reason }) : undefined;
 }
 
 function setupReadlineOptions(opt: StreamOptions) {
@@ -288,16 +286,24 @@ export default class PromptsRunner<A extends Answers> {
     this.answers = typeof answers === 'object' ? { ...answers } : {};
 
     try {
+      let abort: AbortPromptError | undefined;
       for await (const question of this.getQuestions(questions, signal)) {
-        throwIfAborted(signal);
-        const shouldRun = await this.shouldRun(question);
+        abort = abortError(signal);
+        if (abort) break;
+
+        if (!(await this.shouldRun(question))) continue;
+
         // A `when` getter can await, and the abort can land while it runs.
-        throwIfAborted(signal);
-        if (shouldRun) {
-          const answer = await this.fetchAnswer(question, signal);
-          _.set(this.answers, answer.name, answer.answer);
-          processController.next(answer);
-        }
+        abort = abortError(signal);
+        if (abort) break;
+
+        const answer = await this.fetchAnswer(question, signal);
+        _.set(this.answers, answer.name, answer.answer);
+        processController.next(answer);
+      }
+
+      if (abort) {
+        throw abort;
       }
 
       processController.complete();
