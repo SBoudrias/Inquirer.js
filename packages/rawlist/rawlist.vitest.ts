@@ -1002,6 +1002,25 @@ describe('rawlist prompt', () => {
       await expect(answer).resolves.toBe(row.answer);
     });
 
+    it('keeps the cursor when an arrow stops at the edge', async () => {
+      const { events, getScreen } = await render(rawlist, {
+        message: 'Select a letter',
+        loop: false,
+        choices: [
+          { key: 'a', name: 'Alpha', value: 'alpha' },
+          { key: 'b', name: 'Beta', value: 'beta' },
+        ],
+      });
+      const promptLine = () => (getScreen().split('\n')[0] ?? '').trimEnd();
+
+      events.type('b');
+      events.keypress('left');
+      events.keypress('down');
+      events.type('a');
+
+      expect(promptLine()).toBe('? Select a letter ab');
+    });
+
     it('after an arrow pick of a multi-character key', async () => {
       const { answer, events, getScreen } = await render(rawlist, {
         message: 'Select a letter',
