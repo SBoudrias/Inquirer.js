@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { inspect } from 'node:util';
 import { createPrompt } from '@inquirer/core';
 import input from '@inquirer/input';
@@ -118,5 +118,26 @@ describe('assertPromptsSettled()', () => {
     controller.abort();
     await expect(answer).rejects.toThrow();
     expect(() => assertPromptsSettled()).not.toThrow();
+  });
+
+  it('shares one list across module re-evaluations', async () => {
+    // What `vi.resetModules()` does to a test file: the module runs again, and
+    // the fresh copy must track into the list this file's copy reads —
+    // otherwise the answers it records would never be reported.
+    vi.resetModules();
+    const reEvaluated = await import('./prompts-settled.ts');
+
+    const controller = new AbortController();
+    const { answer } = await render(
+      waitingPrompt,
+      { message: 'Question?' },
+      { signal: controller.signal },
+    );
+
+    expect(reEvaluated.countTrackedAnswers()).toBe(1);
+    expect(() => reEvaluated.assertPromptsSettled()).toThrow(/left unsettled/);
+
+    controller.abort();
+    await expect(answer).rejects.toThrow();
   });
 });

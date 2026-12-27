@@ -1,16 +1,29 @@
 import { inspect } from 'node:util';
 
 // Answers of the prompts `render()` started, in the order they were created.
-// Anchored on globalThis so every evaluation of this module shares one list:
-// `vi.resetModules()` (a test file re-importing a prompt under a stubbed
-// environment) wipes the module registry, and without the anchor the
-// re-evaluation would give `render()` a second list while the `afterEach` hook
-// a suite registered (or the setup file it loaded) went on reading the first.
+// Anchored on globalThis under a `Symbol.for()` key, like the harness and the
+// wrapped-prompt marks this package sets: `vi.resetModules()` (a test file
+// re-importing a prompt under a stubbed environment) wipes the module registry,
+// so a list held in the module would leave `render()` and a registered
+// `afterEach` (or the setup file that registered it) on two lists. `Symbol.for`
+// resolves to the same key on every evaluation — a fresh `Symbol()` would not —
+// and the symbol key stays out of the way of a user's own globals.
+const pendingAnswersKey = Symbol.for('@inquirer/testing/pendingAnswers');
 const globalStore = globalThis as typeof globalThis & {
-  inquirerTestingPendingAnswers?: Promise<unknown>[];
+  [key: symbol]: unknown;
 };
-globalStore.inquirerTestingPendingAnswers ??= [];
-const pendingAnswers: Promise<unknown>[] = globalStore.inquirerTestingPendingAnswers;
+
+function isAnswerList(value: unknown): value is Promise<unknown>[] {
+  return Array.isArray(value);
+}
+
+// A previous evaluation of this module may have stored the list already: pick
+// it up rather than starting a second one.
+const sharedAnswers: unknown = globalStore[pendingAnswersKey];
+const pendingAnswers: Promise<unknown>[] = isAnswerList(sharedAnswers)
+  ? sharedAnswers
+  : [];
+globalStore[pendingAnswersKey] = pendingAnswers;
 
 // `util.inspect()` prints `<pending>` as the state of a promise that has not
 // settled, but the text around it varies. Node 22 still runs AsyncLocalStorage
