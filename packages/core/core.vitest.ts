@@ -405,13 +405,21 @@ describe('createPrompt()', () => {
       return `count: ${count}`;
     });
 
-    const { events, getScreen } = await render(prompt, { message: 'Question' });
+    const abortController = new AbortController();
+    const { answer, events, getScreen } = await render(
+      prompt,
+      { message: 'Question' },
+      { signal: abortController.signal },
+    );
     events.keypress('a');
     events.keypress('b');
     events.keypress('c');
 
     expect(handler.mock.calls).toEqual([['a'], ['b'], ['c']]);
     expect(getScreen()).toContain('count: 3');
+
+    abortController.abort();
+    await expect(answer).rejects.toThrow(AbortPromptError);
   });
 
   it('useKeypress: only re-render once on state changes', async () => {
