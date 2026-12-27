@@ -400,6 +400,52 @@ describe('promptModule(...)', () => {
       await expect(events.next()).rejects.toThrow(AbortPromptError);
     });
 
+    it.each(['array', 'completed Observable'] as const)(
+      'does not start the next question after cancellation (%s)',
+      async (source) => {
+        const controller = new AbortController();
+        const localPrompt = createTestPromptModule({ signal: controller.signal });
+        const when = vi.fn(() => false);
+        const questions: Question[] = [
+          { type: 'stub', name: 'q1', message: 'message' },
+          { type: 'stub', name: 'q2', message: 'message', when },
+        ];
+        const promise = localPrompt(source === 'array' ? questions : of(...questions));
+        const onError = vi.fn();
+        const onAnswer = vi.fn(() => controller.abort('cancelled'));
+        promise.ui.process.subscribe({ next: onAnswer, error: onError });
+
+        await expect(promise).rejects.toMatchObject({
+          name: 'AbortPromptError',
+          cause: 'cancelled',
+        });
+        expect(when).not.toHaveBeenCalled();
+        expect(onAnswer).toHaveBeenCalledExactlyOnceWith({ name: 'q1', answer: 'bar' });
+        expect(onError).toHaveBeenCalledOnce();
+        expect(onError).toHaveBeenCalledWith(expect.any(AbortPromptError));
+      },
+    );
+
+    it('does not prepare a question after cancellation during asynchronous when', async () => {
+      const controller = new AbortController();
+      const localPrompt = createTestPromptModule({ signal: controller.signal });
+      const message = vi.fn(() => 'message');
+
+      await expect(
+        localPrompt({
+          type: 'stub',
+          name: 'q1',
+          message,
+          async when() {
+            await Promise.resolve();
+            controller.abort('cancelled');
+            return true;
+          },
+        }),
+      ).rejects.toMatchObject({ name: 'AbortPromptError', cause: 'cancelled' });
+      expect(message).not.toHaveBeenCalled();
+    });
+
     it('does not subscribe to Observable questions when already aborted', async () => {
       const localPrompt = createTestPromptModule({ signal: AbortSignal.abort() });
       const questions = new Subject<Question>();
