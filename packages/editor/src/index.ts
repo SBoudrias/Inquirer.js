@@ -105,7 +105,6 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     try {
       const isValid = await validate(answer);
       if (isValid === true) {
-        setError(undefined);
         setStatus('done');
         done(answer);
       } else {

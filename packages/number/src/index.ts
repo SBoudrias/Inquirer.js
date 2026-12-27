@@ -119,7 +119,6 @@ export default createPrompt(
         }
 
         if (isValid === true) {
-          setError(undefined);
           setValue(String(answer ?? ''));
           setStatus('done');
           // oxlint-disable-next-line typescript/no-unsafe-type-assertion

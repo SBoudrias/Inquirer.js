@@ -77,7 +77,6 @@ export default createPrompt<string, InputConfig>((config, done) => {
 
       const isValid = await validate(answer);
       if (isValid === true) {
-        setError(undefined);
         setValue(answer);
         setStatus('done');
         done(answer);
