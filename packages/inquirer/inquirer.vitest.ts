@@ -1918,6 +1918,21 @@ describe('promptModule(...)', () => {
       expect(answers).toEqual({ extra: 'bar', foo: 'bar' });
     });
 
+    it('register prompt functions through the top-level helper', async () => {
+      inquirer.registerPrompt('stub', (question: QuestionMap['stub']) =>
+        Promise.resolve(question.answer ?? 'bar'),
+      );
+
+      try {
+        const answers = await inquirer.prompt([
+          { type: 'stub', name: 'q1', message: 'message', answer: 'foo' },
+        ]);
+        expect(answers).toEqual({ q1: 'foo' });
+      } finally {
+        inquirer.restoreDefaultPrompts();
+      }
+    });
+
     it('should not end the caller-provided output stream', async () => {
       const output = new stream.PassThrough();
       const localPromptModule = createTestPromptModule({ output });

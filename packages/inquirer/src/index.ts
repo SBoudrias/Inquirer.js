@@ -163,7 +163,7 @@ export function createPromptModule<
 const prompt = createPromptModule<Omit<QuestionMap, '__dummy'>>();
 
 // Expose helper functions on the top level for easiest usage by common users
-function registerPrompt(name: string, newPrompt: LegacyPromptConstructor) {
+function registerPrompt(name: string, newPrompt: LegacyPromptConstructor | PromptFn) {
   prompt.registerPrompt(name, newPrompt);
 }
 
