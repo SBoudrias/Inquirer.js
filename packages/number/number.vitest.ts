@@ -499,7 +499,7 @@ describe('number prompt', () => {
   });
 
   it('keeps the validation error when backspace has no default to remove', async () => {
-    const { events, getScreen, nextRender } = await render(number, {
+    const { answer, events, getScreen, nextRender } = await render(number, {
       message: 'Which port',
       required: true,
     });
@@ -510,6 +510,10 @@ describe('number prompt', () => {
 
     events.keypress('backspace');
     expect(getScreen()).toContain('You must provide a valid numeric value');
+
+    events.type('808');
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(808);
   });
 
   it('keeps the cursor in place when tab is ignored mid-answer', async () => {
