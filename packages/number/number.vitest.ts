@@ -496,6 +496,24 @@ describe('number prompt', () => {
     expect(getScreen()).toBe('✔ Which port 80');
   });
 
+  it('clears the error when the empty answer is accepted after dropping the default', async () => {
+    let validations = 0;
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      default: 80,
+      validate: () => ++validations > 1 || 'Port already in use',
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('Port already in use');
+
+    events.keypress('backspace');
+    events.keypress('enter');
+    await expect(answer).resolves.toBeUndefined();
+    expect(getScreen()).toBe('✔ Which port');
+  });
+
   it('ignores tab when the input already has a value', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'What is your age',
