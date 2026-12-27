@@ -133,6 +133,20 @@ export interface QuestionMap {
 type KeyValueOrAsyncGetterFunction<T, k extends string, A extends Answers> =
   T extends Record<string, any> ? MaybeAsyncValue<T[k], A> : never;
 
+// inquirer calls `validate` with the answers so far as a second argument:
+// prepareQuestion swaps in a wrapper that passes its own answers.
+type ValidateWithAnswers<Q, A extends Answers> = Q extends { validate?: infer Validate }
+  ? NonNullable<Validate> extends (value: infer Value) => infer Result
+    ? Omit<Q, 'validate'> & {
+        // Mapping over `Pick` keeps the prompt's `?` and `readonly` modifiers, so a
+        // required `validate` stays required; an explicit `undefined` is kept too.
+        [K in keyof Pick<Q, 'validate'>]:
+          | ((value: Value, answers: NoInfer<Partial<A>>) => Result)
+          | Extract<Validate, undefined>;
+      }
+    : Q
+  : Q;
+
 export type Question<A extends Answers = Answers, Type extends string = string> = {
   type?: Type | undefined;
   name: string;
@@ -155,7 +169,7 @@ type QuestionWithGetters<
   Q extends Record<string, any>,
   A extends Answers,
 > = DistributiveMerge<
-  Q,
+  ValidateWithAnswers<Q, A>,
   {
     type: Type;
     askAnswered?: boolean;
