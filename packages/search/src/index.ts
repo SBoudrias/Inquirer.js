@@ -284,11 +284,9 @@ export default createPrompt(
     }
 
     // Only the idle state carries a rejected choice's error.
-    const rejection = state.status === 'idle' ? state.error : undefined;
-
     let error;
-    if (rejection !== undefined) {
-      error = theme.style.error(rejection);
+    if (state.status === 'idle' && state.error !== undefined) {
+      error = theme.style.error(state.error);
     } else if (sourceMessage) {
       error = theme.style.error(sourceMessage);
     } else if (batch.length === 0 && searchTerm !== '' && status === 'idle') {
