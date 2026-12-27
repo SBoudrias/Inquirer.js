@@ -173,7 +173,10 @@ export default createPrompt(
       }
       if (status === 'loading' && isTabKey(key)) {
         // Undo just the tab readline inserted, keeping the cursor in place.
-        rl.write('', { name: 'backspace' });
+        // Shift+Tab (and other tab variants) insert nothing to undo.
+        if (rl.line !== searchTerm) {
+          rl.write('', { name: 'backspace' });
+        }
         return;
       }
       if (isEnterKey(key)) {
@@ -208,10 +211,13 @@ export default createPrompt(
         }
       } else if (isTabKey(key)) {
         const completion = active?.name;
-        if (completion === undefined) {
+        if (completion === undefined || completion === searchTerm) {
           // Nothing to complete: undo just the tab readline inserted, keeping
-          // the cursor in place.
-          rl.write('', { name: 'backspace' });
+          // the cursor in place. Shift+Tab (and other tab variants) insert
+          // nothing to undo.
+          if (rl.line !== searchTerm) {
+            rl.write('', { name: 'backspace' });
+          }
         } else {
           replaceLine(completion);
           updateSearchTerm(completion);

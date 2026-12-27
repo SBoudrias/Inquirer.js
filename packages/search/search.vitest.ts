@@ -914,6 +914,60 @@ describe('search prompt', () => {
     await expect(answer).resolves.toBe('Mike');
   });
 
+  it('keeps the cursor in place on tab when the query already matches the active choice', async () => {
+    const abortController = new AbortController();
+    const { answer, events, getScreen, nextRender } = await render(
+      search,
+      {
+        message: 'Select a country',
+        source: (term: string | undefined) =>
+          term === 'Mike' ? [{ name: 'Mike', value: 'mike' }] : [],
+      },
+      { signal: abortController.signal },
+    );
+
+    events.type('Mike');
+    await nextRender();
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('tab');
+    events.type('X');
+    await nextRender();
+    expect(getScreen()).toContain('? Select a country MiXke');
+
+    abortController.abort();
+    await expect(answer).rejects.toThrow();
+  });
+
+  it.each([
+    { status: 'no results', source: (_term: string | undefined) => [] },
+    {
+      status: 'loading',
+      source: (term: string | undefined) =>
+        term ? Promise.withResolvers<Array<string>>().promise : [],
+    },
+  ])(
+    'deletes nothing on Shift+Tab, which inserts no tab character ($status)',
+    async ({ source }) => {
+      const abortController = new AbortController();
+      const { answer, events, getScreen, nextRender } = await render(
+        search,
+        { message: 'Select a country', source },
+        { signal: abortController.signal },
+      );
+
+      events.type('Mike');
+      await nextRender();
+      events.keypress({ name: 'tab', shift: true });
+      events.type('!');
+      await nextRender();
+      expect(getScreen()).toContain('? Select a country Mike!');
+
+      abortController.abort();
+      await expect(answer).rejects.toThrow();
+    },
+  );
+
   it('Autocomplete when pressing enter fail validation', async () => {
     const FOLDERS = ['src', 'dist'];
     const FILES = ['src/index.mts', 'dist/index.js'];
