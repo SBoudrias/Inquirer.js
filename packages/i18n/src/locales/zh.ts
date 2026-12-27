@@ -17,6 +17,7 @@ export const locale: Locale = {
     helpSubmit: '提交',
     helpAll: '全选',
     helpInvert: '反选',
+    disabledError: '该选项已被禁用，无法切换。',
   },
   search: {
     helpNavigate: '导航',

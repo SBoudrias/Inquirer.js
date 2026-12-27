@@ -17,6 +17,7 @@ export const locale: Locale = {
     helpSubmit: 'enviar',
     helpAll: 'todos',
     helpInvert: 'invertir',
+    disabledError: 'Esta opción está deshabilitada y no se puede marcar ni desmarcar.',
   },
   search: {
     helpNavigate: 'navegar',
