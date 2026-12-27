@@ -988,6 +988,21 @@ __metadata:
   languageName: unknown
   linkType: soft
 
+"@inquirer/jest-integration-tests@workspace:integration/jest":
+  version: 0.0.0-use.local
+  resolution: "@inquirer/jest-integration-tests@workspace:integration/jest"
+  dependencies:
+    "@inquirer/i18n": "workspace:*"
+    "@inquirer/prompts": "workspace:*"
+    "@inquirer/testing": "workspace:*"
+    "@jest/globals": "npm:^30.5.2"
+    "@swc/core": "npm:^1.16.20"
+    "@swc/jest": "npm:^0.2.39"
+    inquirer: "workspace:*"
+    jest: "npm:^30.5.2"
+  languageName: unknown
+  linkType: soft
+
 "@inquirer/number@npm:^6.0.3, @inquirer/number@workspace:packages/number":
   version: 0.0.0-use.local
   resolution: "@inquirer/number@workspace:packages/number"
@@ -1451,7 +1466,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@jest/globals@npm:30.5.2":
+"@jest/globals@npm:30.5.2, @jest/globals@npm:^30.5.2":
   version: 30.5.2
   resolution: "@jest/globals@npm:30.5.2"
   dependencies:
