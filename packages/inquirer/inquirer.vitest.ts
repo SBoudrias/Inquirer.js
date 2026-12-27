@@ -805,7 +805,7 @@ describe('promptModule(...)', () => {
   });
 
   it('should pass previous answers to the validate function', async () => {
-    const answers = promptModule([
+    const answers = promptModule<{ first_name: string; last_name: string }>([
       {
         type: 'stub',
         name: 'first_name',
@@ -819,7 +819,7 @@ describe('promptModule(...)', () => {
         validate(value, previousAnswers) {
           expectTypeOf(value).toEqualTypeOf<string>();
           expectTypeOf(previousAnswers).toEqualTypeOf<
-            Partial<{ first_name: any; last_name: any }>
+            Partial<{ first_name: string; last_name: string }>
           >();
           expect(previousAnswers).toEqual({ first_name: 'John' });
           return true;
