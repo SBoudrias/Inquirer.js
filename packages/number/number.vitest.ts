@@ -498,6 +498,20 @@ describe('number prompt', () => {
     await expect(answer).resolves.toBe(808);
   });
 
+  it('keeps the validation error when backspace has no default to remove', async () => {
+    const { events, getScreen, nextRender } = await render(number, {
+      message: 'Which port',
+      required: true,
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('You must provide a valid numeric value');
+
+    events.keypress('backspace');
+    expect(getScreen()).toContain('You must provide a valid numeric value');
+  });
+
   it('ignores tab when the input already has a value', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'What is your age',
