@@ -733,7 +733,7 @@ describe('rawlist prompt', () => {
       ['a', 'first'],
       [' a ', 'second'],
       ['  a  ', 'first'],
-    ])('prefers an exact key for "%s" before trimming', async (key, expected) => {
+    ])('resolves "%s" to the exact key before a trimmed match', async (key, expected) => {
       const { answer, events } = await render(rawlist, { message: 'Choose', choices });
       events.type(key);
       events.keypress('enter');
