@@ -198,6 +198,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translateCheckboxLabel(locale.checkbox, label),
           ),
         },
+        i18n: { disabledError: locale.checkbox.disabledError },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 

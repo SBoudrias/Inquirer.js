@@ -831,33 +831,32 @@ describe('promptModule(...)', () => {
   });
 
   it('should pass previous answers to the validate function', async () => {
-    const answers = await promptModule([
+    const answers = promptModule<{ first_name: string; last_name: string }>([
       {
         type: 'stub',
         name: 'first_name',
         answer: 'John',
         message: 'First name',
       },
-      /* oxlint-disable typescript/no-unsafe-type-assertion */
       {
-        type: 'stub',
+        type: 'input',
         name: 'last_name',
-        answer: 'Doe',
         message: 'Last name',
-        validate(
-          _value: string,
-          previousAnswers: Partial<{ first_name: string; last_name: string }>,
-        ) {
-          expect(previousAnswers).toBeDefined();
-          expect(previousAnswers.first_name).toEqual('John');
+        validate(value, previousAnswers) {
+          expectTypeOf(value).toEqualTypeOf<string>();
+          expectTypeOf(previousAnswers).toEqualTypeOf<
+            Partial<{ first_name: string; last_name: string }>
+          >();
+          expect(previousAnswers).toEqual({ first_name: 'John' });
           return true;
         },
-      } as any,
-      /* oxlint-enable typescript/no-unsafe-type-assertion */
+      },
     ]);
 
-    expect(answers['first_name']).toEqual('John');
-    expect(answers['last_name']).toEqual('Doe');
+    await screen.next();
+    screen.type('Doe');
+    screen.keypress('enter');
+    await expect(answers).resolves.toEqual({ first_name: 'John', last_name: 'Doe' });
   });
 
   it('should resolve asynchronous `filter`', async () => {

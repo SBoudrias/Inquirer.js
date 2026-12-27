@@ -34,6 +34,21 @@ describe('checkbox (zh)', () => {
     await answer;
   });
 
+  it('shows the disabled choice error in Chinese', async () => {
+    const answer = checkbox({
+      message: '请选择',
+      choices: [...choices, { name: '选项四', value: '4', disabled: true }],
+    });
+    screen.keypress('4');
+    expect(screen.getScreen()).toContain('该选项已被禁用，无法选择。');
+
+    screen.keypress('1');
+    expect(screen.getScreen()).not.toContain('该选项已被禁用');
+
+    screen.keypress('enter');
+    await answer;
+  });
+
   it('pressing enter submits selected values', async () => {
     const answer = checkbox({ message: '请选择', choices });
     screen.keypress({ name: 'space' });
