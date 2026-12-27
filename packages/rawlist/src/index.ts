@@ -215,14 +215,17 @@ export default createPrompt(
           nextKey = nextChoice.key;
         }
 
+        const target = nextKey ?? value;
         if (nextKey !== undefined) {
           setValue(nextKey);
-          // Write the shown key back so the next keystroke edits it instead of
-          // replacing it.
-          if (nextKey !== rl.line) {
-            rl.clearLine(0);
-            rl.write(nextKey);
-          }
+        }
+        // Write the shown key back so the next keystroke edits it instead of
+        // replacing it. Readline can also change its own line on an arrow
+        // (history recall, vim/emacs bindings): rewrite it to the shown key
+        // when it drifted. When it didn't, leave the line and the cursor alone.
+        if (rl.line !== target) {
+          rl.clearLine(0);
+          rl.write(target);
         }
       } else {
         setValue(rl.line);
