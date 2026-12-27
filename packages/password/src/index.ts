@@ -8,7 +8,7 @@ import {
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
-import { cursorHide } from '@inquirer/ansi';
+import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 
 type PasswordTheme = {
@@ -93,7 +93,9 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
   if (status === 'done') {
     formattedValue = theme.style.answer(formattedValue);
   } else if (!config.mask) {
-    formattedValue += cursorHide;
+    // Once hidden, the cursor stays hidden until a frame shows it again: show it
+    // while the value is revealed so the user can see where they are editing.
+    formattedValue += showPlaintext ? cursorShow : cursorHide;
   }
 
   const content = theme.style.statusLine({ prefix, message, answer: formattedValue });

@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.1.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Ftype%405.1.0...%40inquirer%2Ftype%405.1.1) (2026-12-25)
+
+**Note:** Version bump only for package @inquirer/type
+
 # [5.1.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Ftype%405.0.0...%40inquirer%2Ftype%405.1.0) (2026-12-13)
 
 ### Features

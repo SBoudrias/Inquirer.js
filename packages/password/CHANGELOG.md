@@ -3,6 +3,12 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.3](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fpassword%407.0.2...%40inquirer%2Fpassword%407.0.3) (2026-12-25)
+
+### Bug Fixes
+
+- **@inquirer/password:** show the cursor while the password is revealed ([#2603](https://github.com/SBoudrias/Inquirer.js/issues/2603)) ([6373569](https://github.com/SBoudrias/Inquirer.js/commit/6373569104764e4fde72b25ebd46cfd7795a956d))
+
 ## [7.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fpassword%407.0.1...%40inquirer%2Fpassword%407.0.2) (2026-12-21)
 
 **Note:** Version bump only for package @inquirer/password

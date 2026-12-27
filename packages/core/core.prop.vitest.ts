@@ -36,9 +36,10 @@ type RealPrompt = {
 };
 
 // The model mirrors what the readline line and the prompt state should be.
-// `line` follows the readline line (characters append, enter clears it),
-// `status` tracks the view's status state, and `submitted` snapshots the line
-// at submit time — the value a passing validation must settle with.
+// `line` follows the readline line (characters append, enter clears it, a
+// failed validation writes the submitted text back), `status` tracks the
+// view's status state, and `submitted` snapshots the line at submit time — the
+// value a passing validation must settle with.
 type Model = {
   settled: boolean;
   status: PromptStatus;
@@ -101,6 +102,11 @@ function createRealPrompt(): RealPrompt {
             setStatus('done');
             done(submitted);
           } else {
+            // Like the real prompts (@inquirer/input and friends), a failed
+            // validation keeps the submitted text in the input: readline
+            // cleared its line on enter, so write the value back.
+            rl.clearLine(0);
+            rl.write(submitted);
             setStatus('idle');
           }
         });
@@ -230,6 +236,8 @@ class FailValidation implements fc.AsyncCommand<Model, RealPrompt> {
   async run(m: Model, r: RealPrompt): Promise<void> {
     r.pendingValidation?.(false);
     m.status = 'idle';
+    // The submitted text stays in the input, so enter sends it again.
+    m.line = m.submitted ?? '';
     await afterCommand(m, r);
   }
   toString(): string {
@@ -350,6 +358,30 @@ const commandArbs = [
 
 test.prop([fc.commands(commandArbs, { maxCommands: 12 })], {
   numRuns: 200,
+  examples: [
+    // A failed validation keeps the submitted text in the input, so pressing
+    // enter again submits that same text.
+    [
+      [
+        new TypeChar('a'),
+        new Submit(),
+        new FailValidation(),
+        new Submit(),
+        new PassValidation(),
+      ],
+    ],
+    // Typing after a failed validation appends to the restored line.
+    [
+      [
+        new TypeChar('a'),
+        new Submit(),
+        new FailValidation(),
+        new TypeChar('b'),
+        new Submit(),
+        new PassValidation(),
+      ],
+    ],
+  ],
 })(
   'a prompt settles exactly once and leaks no listener, timer or render',
   async (cmds) => {

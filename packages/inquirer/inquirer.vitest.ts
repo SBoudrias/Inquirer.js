@@ -633,6 +633,30 @@ describe('promptModule(...)', () => {
     });
   });
 
+  it('should default `message` to the question name', async () => {
+    const messages: string[] = [];
+    class FakePrompt {
+      constructor(question: QuestionMap['stub']) {
+        messages.push(question.message);
+      }
+
+      run() {
+        return Promise.resolve();
+      }
+
+      close() {}
+    }
+    const localPromptModule = createTestPromptModule();
+    localPromptModule.registerPrompt('stub', FakePrompt);
+
+    // @ts-expect-error The types require a message, but JavaScript users can omit it.
+    await localPromptModule([{ type: 'stub', name: 'first' }]);
+    // @ts-expect-error Same as above.
+    await localPromptModule({ second: { type: 'stub' } });
+
+    expect(messages).toEqual(['first:', 'second:']);
+  });
+
   it('should parse `message` if passed as a function', async () => {
     const stubMessage = 'foo';
     class FakePrompt {
@@ -1237,6 +1261,26 @@ describe('promptModule(...)', () => {
       'next:q1',
       'complete',
     ]);
+  });
+
+  it('should notify process subscribers of errors with a null next handler', async () => {
+    const onError = vi.fn();
+    const promise = promptModule([{ type: 'failing', name: 'q1', message: 'message' }]);
+    promise.ui.process.subscribe(null, onError);
+
+    await expect(promise).rejects.toThrow('This test prompt always reject');
+    expect(onError).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ message: 'This test prompt always reject' }),
+    );
+  });
+
+  it('should notify process subscribers of completion without a next handler', async () => {
+    const onComplete = vi.fn();
+    const promise = promptModule([{ type: 'stub', name: 'q1', message: 'message' }]);
+    promise.ui.process.subscribe(undefined, null, onComplete);
+
+    await promise;
+    expect(onComplete).toHaveBeenCalledOnce();
   });
 
   it('should stop notifying subscribers that unsubscribe while an answer is being processed', async () => {
@@ -1905,6 +1949,32 @@ describe('promptModule(...)', () => {
       expectTypeOf(answers.prefilled).toEqualTypeOf<{ nested: string }>();
     });
 
+    it('should run prompt for a question named after an Object.prototype member', async () => {
+      const answers = await promptModule([
+        { type: 'stub', name: 'toString', message: 'message', answer: 'bar' },
+      ]);
+
+      expect(answers).toEqual({ toString: 'bar' });
+    });
+
+    it('should run prompt for a nested question named after an Object.prototype member', async () => {
+      const answers = await promptModule(
+        [{ type: 'stub', name: 'user.toString', message: 'message', answer: 'bar' }],
+        { user: {} },
+      );
+
+      expect(answers).toEqual({ user: { toString: 'bar' } });
+    });
+
+    it('should not run prompt if an own answer named after an Object.prototype member exists', async () => {
+      const answers = await promptModule(
+        [{ type: 'input', name: 'toString', message: 'message', when: throwFunc }],
+        { toString: 'prefilled' },
+      );
+
+      expect(answers).toEqual({ toString: 'prefilled' });
+    });
+
     it('should not write nested answers into the prefilled answers', async () => {
       const prefilled = { user: { role: 'admin' } };
 
@@ -1918,8 +1988,43 @@ describe('promptModule(...)', () => {
       );
 
       expect(first).toEqual({ user: { role: 'admin', name: 'Ada' } });
+      expectTypeOf(first.user).toEqualTypeOf<{ role: string; name: any }>();
       expect(second).toEqual({ user: { role: 'admin', name: 'Grace' } });
       expect(prefilled).toEqual({ user: { role: 'admin' } });
+    });
+
+    it('keeps prompted and prefilled siblings in a nested question map', async () => {
+      const answers = await promptModule(
+        {
+          'db.server.host': { type: 'stub', message: 'Host', answer: 'localhost' },
+          'db.server.port': { type: 'stub', message: 'Port', when: throwFunc },
+        },
+        { db: { server: { port: 5432 } } },
+      );
+
+      expect(answers).toEqual({ db: { server: { host: 'localhost', port: 5432 } } });
+      expectTypeOf(answers.db.server).toEqualTypeOf<{ host: any; port: number }>();
+    });
+
+    it('keeps an array prefilled value as an array', async () => {
+      const prefilled = { items: [{ a: 1 }] };
+      const answers = await promptModule(
+        [{ type: 'stub', name: 'items.b', message: 'B', answer: 'x' }],
+        prefilled,
+      );
+
+      expectTypeOf(answers.items).toEqualTypeOf<readonly { a: number }[]>();
+    });
+
+    it('uses the whole prefilled value for a question without a dotted name', async () => {
+      const prefilled = { user: { role: 'admin' } };
+      const answers = await promptModule<
+        { user: { role: string; name: string } },
+        typeof prefilled
+      >({ type: 'input', name: 'user', message: 'User', when: throwFunc }, prefilled);
+
+      expect(answers).toEqual(prefilled);
+      expectTypeOf(answers).toEqualTypeOf<typeof prefilled>();
     });
 
     it('should run prompt for a nested question whose parent answer is null', async () => {
@@ -2142,6 +2247,21 @@ describe('promptModule(...)', () => {
         { type: 'stub2', name: 'foo', message: 'message' },
       ]);
       expect(answers).toEqual({ extra: 'bar', foo: 'bar' });
+    });
+
+    it('should not end the caller-provided output stream', async () => {
+      const output = new stream.PassThrough();
+      const localPromptModule = createTestPromptModule({ output });
+      localPromptModule.registerPrompt('stub', StubPrompt);
+
+      const answers = await localPromptModule([
+        { type: 'stub', name: 'q1', message: 'message' },
+        { type: 'stub', name: 'q2', message: 'message' },
+      ]);
+
+      expect(answers).toEqual({ q1: 'bar', q2: 'bar' });
+      expect(output.writableEnded).toBe(false);
+      expect(getEventListeners(output, 'drain')).toHaveLength(0);
     });
   });
 
@@ -2572,6 +2692,50 @@ describe('set utility function tests', () => {
 
     expect(obj.a.store).toBe(store);
     expect(store.port).toBe(443);
+  });
+
+  it('Should store a __proto__ path as an own property without polluting Object.prototype', () => {
+    const obj: any = {};
+
+    _.set(obj, '__proto__.polluted', 'x');
+
+    expect(Object.hasOwn(obj, '__proto__')).toBe(true);
+    expect(obj.__proto__).toEqual({ polluted: 'x' });
+    const probe: any = {};
+    expect(probe.polluted).toBeUndefined();
+  });
+
+  it('Should store a constructor answer as an own property', () => {
+    const obj: any = {};
+
+    _.set(obj, 'constructor', 'c');
+
+    expect(Object.hasOwn(obj, 'constructor')).toBe(true);
+    expect(obj.constructor).toBe('c');
+  });
+
+  it('Should not write through an inherited container', () => {
+    class Holder {
+      declare cache: Map<string, unknown>;
+    }
+    const shared = new Map<string, unknown>();
+    Holder.prototype.cache = shared;
+    const obj: any = { a: new Holder() };
+
+    _.set(obj, 'a.cache.x', 1);
+
+    expect(Object.hasOwn(obj.a, 'cache')).toBe(true);
+    expect(obj.a.cache).toEqual({ x: 1 });
+    expect(shared).not.toHaveProperty('x');
+  });
+
+  it('Should not let a __proto__ segment overwrite a sibling answer', () => {
+    const obj: any = { a: { b: 1 } };
+
+    _.set(obj, 'a.__proto__.b', 2);
+
+    expect(obj.a.b).toBe(1);
+    expect(obj.a.__proto__).toEqual({ b: 2 });
   });
 
   it('Should replace null with an object when a path is provided that overrides that null', () => {

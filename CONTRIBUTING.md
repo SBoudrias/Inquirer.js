@@ -102,6 +102,8 @@ yarn lerna version --no-private --no-push
 git push origin main --follow-tags   # required: the tags must ride along with the push
 ```
 
+`lerna.json` sets `command.version.excludeDevDependents`, so a package that lists another one only in its `devDependencies` is not versioned when that dependency is bumped. Caret ranges pointing at workspace packages from `devDependencies` (`@inquirer/testing` → `@inquirer/core`, `@inquirer/prompts` → `@inquirer/type`) are therefore not rewritten: yarn links a range to the workspace only while the version satisfies it, so bump them by hand when a package gets a major. The other workspace dev dependency, `@inquirer/i18n` → `@inquirer/ansi`, is a `workspace:*` range and links regardless of version.
+
 The push to `main` triggers `.github/workflows/publish.yml`. A `guard` job checks whether any release tags point at the pushed commit and skips the rest of the workflow when there are none (so regular commits don't re-run the release pipeline):
 
 1. **test** — `yarn install --immutable` + `yarn vitest --run packages`

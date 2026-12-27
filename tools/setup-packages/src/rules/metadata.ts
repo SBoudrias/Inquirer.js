@@ -1,28 +1,28 @@
 import path from 'node:path';
 import { subset, validRange } from 'semver';
+import type { MemFsEditor } from 'mem-fs-editor';
 import type { PackageJson } from 'type-fest';
-import { fileExists } from '../utils/fs.ts';
 import { isJsonObject } from '../utils/jsonc.ts';
 
 /**
  * Normalize the fields every workspace package shares: default structures,
  * the engines.node floor, and the root metadata mirrored on public packages.
  */
-export async function applyMetadataRules(
+export function applyMetadataRules(
   pkg: PackageJson,
   {
     rootPkg,
     dir,
-    cwd = process.cwd(),
+    editor,
   }: {
     rootPkg: Pick<PackageJson, 'author' | 'license' | 'repository' | 'keywords'> & {
       engines: { node: string };
     };
     dir: string;
-    // Workspace root `dir` (a POSIX-style package path) is relative to.
-    cwd?: string;
+    // Editor whose `cwd` the POSIX-style package `dir` is resolved against.
+    editor: Pick<MemFsEditor, 'exists'>;
   },
-): Promise<void> {
+): void {
   pkg.devDependencies ??= {};
   pkg.engines ??= {};
   pkg.publishConfig ??= {};
@@ -53,7 +53,7 @@ export async function applyMetadataRules(
   pkg.publishConfig = { access: 'public' };
 
   const repoUrl = githubUrl(rootPkg.repository);
-  if (repoUrl && (await fileExists(path.resolve(cwd, dir, 'README.md')))) {
+  if (repoUrl && editor.exists(path.posix.join(dir, 'README.md'))) {
     // GitHub serves `blob/HEAD` from the default branch, whatever its name.
     pkg.homepage = `${repoUrl}/blob/HEAD/${dir}/README.md`;
   }

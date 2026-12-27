@@ -156,13 +156,13 @@ describe('select prompt', () => {
     events.type('12');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a number
-      ❯ 12
-        1
-        2
-        3
-        4
-        5
         6
+        7
+        8
+        9
+        10
+        11
+      ❯ 12
 
       ↑↓ navigate • ⏎ select"
     `);
@@ -208,13 +208,13 @@ describe('select prompt', () => {
     events.type('7.');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select an option
+        4 b
         4 c
         5
         6
       ❯ 7.1
         7.2
         8
-        1 a
 
       ↑↓ navigate • ⏎ select"
     `);
@@ -316,8 +316,8 @@ describe('select prompt', () => {
     events.keypress('up');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a number
+        10
       ❯ 11
-        12
 
       ↑↓ navigate • ⏎ select"
     `);

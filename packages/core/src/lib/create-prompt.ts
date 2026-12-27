@@ -94,9 +94,11 @@ export function createPrompt<Value, Config>(
     const { input = process.stdin, signal, keepKeypressBuffer } = context;
     const cleanups = new Set<() => void>();
 
-    // Add mute capabilities to the output
+    // Add mute capabilities to the output. The prompt ends its own MuteStream,
+    // never the caller's output: `{ end: false }` keeps an output shared with
+    // the next prompt open (pipe does not end process.stdout either way).
     const output = new MuteStream();
-    output.pipe(context.output ?? process.stdout);
+    output.pipe(context.output ?? process.stdout, { end: false });
 
     /* oxlint-disable typescript/no-unsafe-type-assertion */
     const rl = readline.createInterface({

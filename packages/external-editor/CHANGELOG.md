@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [5.0.1](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fexternal-editor%405.0.0...%40inquirer%2Fexternal-editor%405.0.1) (2026-12-25)
+
+**Note:** Version bump only for package @inquirer/external-editor
+
 # [5.0.0](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Fexternal-editor%404.0.1...%40inquirer%2Fexternal-editor%405.0.0) (2026-12-17)
 
 - fix(@inquirer/external-editor)!: require UTF-8 with a clear error for other encodings (#2543) ([552aa46](https://github.com/SBoudrias/Inquirer.js/commit/552aa469c1f60455a132e15b9f3edace6d0b8623)), closes [#2543](https://github.com/SBoudrias/Inquirer.js/issues/2543)

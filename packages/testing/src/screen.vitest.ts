@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // intercept them, and through the package's exports map, the way consumers
 // use it. This suite drives the shared `screen` it exposes — the public
 // surface of the Screen class.
-import { screen } from '@inquirer/testing/vitest';
+import { screen, wrapPrompt } from '@inquirer/testing/vitest';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
 
 import input from '@inquirer/input';
 import select from '@inquirer/select';
@@ -77,9 +78,21 @@ describe('screen', () => {
 
   it('delivers special keys to the readline line', async () => {
     // keypress() writes the terminal's byte sequence, so space and tab reach
-    // rl.line like a physical keystroke. The literal \t is the input prompt's
-    // tab-into-a-non-empty-value bug, made visible by this fidelity fix.
-    const answer = input({ message: 'Question?' });
+    // rl.line like a physical keystroke. Use a minimal prompt that forwards
+    // rl.line verbatim so the test exercises the harness without depending on
+    // a prompt's tab handling.
+    const prompt = wrapPrompt(
+      createPrompt<string, { message: string }>((config, done) => {
+        const [value, setValue] = useState('');
+        useKeypress((key, rl) => {
+          if (isEnterKey(key)) done(value);
+          else setValue(rl.line);
+        });
+        return `${config.message} ${value}`;
+      }),
+    );
+
+    const answer = prompt({ message: 'Question?' });
 
     screen.type('ab');
     screen.keypress('space');

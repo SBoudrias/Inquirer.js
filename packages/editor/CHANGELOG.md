@@ -3,6 +3,10 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.3](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Feditor%407.0.2...%40inquirer%2Feditor%407.0.3) (2026-12-25)
+
+**Note:** Version bump only for package @inquirer/editor
+
 ## [7.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Feditor%407.0.1...%40inquirer%2Feditor%407.0.2) (2026-12-21)
 
 ### Bug Fixes

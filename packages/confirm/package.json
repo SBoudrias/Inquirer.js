@@ -1,6 +1,6 @@
 {
   "name": "@inquirer/confirm",
-  "version": "8.0.2",
+  "version": "8.0.3",
   "description": "Inquirer confirm prompt",
   "keywords": [
     "answer",
@@ -73,8 +73,8 @@
     "tsc": "tsc"
   },
   "dependencies": {
-    "@inquirer/core": "^14.0.2",
-    "@inquirer/type": "^5.1.0"
+    "@inquirer/core": "^14.1.0",
+    "@inquirer/type": "^5.1.1"
   },
   "devDependencies": {
     "@repo/tsconfig": "workspace:*",

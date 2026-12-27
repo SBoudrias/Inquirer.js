@@ -9,9 +9,10 @@
     "./package.json": "./package.json"
   },
   "dependencies": {
+    "@mem-fs/jsonc": "^0.2.1",
     "clipanion": "^4.0.0-rc.4",
-    "globby": "^17.0.0",
-    "jsonc-parser": "^3.3.1",
+    "mem-fs": "^6.1.1",
+    "mem-fs-editor": "^13.2.0",
     "semver": "^7.7.4",
     "typanion": "^3.14.0"
   },

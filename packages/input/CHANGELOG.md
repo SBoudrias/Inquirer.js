@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 See [Conventional Commits](https://conventionalcommits.org) for commit guidelines.
 
+## [7.0.3](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Finput%407.0.2...%40inquirer%2Finput%407.0.3) (2026-12-25)
+
+### Bug Fixes
+
+- clear the error when tab fills in an answer ([#2574](https://github.com/SBoudrias/Inquirer.js/issues/2574)) ([0ba1f58](https://github.com/SBoudrias/Inquirer.js/commit/0ba1f58cca074e89b8402203ced0e4d2b3c60ef3))
+- ignore tab on non-empty values in input and number ([#2602](https://github.com/SBoudrias/Inquirer.js/issues/2602)) ([0a20ab0](https://github.com/SBoudrias/Inquirer.js/commit/0a20ab0969b38501b016683f0f59ceca8b2b64b8))
+
+### Performance Improvements
+
+- **@inquirer/core:** paint once per paste instead of once per character ([#2572](https://github.com/SBoudrias/Inquirer.js/issues/2572)) ([ff4321a](https://github.com/SBoudrias/Inquirer.js/commit/ff4321ad6ac3987399482738181155bfdf714609))
+
 ## [7.0.2](https://github.com/SBoudrias/Inquirer.js/compare/%40inquirer%2Finput%407.0.1...%40inquirer%2Finput%407.0.2) (2026-12-21)
 
 ### Bug Fixes
