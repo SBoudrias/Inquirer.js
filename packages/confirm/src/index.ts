@@ -179,10 +179,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
   }
 
   const message = theme.style.message(config.message, status);
-  let error = '';
-  if (errorMsg) {
-    error = theme.style.error(errorMsg);
-  }
+  const error = errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '';
 
   return [
     theme.style.statusLine({

@@ -101,7 +101,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
 
   const content = theme.style.statusLine({ prefix, message, answer: formattedValue });
   const bottomContent = [
-    errorMsg ? theme.style.error(errorMsg) : '',
+    errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '',
     toggleMask && status === 'idle'
       ? theme.style.keysHelpTip([['ctrl+t', 'toggle visibility']])
       : '',

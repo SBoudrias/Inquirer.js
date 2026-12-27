@@ -145,10 +145,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     helpTip = theme.style.keysHelpTip([['⏎', 'launch your editor']]);
   }
 
-  let error = '';
-  if (errorMsg) {
-    error = theme.style.error(errorMsg);
-  }
+  const error = errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '';
 
   return [
     theme.style.statusLine({ prefix, message }),
