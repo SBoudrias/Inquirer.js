@@ -34,7 +34,10 @@ export interface CheckboxStrings {
   helpAll: string;
   /** Help text for "invert selection" key */
   helpInvert: string;
-  /** Message shown when trying to toggle a disabled choice */
+  /**
+   * Message shown when trying to toggle a disabled choice. Optional: a locale
+   * that omits it keeps the English default.
+   */
   disabledError?: string;
 }
 

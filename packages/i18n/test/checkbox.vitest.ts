@@ -42,6 +42,9 @@ describe('checkbox (zh)', () => {
     screen.keypress('4');
     expect(screen.getScreen()).toContain('该选项已被禁用，无法切换。');
 
+    screen.keypress('1');
+    expect(screen.getScreen()).not.toContain('该选项已被禁用');
+
     screen.keypress('enter');
     await answer;
   });
