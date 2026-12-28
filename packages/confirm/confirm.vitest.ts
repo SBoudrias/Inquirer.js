@@ -207,6 +207,29 @@ describe('confirm prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot('"✔ Voulez-vous continuer? Oui"');
   });
 
+  it.each([
+    ['Sí', 'No', 'Si\u0301', true],
+    ['Sim', 'Não', 'NA\u0303O', false],
+    ['E\u0301videmment', 'Non', 'É', true],
+    // The full no-keyword takes priority over a prefix of the yes-keyword.
+    ['Éclair', 'E\u0301', 'É', false],
+  ] as const)(
+    'accepts canonically equivalent input for %s/%s',
+    async (yes, no, input, expected) => {
+      const { answer, events, getScreen } = await render(confirm, {
+        message: 'Continue?',
+        default: !expected,
+        theme: { keywords: { yes, no } },
+      });
+
+      events.type(input);
+      events.keypress('enter');
+
+      expect(getScreen()).toContain('✔ Continue?');
+      await expect(answer).resolves.toBe(expected);
+    },
+  );
+
   it('accepts y/n even when the keywords are localized', async () => {
     const { answer, events } = await render(confirm, {
       message: '确认?',

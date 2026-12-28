@@ -73,6 +73,11 @@ function keywordInitial(keyword: string): string {
   return segmenter.segment(keyword).containing(0)?.segment.toLowerCase() ?? '';
 }
 
+// Match the screen renderer's NFC form even when an accent was typed separately.
+function normalizeKeyword(value: string): string {
+  return value.toLowerCase().normalize();
+}
+
 const confirmTheme: ConfirmTheme = {
   keywords: {
     yes: 'Yes',
@@ -118,11 +123,11 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
   // whatever the localized keywords are; typing a single ASCII key is the
   // terminal muscle memory, even in non-Latin locales.
   function getBooleanValue(value: string): boolean | undefined {
-    const v = value.trim().toLowerCase();
+    const v = normalizeKeyword(value.trim());
     // Empty input selects the default answer (the one highlighted in the hint).
     if (v === '') return config.default !== false;
-    const yesKeyword = yes.toLowerCase();
-    const noKeyword = no.toLowerCase();
+    const yesKeyword = normalizeKeyword(yes);
+    const noKeyword = normalizeKeyword(no);
     // Exact matches first, so typing the full no-keyword never answers yes
     // just because the yes-keyword happens to start the same way (e.g.
     // yes: "Nope-not", no: "No").
