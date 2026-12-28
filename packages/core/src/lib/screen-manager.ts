@@ -15,6 +15,45 @@ const lastLine = (content: string): string => {
   return idx === -1 ? content : content.slice(idx + 1);
 };
 
+/**
+ * The text `line` shows before `cursor`. A prompt can write styled text into
+ * readline's line with `rl.write()` (a styled default, a styled keyword), so
+ * the line holds escape sequences that take no column. When the cursor sits
+ * inside one of them, cutting the line there splits the sequence and the
+ * stripper keeps the bytes of the cut sequence as if they were visible: walk
+ * back to the nearest cut the stripper agrees with, which is where that
+ * sequence starts.
+ */
+function visibleBeforeCursor(line: string, cursor: number): string {
+  const visibleLine = stripVTControlCharacters(line);
+  for (let end = cursor; end >= 0; end--) {
+    const before = stripVTControlCharacters(line.slice(0, end));
+    if (before + stripVTControlCharacters(line.slice(end)) === visibleLine) {
+      return before;
+    }
+  }
+  // Unreachable: cutting the line at 0 always agrees with the whole line.
+  return '';
+}
+
+type CursorPosition = {
+  rows: number;
+  cols: number;
+};
+
+/**
+ * Where the end of `text` sits on screen when it wraps at `width` columns:
+ * `rows` from the first row of `text`, `cols` from the start of its row. It
+ * reads the geometry the frame is wrapped with, so the cursor and the painted
+ * rows never disagree on how many rows the text takes.
+ */
+function displayPosition(text: string, width: number): CursorPosition {
+  const { lastRowWidth, finalLineRows } = wrapContent(text, width);
+  const offset = (finalLineRows - 1) * width + lastRowWidth;
+  const cols = offset % width;
+  return { rows: (offset - cols) / width, cols };
+}
+
 export default class ScreenManager {
   // These variables are keeping information to allow correct prompt re-rendering
   private height = 0;
@@ -22,10 +61,9 @@ export default class ScreenManager {
   // Last row of the painted frame, counted from the start of the prompt line
   // like `cursorPos.rows`.
   private lastRow = 0;
-  private cursorPos: {
-    rows: number;
-    cols: number;
-  };
+  private cursorPos: CursorPosition;
+  // The prompt last handed to readline, without escape sequences.
+  private prompt = '';
   private lastPrompt: string | undefined;
   private lastLine = '';
   private lastCursor: number | undefined;
@@ -78,8 +116,10 @@ export default class ScreenManager {
 
   render(content: string, bottomContent = ''): void {
     // Keys handled before `release()` can still edit the line without rendering,
-    // so the length must be read now to match `content`.
-    const lineLength = this.rl.line.length;
+    // so the length must be read now to match `content`. A prompt can write
+    // styled text into the line with `rl.write()`, and those escape sequences
+    // take no column in the rendered prompt line, so count the visible text.
+    const lineLength = stripVTControlCharacters(this.rl.line).length;
     if (this.held) {
       this.heldFrame = () => this.paint(content, bottomContent, lineLength);
     } else {
@@ -101,9 +141,10 @@ export default class ScreenManager {
     }
 
     this.rl.setPrompt(prompt);
+    this.prompt = prompt;
 
-    // Recompute cursor position only when an input to readline's getCursorPos()
-    // (prompt, line, cursor, columns) has changed.
+    // Recompute cursor position only when an input to it (prompt, line, cursor,
+    // columns) has changed.
     const cursor = this.getCursor();
     const columns = this.getColumns();
     if (
@@ -114,7 +155,7 @@ export default class ScreenManager {
       cursor !== this.lastCursor ||
       columns !== this.lastColumns
     ) {
-      this.cursorPos = this.rl.getCursorPos();
+      this.cursorPos = this.getCursorPos();
       this.lastPrompt = prompt;
       this.lastLine = this.rl.line;
       this.lastCursor = cursor;
@@ -178,6 +219,26 @@ export default class ScreenManager {
     this.height = wrapped.totalRows + Number(addedTrailingNewline) + bottomRows;
   }
 
+  /**
+   * Where the cursor sits on screen. Readline measures the prompt plus the line
+   * up to the cursor, and strips escape sequences from it. That holds while the
+   * cursor is outside them; a prompt can write styled text into the line with
+   * `rl.write()` (a styled default, a styled keyword), and a cursor inside such
+   * a run cuts the sequence in half, leaving bytes that readline counts as
+   * visible. Measure the visible text instead, wrapped at the width the frame is
+   * painted with so the cursor and the painted rows agree.
+   */
+  private getCursorPos(): CursorPosition {
+    const cursor = this.getCursor();
+    const line = this.rl.line;
+    if (cursor === undefined || stripVTControlCharacters(line) === line) {
+      return this.rl.getCursorPos();
+    }
+    const width = readlineWidth(this.rl.output);
+    if (width <= 0) return this.rl.getCursorPos();
+    return displayPosition(this.prompt + visibleBeforeCursor(line, cursor), width);
+  }
+
   checkCursorPos(): void {
     // A held frame is painted, and its cursor placed, by `release()`.
     if (this.held) return;
@@ -197,7 +258,7 @@ export default class ScreenManager {
     this.lastCursor = cursor;
     this.lastColumns = columns;
 
-    const cursorPos = this.rl.getCursorPos();
+    const cursorPos = this.getCursorPos();
     // Keys ignored while validating can move readline's cursor past the painted
     // frame; stay inside it so the next paint erases the right lines.
     const linesUnderCursor = Math.max(this.lastRow - cursorPos.rows, 0);
@@ -214,6 +275,7 @@ export default class ScreenManager {
 
   done({ clearContent }: { clearContent: boolean }): void {
     this.rl.setPrompt('');
+    this.prompt = '';
     this.lastPrompt = undefined;
 
     let output = cursorDown(this.extraLinesUnderPrompt);
