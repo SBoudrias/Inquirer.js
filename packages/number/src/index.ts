@@ -51,6 +51,9 @@ function validateNumber(
   if (value == null || !Number.isFinite(value)) {
     return false;
   } else if (value < min || value > max) {
+    // Only name the bounds that are set, the other one is infinite.
+    if (max === Infinity) return `Value must be at least ${min}`;
+    if (min === -Infinity) return `Value must be at most ${max}`;
     return `Value must be between ${min} and ${max}`;
   } else if (step !== 'any' && !isStepOf(value, step, min)) {
     return `Value must be a multiple of ${step}${Number.isFinite(min) ? ` starting from ${min}` : ''}`;

@@ -110,6 +110,26 @@ describe('number prompt', () => {
     await expect(answer).resolves.toEqual(1000);
   });
 
+  it.each([
+    { bound: { min: 5 }, typed: '4', error: 'Value must be at least 5' },
+    { bound: { max: 5 }, typed: '6', error: 'Value must be at most 5' },
+  ])('names only the bound that is set: $bound', async ({ bound, typed, error }) => {
+    const { answer, events, getScreen, nextRender } = await render(number, {
+      message: 'How many',
+      ...bound,
+    });
+
+    events.type(typed);
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toBe(`? How many ${typed}\n> ${error}`);
+
+    events.keypress('backspace');
+    events.type('5');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(5);
+  });
+
   it('supports min/max options', async () => {
     const { answer, events, getScreen, nextRender } = await render(number, {
       message: 'What is your age',
