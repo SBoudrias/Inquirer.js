@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from 'node:util';
 import { describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { AbortPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
@@ -1526,6 +1527,99 @@ describe('search prompt', () => {
     expect(getScreen()).toContain('❯ Active Ontario');
     events.keypress('enter');
     await expect(answer).resolves.toEqual('ON');
+  });
+
+  // A choice name can carry terminal styling. The styling belongs to the
+  // display only: what the prompt compares against the query, writes to
+  // readline and hands to `source` is the plain text of the name.
+  describe('styled choice names', () => {
+    const bold = (text: string) => `\u001B[1m${text}\u001B[22m`;
+    const green = (text: string) => `\u001B[32m${text}\u001B[39m`;
+
+    // A source filtering on the plain text of the styled names, as a source
+    // must when its choices are styled.
+    const styledChoices =
+      <Value>(rows: ReadonlyArray<{ name: string; value: Value }>) =>
+      (term?: string) =>
+        rows.filter(
+          ({ name }) =>
+            !term ||
+            stripVTControlCharacters(name).toLowerCase().includes(term.toLowerCase()),
+        );
+
+    it.each([
+      { style: bold, styled: 'bold' },
+      { style: green, styled: 'colored' },
+    ])('completes a $styled name on tab with its plain text', async ({ style }) => {
+      const source = vi.fn(
+        styledChoices([{ name: style('New Brunswick'), value: 'NB' }]),
+      );
+      const { answer, events, getScreen, nextRender } = await render(search, {
+        message: 'Select a Canadian province',
+        source,
+      });
+
+      events.type('New');
+      await nextRender();
+      events.keypress('tab');
+      await nextRender();
+
+      // The query holds the plain name: `source` gets plain text, and the
+      // styled name still displays as styled.
+      expect(source).toHaveBeenLastCalledWith('New Brunswick', expect.anything());
+      expect(getScreen()).toContain('? Select a Canadian province New Brunswick');
+
+      // The completed query is plain, so it stays editable.
+      events.keypress('backspace');
+      await nextRender();
+      expect(source).toHaveBeenLastCalledWith('New Brunswic', expect.anything());
+
+      events.type('k');
+      await nextRender();
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('NB');
+    });
+
+    it.each([
+      { style: bold, styled: 'bold' },
+      { style: green, styled: 'colored' },
+    ])(
+      'keeps a rejected $styled name query plain and shows the validation error',
+      async ({ style }) => {
+        const source = vi.fn(
+          styledChoices([
+            { name: style('Alberta'), value: 'AB' },
+            { name: style('Yukon'), value: 'YT' },
+          ]),
+        );
+        const { answer, events, getScreen, nextRender } = await render(search, {
+          message: 'Select a Canadian province',
+          initialValue: 'Alberta',
+          source,
+          validate: (value: string) => (value === 'AB' ? 'Alberta is unavailable' : true),
+        });
+
+        events.keypress('enter');
+        await nextRender();
+
+        // The query equals the active name, so the rejected query is restored
+        // as typed and the error shows instead of searching the styled name.
+        expect(getScreen()).toContain('? Select a Canadian province Alberta');
+        expect(getScreen()).toContain('> Alberta is unavailable');
+        expect(source).toHaveBeenLastCalledWith('Alberta', expect.anything());
+
+        // The restored query is still plain text the user can edit.
+        events.type('x');
+        await nextRender();
+        expect(source).toHaveBeenLastCalledWith('Albertax', expect.anything());
+
+        events.keypress({ name: 'backspace', ctrl: true });
+        events.type('Yukon');
+        await nextRender();
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('YT');
+      },
+    );
   });
 });
 
