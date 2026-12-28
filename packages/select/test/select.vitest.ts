@@ -963,6 +963,30 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual('US');
   });
 
+  it('searches through styled choice names', async () => {
+    const { answer, events, getScreen } = await render(select, {
+      message: 'Select a recipe',
+      choices: [
+        { name: '\u001B[1mCarbonara\u001B[22m', value: 'carbonara' },
+        { name: '\u001B[1mMargherita\u001B[22m', value: 'pizza' },
+        { name: '\u001B[1mSalad\u001B[22m', value: 'salad' },
+      ],
+    });
+
+    events.type('sal');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a recipe
+        Carbonara
+        Margherita
+      ❯ Salad
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('salad');
+  });
+
   it.each(['left', 'right', 'home', 'end', 'pageup', 'pagedown', 'delete', 'escape'])(
     'keeps the cursor in place when pressing %s',
     async (key) => {
