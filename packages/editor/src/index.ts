@@ -4,6 +4,7 @@ import {
   createPrompt,
   useEffect,
   useMemo,
+  useRef,
   useState,
   useKeypress,
   usePrefix,
@@ -54,7 +55,14 @@ export default createPrompt<string, EditorConfig>((config, done) => {
 
   const prefix = usePrefix({ status, theme });
 
+  const isEditorOpen = useRef(false);
+
   async function startEditor(rl: InquirerReadline) {
+    // Pausing the readline below doesn't stop the keys that arrived in the same
+    // chunk, so a second Enter in it would open another editor.
+    if (isEditorOpen.current) return;
+    isEditorOpen.current = true;
+
     // The readline can close while the editor is open: the prompt was aborted
     // through its signal, or piped stdin ended. Resuming a closed readline
     // throws ERR_USE_AFTER_CLOSE, so only resume it if it is still open.
@@ -75,6 +83,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       setError(String(error));
       return;
     } finally {
+      isEditorOpen.current = false;
       rl.removeListener('close', onClose);
     }
 

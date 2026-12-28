@@ -76,6 +76,26 @@ describe('editor prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Add a description"`);
   });
 
+  it('opens one editor when enter is pressed twice', async () => {
+    const { answer, events } = await render(editor, {
+      message: 'Add a description',
+      validate: (value) => value !== 'first',
+    });
+
+    // Both keys can arrive in one chunk, before pausing the readline has an effect.
+    events.keypress('enter');
+    events.keypress('enter');
+    expect(editAsync).toHaveBeenCalledTimes(1);
+
+    // Once it is closed, enter opens the editor again.
+    await editorAction(undefined, 'first');
+    events.keypress('enter');
+    expect(editAsync).toHaveBeenCalledTimes(2);
+
+    await editorAction(undefined, 'second');
+    await expect(answer).resolves.toEqual('second');
+  });
+
   it('accepts explicit undefined as default', async () => {
     const defaultValue: string | undefined = undefined;
     const { answer, events } = await render(editor, {
