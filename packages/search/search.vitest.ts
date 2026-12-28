@@ -1594,19 +1594,24 @@ describe('search prompt', () => {
         );
         const { answer, events, getScreen, nextRender } = await render(search, {
           message: 'Select a Canadian province',
-          initialValue: 'Alberta',
+          initialValue: 'Alb',
           source,
           validate: (value: string) => (value === 'AB' ? 'Alberta is unavailable' : true),
         });
 
+        // The query is only a prefix of the rejected name, so the plain name
+        // replaces it — no escape code reaches readline or `source`.
         events.keypress('enter');
         await nextRender();
-
-        // The query equals the active name, so the rejected query is restored
-        // as typed and the error shows instead of searching the styled name.
-        expect(getScreen()).toContain('? Select a Canadian province Alberta');
-        expect(getScreen()).toContain('> Alberta is unavailable');
         expect(source).toHaveBeenLastCalledWith('Alberta', expect.anything());
+        expect(getScreen()).toContain('? Select a Canadian province Alberta');
+
+        // The query now equals the active name, so it is restored as typed and
+        // the error shows instead of searching the styled name.
+        events.keypress('enter');
+        await nextRender();
+        expect(source).toHaveBeenLastCalledWith('Alberta', expect.anything());
+        expect(getScreen()).toContain('> Alberta is unavailable');
 
         // The restored query is still plain text the user can edit.
         events.type('x');
