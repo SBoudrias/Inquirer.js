@@ -207,6 +207,48 @@ describe('confirm prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot('"✔ Voulez-vous continuer? Oui"');
   });
 
+  it('matches and hints styled keywords from the theme', async () => {
+    vi.stubEnv('FORCE_COLOR', '1');
+    const yes = styleText('green', 'Oui');
+    const no = styleText('red', 'Non');
+    const { answer, events, getScreen, getFullOutput } = await render(confirm, {
+      message: 'Voulez-vous continuer?',
+      theme: { keywords: { yes, no } },
+    });
+
+    // The hint shows the first letter the user sees, not the style's bytes.
+    expect(getScreen()).toMatchInlineSnapshot('"? Voulez-vous continuer? (O/n)"');
+
+    events.type('oui');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual(true);
+    expect(getScreen()).toMatchInlineSnapshot('"✔ Voulez-vous continuer? Oui"');
+    // The keyword is displayed with the style the theme gave it.
+    expect(await getFullOutput({ raw: true })).toContain(yes);
+  });
+
+  it('errors on an unknown answer with the styled keywords as given', async () => {
+    vi.stubEnv('FORCE_COLOR', '1');
+    const yes = styleText('green', 'Oui');
+    const no = styleText('red', 'Non');
+    const { answer, events, getScreen } = await render(confirm, {
+      message: 'Voulez-vous continuer?',
+      theme: { keywords: { yes, no } },
+    });
+
+    events.type('peut-être');
+    events.keypress('enter');
+
+    expect(getScreen()).toContain('You must answer with "Oui" or "Non"');
+
+    for (const _ of 'peut-être') events.keypress('backspace');
+    events.type('non');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual(false);
+  });
+
   it.each([
     ['Sí', 'No', 'Si\u0301', true],
     ['Sim', 'Não', 'NA\u0303O', false],
@@ -400,5 +442,27 @@ describe('confirm prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual(false);
     expect(getScreen()).toMatchInlineSnapshot('"✔ Do you want to proceed? No"');
+  });
+
+  it('keeps a styled tab-toggled keyword editable', async () => {
+    vi.stubEnv('FORCE_COLOR', '1');
+    const yes = styleText('green', 'Oui');
+    const no = styleText('red', 'Non');
+    const { answer, events, getScreen, getFullOutput } = await render(confirm, {
+      message: 'Continuer?',
+      theme: { keywords: { yes, no } },
+    });
+
+    events.keypress('tab');
+    expect(getScreen()).toContain('? Continuer? (O/n) Non');
+
+    // One Backspace removes the last visible letter, not a byte of the style
+    // that was holding it, so typing over the keyword reaches "oui".
+    for (const _ of 'Non') events.keypress('backspace');
+    events.type('oui');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual(true);
+    expect(await getFullOutput({ raw: true })).toContain(yes);
   });
 });

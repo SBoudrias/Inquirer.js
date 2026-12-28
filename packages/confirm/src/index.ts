@@ -10,7 +10,7 @@ import {
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
-import { styleText } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 
 type ConfirmConfig = {
   message: string;
@@ -26,6 +26,10 @@ type ConfirmTheme = {
    * hint. These words are also displayed once the prompt is answered.
    * Regardless of these keywords, the built-in `y`/`n`/`yes`/`no` answers are
    * always accepted.
+   *
+   * A keyword may be styled (e.g. `styleText('green', 'Oui')`): matching and
+   * the hint's initial read the visible text, while the answer and the error
+   * message display the keyword as given.
    */
   keywords: {
     yes: string;
@@ -55,7 +59,10 @@ function isSingleCharAsciiOrLatin1(code: number): boolean {
 }
 
 function keywordInitial(keyword: string): string {
-  const firstChar = keyword[0];
+  // Keywords can be styled (`yes: GREEN('Oui')`); the hint shows the first
+  // character the user sees, not the first byte of the style.
+  const plain = stripVTControlCharacters(keyword);
+  const firstChar = plain[0];
   if (firstChar === undefined) return '';
 
   // Printable ASCII/Latin-1 followed by printable ASCII/Latin-1 (or end of
@@ -64,18 +71,20 @@ function keywordInitial(keyword: string): string {
   // Oui/Non, Sí/No, Sim/Não).
   if (
     isSingleCharAsciiOrLatin1(firstChar.charCodeAt(0)) &&
-    (keyword.length === 1 || isSingleCharAsciiOrLatin1(keyword.charCodeAt(1)))
+    (plain.length === 1 || isSingleCharAsciiOrLatin1(plain.charCodeAt(1)))
   ) {
     return firstChar.toLowerCase();
   }
 
   segmenter ??= new Intl.Segmenter();
-  return segmenter.segment(keyword).containing(0)?.segment.toLowerCase() ?? '';
+  return segmenter.segment(plain).containing(0)?.segment.toLowerCase() ?? '';
 }
 
-// Match the screen renderer's NFC form even when an accent was typed separately.
+// Compare what the user reads: keywords can be styled, and escape sequences are
+// neither typed nor displayed. NFC-normalize to match the screen renderer even
+// when an accent was typed separately.
 function normalizeKeyword(value: string): string {
-  return value.toLowerCase().normalize();
+  return stripVTControlCharacters(value).toLowerCase().normalize();
 }
 
 const confirmTheme: ConfirmTheme = {
@@ -164,7 +173,12 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       setStatus('done');
       done(answer);
     } else if (isTabKey(key)) {
-      const answer = boolToString(!(getBooleanValue(value) ?? config.default !== false));
+      // The keyword can be styled for the answer display; the editable line
+      // takes the text the user sees, so a Backspace or a keystroke edits
+      // characters instead of the escape sequences.
+      const answer = stripVTControlCharacters(
+        boolToString(!(getBooleanValue(value) ?? config.default !== false)),
+      );
       rl.clearLine(0); // Remove the tab character.
       rl.write(answer);
       setValue(answer);
