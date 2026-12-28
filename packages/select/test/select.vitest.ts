@@ -225,6 +225,47 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual('7.1');
   });
 
+  it('searches the names when the typed number is past the last index', async () => {
+    const { answer, events, getScreen } = await render(select, {
+      message: 'Select a year',
+      choices: [2023, 2024, 2025],
+    });
+
+    events.type('2025');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a year
+        2023
+        2024
+      ❯ 2025
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot('"✔ Select a year 2025"');
+
+    await expect(answer).resolves.toEqual(2025);
+  });
+
+  it('searches the names when the typed number is below the first index', async () => {
+    const { answer, events, getScreen } = await render(select, {
+      message: 'Select a number',
+      choices: ['1', '0'],
+    });
+
+    events.type('0');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a number
+        1
+      ❯ 0
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('0');
+  });
+
   it('does not select an option by index when the line is not plain digits (2e1)', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select a number',
