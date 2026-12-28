@@ -782,6 +782,34 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([1]);
   });
 
+  it('does not validate an empty selection when a choice is required', async () => {
+    const validate = vi.fn(
+      (choices: ReadonlyArray<{ value: string }>) => choices[0]!.value === 'ham',
+    );
+    const { answer, events, getScreen, nextRender } = await render(checkbox, {
+      message: 'Pick toppings',
+      choices: ['ham', 'olives'],
+      required: true,
+      validate,
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Pick toppings
+      ❯◯ ham
+       ◯ olives
+
+      > At least one choice must be selected
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+    expect(validate).not.toHaveBeenCalled();
+
+    events.keypress('space');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['ham']);
+  });
+
   it('ignores keypresses while validation is pending', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'setInterval'] });
     const { promise: validation, resolve: resolveValidation } =
@@ -856,14 +884,13 @@ describe('checkbox prompt', () => {
     const { answer, events, getScreen, nextRender } = await render(checkbox, {
       message: 'Pick modules',
       choices: ['parser', { value: 'locked', disabled: true }],
-      required: true,
       validate,
     });
 
     events.keypress('enter');
     // Ignored while validation is pending
     events.keypress('space');
-    resolveValidation(true);
+    resolveValidation(false);
     await nextRender();
 
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -871,7 +898,7 @@ describe('checkbox prompt', () => {
       ❯◯ parser
        - locked (disabled)
 
-      > At least one choice must be selected
+      > You must select a valid value
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
