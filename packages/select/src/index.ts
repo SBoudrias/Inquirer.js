@@ -130,7 +130,12 @@ export default createPrompt(
         } else {
           active.next().setActive();
         }
-      } else if (isNumberKey(key) && numberLineRegex.test(rl.line)) {
+      } else if (
+        isNumberKey(key) &&
+        numberLineRegex.test(rl.line) &&
+        // Past the last index, search the names instead (e.g. "2025" in a list of years).
+        Number(rl.line) <= choices.length
+      ) {
         const item = choices[Number(rl.line) - 1];
         if (item?.isSelectable()) {
           item.setActive();
