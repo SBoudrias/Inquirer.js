@@ -17,7 +17,7 @@ import {
 import type { Theme, Status } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
-import { styleText } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { PartialDeep } from '@inquirer/type';
 
@@ -196,6 +196,11 @@ export default createPrompt(
         rl.write(next);
       };
 
+      // A choice name can carry terminal styling, which belongs to the display
+      // only: the term compared with the active choice, written to readline and
+      // handed to `source` is the plain text of the name.
+      const plainName = (name: string) => stripVTControlCharacters(name);
+
       if (state.status === 'validating') {
         replaceLine(searchTerm);
         return;
@@ -216,7 +221,7 @@ export default createPrompt(
           if (isValid === true) {
             dispatch({ type: 'accept' });
             done(active.value);
-          } else if (active.name === searchTerm) {
+          } else if (plainName(active.name) === searchTerm) {
             // The line event cleared readline's line, unless keys pressed while
             // validating restored it; clear first so restoring the rejected term
             // does not duplicate it.
@@ -228,9 +233,10 @@ export default createPrompt(
             });
           } else {
             // Reset line with new search term
+            const name = plainName(active.name);
             rl.clearLine(0);
-            rl.write(active.name);
-            dispatch({ type: 'input', term: active.name });
+            rl.write(name);
+            dispatch({ type: 'input', term: name });
           }
         } else {
           // Reset the readline line value to the previous value. On line event, the value
@@ -238,7 +244,7 @@ export default createPrompt(
           rl.write(searchTerm);
         }
       } else if (isTabKey(key)) {
-        const completion = active?.name;
+        const completion = active && plainName(active.name);
         if (completion === undefined || completion === searchTerm) {
           // Nothing to complete: undo just the tab readline inserted, keeping
           // the cursor in place. Shift+Tab (and other tab variants) insert
