@@ -70,6 +70,28 @@ describe('vitest adapter (public API)', () => {
     expect(await answer).toBe('some notes');
   });
 
+  describe('after a test leaves the mocked editor open', () => {
+    it('opens the editor without submitting it', async () => {
+      const controller = new AbortController();
+      const answer = editor(
+        { message: 'Notes', waitForUserInput: false },
+        { signal: controller.signal },
+      );
+      expect(screen.getScreen()).toContain('Notes');
+      // Settles the prompt; the mocked editor stays open.
+      controller.abort();
+      await expect(answer).rejects.toThrow();
+    });
+
+    it('sends the keys of the next test to its prompt', async () => {
+      const answer = input({ message: 'Your name' });
+      screen.type('ada');
+      expect(screen.getScreen()).toContain('ada');
+      screen.keypress('enter');
+      expect(await answer).toBe('ada');
+    });
+  });
+
   it('wraps custom prompts via wrapPrompt', async () => {
     const wrapped = wrapPrompt(yesNoPrompt);
     const answer = wrapped({ message: 'Happy?' });

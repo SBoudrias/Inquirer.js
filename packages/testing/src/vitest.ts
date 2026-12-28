@@ -3,6 +3,7 @@ import type { Prompt } from '@inquirer/type';
 import { Screen } from './screen.ts';
 import { wrapPromptWith } from './wrap-prompt.ts';
 import {
+  closeOpenEditors,
   mockExternalEditor,
   mockPromptModule,
   mockPromptsBarrel,
@@ -24,6 +25,7 @@ export { screenInstance as screen };
 
 // Reset before each test
 beforeEach(() => {
+  closeOpenEditors();
   screenInstance.clear();
 });
 

@@ -36,6 +36,42 @@ export const mockedPromptNames: string[] = [
 ];
 
 /**
+ * One close function per mocked editor still waiting for its enter keypress:
+ * it gives back the `screen.type()` and `screen.keypress()` the editor took.
+ * Anchored on `globalThis` under a `Symbol.for()` key: `vi.resetModules()`
+ * wipes the module registry, so a set held in the module would leave an editor
+ * opened by a re-evaluated copy of this module unseen by the `beforeEach` of
+ * the original one.
+ */
+const openEditorsKey = Symbol.for('@inquirer/testing/openEditors');
+const globalStore = globalThis as typeof globalThis & {
+  [key: symbol]: unknown;
+};
+
+function isCloseSet(value: unknown): value is Set<() => void> {
+  return value instanceof Set;
+}
+
+const sharedEditors: unknown = globalStore[openEditorsKey];
+const openEditors: Set<() => void> = isCloseSet(sharedEditors)
+  ? sharedEditors
+  : new Set<() => void>();
+globalStore[openEditorsKey] = openEditors;
+
+/**
+ * Give `screen.type()` and `screen.keypress()` back to the prompts. A test
+ * that ends before submitting a mocked editor (a failed assertion, or an
+ * editor opened with `waitForUserInput: false` and left open) would
+ * otherwise send the keys of the following tests to that editor, up to the
+ * first enter. Called before each test by the Jest and Vitest adapters.
+ */
+export function closeOpenEditors(): void {
+  for (const close of openEditors) {
+    close();
+  }
+}
+
+/**
  * Factory body for mocking the `@inquirer/external-editor` package: the
  * mocked `editAsync` captures typed input instead of spawning a real editor.
  * It buffers all `screen.type()` calls and submits on
@@ -56,11 +92,17 @@ export function mockExternalEditor(spies: EditorSpies): {
         });
 
         const keypressSpy = spies.keypress();
+        const close = () => {
+          openEditors.delete(close);
+          typeSpy.mockRestore();
+          keypressSpy.mockRestore();
+        };
+        openEditors.add(close);
+
         keypressSpy.mockImplementation((key: string | KeypressEvent) => {
           const name = typeof key === 'string' ? key : key.name;
           if (name === 'enter' || name === 'return') {
-            typeSpy.mockRestore();
-            keypressSpy.mockRestore();
+            close();
             resolve(buffer);
           }
         });
