@@ -133,7 +133,10 @@ export default createPrompt(
       } else if (
         isNumberKey(key) &&
         numberLineRegex.test(rl.line) &&
-        // Past the last index, search the names instead (e.g. "2025" in a list of years).
+        // Only a 1-based index selects a choice: past the last index (e.g.
+        // "2025" in a list of years) or below the first ("0"), search the
+        // names instead.
+        Number(rl.line) >= 1 &&
         Number(rl.line) <= choices.length
       ) {
         const item = choices[Number(rl.line) - 1];
