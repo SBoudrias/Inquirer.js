@@ -171,11 +171,12 @@ export default createPrompt(
         const selection = choices
           .map((choice) => choice.toData())
           .filter((choice) => choice.checked);
-        const isValid = await validate(selection);
+        const isValid =
+          required && selection.length === 0
+            ? 'At least one choice must be selected'
+            : await validate(selection);
         setStatus('idle');
-        if (required && selection.length === 0) {
-          setError('At least one choice must be selected');
-        } else if (isValid === true) {
+        if (isValid === true) {
           setStatus('done');
           done(selection.map((choice) => choice.value));
         } else {
