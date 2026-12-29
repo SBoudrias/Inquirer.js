@@ -64,9 +64,11 @@ test.prop([partsArb])(
 const styledEmptyArb = styleArb.map((style) => style(''));
 test.skip.prop([partsArb, styledEmptyArb])(
   'a part styled around an empty string is omitted',
-  ([prefix, message, defaultValue, answer], styledEmpty) => {
+  ([prefix, message, defaultValue], styledEmpty) => {
+    // The answer is the styled-empty part under test; the parts that stay are
+    // the plain words joined by a single space.
     const parts = { prefix, message, defaultValue, answer: styledEmpty };
-    const expected = [prefix, message, defaultValue, answer]
+    const expected = [prefix, message, defaultValue, styledEmpty]
       .map((part) => stripVTControlCharacters(part ?? ''))
       .filter((part) => part.length > 0)
       .join(' ');
