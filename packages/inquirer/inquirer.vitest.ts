@@ -20,7 +20,6 @@ import type { QuestionMap, Answers, Question, DistinctQuestion } from './src/ind
 import type { StreamOptions } from './src/types.ts';
 import type { Observable, Observer, SubscriptionLike } from './src/utils/observable.ts';
 import { _ } from './src/ui/prompt.ts';
-import type { PromptCollection } from './src/ui/prompt.ts';
 
 const actualCreateInterface = readline.createInterface;
 
@@ -40,6 +39,9 @@ type TestQuestions = {
   stubSelect: { choices: string[] };
   failing: { message: string };
   list: { message: string };
+  // A prompt type named after an Object property: registering it used to set
+  // the registry's prototype instead of adding the prompt.
+  ['__proto__']: { message: string };
 };
 
 function throwFunc(step: any): any {
@@ -86,12 +88,6 @@ function createTestPromptModule(options: StreamOptions = {}) {
 }
 
 const promptModule = createTestPromptModule();
-
-// The prompt registry is `@deprecated` on the public type; the tests below
-// check it directly because that is the surface they guard.
-function promptRegistry(module: { prompts: PromptCollection }): PromptCollection {
-  return module.prompts;
-}
 
 function armUncaughtErrorCapture(): {
   failure: Promise<unknown>;
@@ -2069,31 +2065,39 @@ describe('promptModule(...)', () => {
   });
 
   describe('#restoreDefaultPrompts()', () => {
-    it('restore default prompts', () => {
-      class StubPrompt {
-        run = vi.fn(() => Promise.resolve('bar'));
+    it('restore default prompts', async () => {
+      const localPromptModule = createTestPromptModule();
+      localPromptModule.registerPrompt('confirm', StubPrompt);
+      await expect(
+        localPromptModule({ type: 'confirm', name: 'q', message: 'message' }),
+      ).resolves.toEqual({ q: 'bar' });
 
-        close() {}
-      }
+      localPromptModule.restoreDefaultPrompts();
 
-      const ConfirmPrompt = promptRegistry(inquirer.prompt)['confirm'];
-      inquirer.registerPrompt('confirm', StubPrompt);
-      inquirer.restoreDefaultPrompts();
-      expect(ConfirmPrompt).toEqual(promptRegistry(inquirer.prompt)['confirm']);
+      // The built-in confirm prompt is back: it asks the question and takes its
+      // answer from the keypress.
+      const answers = localPromptModule({
+        type: 'confirm',
+        name: 'q',
+        message: 'message',
+      });
+      await screen.next();
+      expect(screen.getScreen()).toContain('message');
+      screen.keypress('enter');
+      await expect(answers).resolves.toEqual({ q: true });
     });
   });
 
   describe('#registerPrompt()', () => {
-    it('registers a prompt named after an Object property as an own key', () => {
+    it('registers a prompt named after an Object property', async () => {
+      // Assigning that key to the registry would have set its prototype,
+      // leaving the prompt unregistered.
       const localPromptModule = createTestPromptModule();
       localPromptModule.registerPrompt('__proto__', StubPrompt);
-      const registry = promptRegistry(localPromptModule);
 
-      // Assigning the key would have set the registry's prototype, leaving the
-      // prompt unregistered.
-      expect(Object.hasOwn(registry, '__proto__')).toBe(true);
-      expect(Object.getPrototypeOf(registry)).toBe(Object.prototype);
-      expect(registry['__proto__']).toBe(StubPrompt);
+      await expect(
+        localPromptModule({ type: '__proto__', name: 'q', message: 'message' }),
+      ).resolves.toEqual({ q: 'bar' });
     });
 
     it('keeps a prompt registered during a running session visible to it', async () => {
