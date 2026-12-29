@@ -56,13 +56,10 @@ test.prop([partsArb])(
   },
 );
 
-// TODO: the default `statusLine` tests `part.length > 0`, so a part styled
-// around an empty string (`styleText('cyan', '')`, which an empty answer goes
-// through) counts as present and leaves a trailing space in the line. This
-// property states the expected behavior and is skipped until the filter reads
-// the visible text. Re-enable by removing the `.skip` below.
+// A part styled around an empty string: `styleText('cyan', '')`, which an
+// empty answer goes through, is escape codes around nothing.
 const styledEmptyArb = styleArb.map((style) => style(''));
-test.skip.prop([partsArb, styledEmptyArb])(
+test.prop([partsArb, styledEmptyArb])(
   'a part styled around an empty string is omitted',
   ([prefix, message, defaultValue], styledEmpty) => {
     // The answer is the styled-empty part under test; the parts that stay are
