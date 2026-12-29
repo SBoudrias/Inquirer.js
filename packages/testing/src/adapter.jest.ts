@@ -70,6 +70,21 @@ describe('jest adapter (public API)', () => {
     expect(await answer).toBe('some notes');
   });
 
+  it('keeps the editor default when submitted without typing', async () => {
+    const answer = editor({ message: 'Prompt', default: 'Make no mistakes.' });
+    screen.keypress('enter');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('Make no mistakes.');
+  });
+
+  it('allows replacing the editor default with an empty string', async () => {
+    const answer = editor({ message: 'Prompt', default: 'Make no mistakes.' });
+    screen.keypress('enter');
+    screen.type('');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('');
+  });
+
   describe('after a test leaves the mocked editor open', () => {
     it('opens the editor without submitting it', async () => {
       const controller = new AbortController();
