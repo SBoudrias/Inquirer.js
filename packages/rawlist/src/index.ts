@@ -119,8 +119,10 @@ function visibleKey(value: string): string {
 // The vim `j`/`k` motions fire on every keystroke of a typed key, so a choice
 // key that holds a `j` or `k` anywhere (readline reports `J` and `K` as `j`
 // and `k` too) collides with the motion.
+const vimMotionRegex = /[jk]/i;
+
 function overlapsVimMotion(key: string): boolean {
-  return /[jk]/i.test(visibleKey(key));
+  return vimMotionRegex.test(visibleKey(key));
 }
 
 function getSelectedChoice<Value>(
@@ -168,18 +170,17 @@ export default createPrompt(
     });
     const [errorMsg, setError] = useState<string>();
     const theme = useMemo(() => makeTheme(rawlistTheme, config.theme), [config.theme]);
-    const { keybindings } = theme;
     // When a choice key holds `j` or `k`, the vim motions would steal the
     // letters that pick that choice: letters are keys in this list and the
     // arrows and emacs chords still navigate.
-    const navigationKeybindings = useMemo(
+    const keybindings = useMemo(
       () =>
         choices.some(
           (choice) => isNavigableChoice(choice) && overlapsVimMotion(choice.key),
         )
-          ? keybindings.filter((binding) => binding !== 'vim')
-          : keybindings,
-      [choices, keybindings],
+          ? theme.keybindings.filter((binding) => binding !== 'vim')
+          : theme.keybindings,
+      [choices, theme.keybindings],
     );
     const prefix = usePrefix({ status, theme });
 
@@ -217,10 +218,7 @@ export default createPrompt(
           rl.write(value);
           setError(`"${styleText('red', value)}" isn't an available option`);
         }
-      } else if (
-        isUpKey(key, navigationKeybindings) ||
-        isDownKey(key, navigationKeybindings)
-      ) {
+      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         setError(undefined);
 
         // Look the new key up first: readline's line is only rewritten when
@@ -231,16 +229,16 @@ export default createPrompt(
         let nextKey;
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
-          const firstChoice = isDownKey(key, navigationKeybindings)
+          const firstChoice = isDownKey(key, keybindings)
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
           nextKey = stripVTControlCharacters(firstChoice.key);
         } else if (
           loop ||
-          (isUpKey(key, navigationKeybindings) && active !== bounds.first) ||
-          (isDownKey(key, navigationKeybindings) && active !== bounds.last)
+          (isUpKey(key, keybindings) && active !== bounds.first) ||
+          (isDownKey(key, keybindings) && active !== bounds.last)
         ) {
-          const offset = isUpKey(key, navigationKeybindings) ? -1 : 1;
+          const offset = isUpKey(key, keybindings) ? -1 : 1;
           let next = active;
           let nextChoice: NormalizedChoice<Value> | Separator | undefined;
           do {
