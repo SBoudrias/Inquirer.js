@@ -47,5 +47,9 @@ export function usePrefix({
 
   // There's a delay before we show the loader. So we want to ignore `loading` here, and pass idle instead.
   const iconName = status === 'loading' ? 'idle' : status;
-  return typeof prefix === 'string' ? prefix : (prefix[iconName] ?? prefix['idle']);
+  if (typeof prefix === 'string') return prefix;
+  // `status` is an open string type, so a caller can pass `toString` or
+  // `__proto__`: the lookup only matches a prefix the theme declares.
+  const icon = Object.hasOwn(prefix, iconName) ? prefix[iconName] : undefined;
+  return icon ?? prefix['idle'];
 }

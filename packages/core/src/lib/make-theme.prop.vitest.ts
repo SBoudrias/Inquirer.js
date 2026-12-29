@@ -45,3 +45,16 @@ test.prop([theme, theme])(
     expect(makeTheme(a, b)).toEqual(makeTheme(withoutUndefined(a), withoutUndefined(b)));
   },
 );
+
+test.prop([fc.constantFrom('__proto__', 'constructor', 'toString', 'valueOf'), theme])(
+  'a key named after an Object property never changes the merged theme prototype',
+  (key, partial) => {
+    // `fromEntries` defines an own data property, the shape a theme read from a
+    // file has for `__proto__`.
+    const merged = makeTheme(Object.fromEntries<unknown>([[key, partial]]));
+
+    expect(Object.getPrototypeOf(merged)).toBe(Object.prototype);
+    expect(Object.hasOwn(merged, key)).toBe(true);
+    expect(merged.prefix).toEqual(makeTheme().prefix);
+  },
+);

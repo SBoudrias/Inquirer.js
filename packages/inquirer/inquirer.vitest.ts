@@ -39,6 +39,9 @@ type TestQuestions = {
   stubSelect: { choices: string[] };
   failing: { message: string };
   list: { message: string };
+  // A prompt type named after an Object property: registering it used to set
+  // the registry's prototype instead of adding the prompt.
+  ['__proto__']: { message: string };
 };
 
 function throwFunc(step: any): any {
@@ -2062,17 +2065,63 @@ describe('promptModule(...)', () => {
   });
 
   describe('#restoreDefaultPrompts()', () => {
-    it('restore default prompts', () => {
-      class StubPrompt {
-        run = vi.fn(() => Promise.resolve('bar'));
+    it('restore default prompts', async () => {
+      const localPromptModule = createTestPromptModule();
+      localPromptModule.registerPrompt('confirm', StubPrompt);
+      await expect(
+        localPromptModule({ type: 'confirm', name: 'q', message: 'message' }),
+      ).resolves.toEqual({ q: 'bar' });
 
-        close() {}
-      }
+      localPromptModule.restoreDefaultPrompts();
 
-      const ConfirmPrompt = inquirer.prompt.prompts['confirm'];
-      inquirer.registerPrompt('confirm', StubPrompt);
-      inquirer.restoreDefaultPrompts();
-      expect(ConfirmPrompt).toEqual(inquirer.prompt.prompts['confirm']);
+      // The built-in confirm prompt is back: it asks the question and takes its
+      // answer from the keypress.
+      const answers = localPromptModule({
+        type: 'confirm',
+        name: 'q',
+        message: 'message',
+      });
+      await screen.next();
+      expect(screen.getScreen()).toContain('message');
+      screen.keypress('enter');
+      await expect(answers).resolves.toEqual({ q: true });
+    });
+  });
+
+  describe('#registerPrompt()', () => {
+    it('registers a prompt named after an Object property', async () => {
+      // Assigning that key to the registry would have set its prototype,
+      // leaving the prompt unregistered.
+      const localPromptModule = createTestPromptModule();
+      localPromptModule.registerPrompt('__proto__', StubPrompt);
+
+      await expect(
+        localPromptModule({ type: '__proto__', name: 'q', message: 'message' }),
+      ).resolves.toEqual({ q: 'bar' });
+    });
+
+    it('keeps a prompt registered during a running session visible to it', async () => {
+      // A session takes the registry when it starts and keeps it, so a prompt
+      // registered mid-run must land in that same object.
+      const localPromptModule = inquirer.createPromptModule<TestQuestions>({
+        output: screen.createOutput(),
+      });
+      localPromptModule.registerPrompt('stub', StubPrompt);
+
+      const answers = await localPromptModule([
+        {
+          type: 'stub',
+          name: 'a',
+          message: 'message',
+          when() {
+            localPromptModule.registerPrompt('stub2', StubPrompt);
+            return true;
+          },
+        },
+        { type: 'stub2', name: 'b', message: 'message', default: 'x' },
+      ]);
+
+      expect(answers).toEqual({ a: 'bar', b: 'bar' });
     });
   });
 });

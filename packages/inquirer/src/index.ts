@@ -63,6 +63,14 @@ type PromptModuleApi<Prompts extends Record<string, Record<string, unknown>> = n
     answers?: Partial<A>,
   ): PromptReturnType<A>;
 } & {
+  /**
+   * The registry of prompt types, keyed by the `type` a question passes.
+   *
+   * @deprecated Register prompt types with `registerPrompt()` and read them
+   * back with `prompts[name]` only for legacy interoperability: the registry
+   * object is an implementation detail, so its shape may change in a future
+   * major version.
+   */
   prompts: PromptCollection;
   registerPrompt(
     name: string,
@@ -141,7 +149,20 @@ export function createPromptModule<
     name: string,
     prompt: LegacyPromptConstructor | PromptFn,
   ) {
-    promptModule.prompts[name] = prompt;
+    // Written in place: a session already running took this registry object
+    // when it started, so replacing it would hide the new prompt from it.
+    if (name === '__proto__') {
+      // Assigning that key would set the registry's prototype instead of
+      // registering the prompt, so define it as an own data property.
+      Object.defineProperty(promptModule.prompts, name, {
+        configurable: true,
+        enumerable: true,
+        value: prompt,
+        writable: true,
+      });
+    } else {
+      promptModule.prompts[name] = prompt;
+    }
     return this;
   };
 
