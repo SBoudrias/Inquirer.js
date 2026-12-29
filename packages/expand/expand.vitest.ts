@@ -519,6 +519,26 @@ describe('expand prompt', () => {
       events.keypress('enter');
       await expect(answer).resolves.toEqual('A');
     });
+
+    it('selects a styled choice whose styled key is also the default', async () => {
+      // A caller may reuse the same styled key for the choice and the default.
+      const keyA = bold('a');
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: [
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          { key: keyA as 'a', name: 'Alpha', value: 'A' },
+          { key: 'b' as const, name: 'Beta', value: 'B' },
+        ],
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        default: keyA as 'a',
+      });
+
+      expect(getScreen()).toContain('(Abh)');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('A');
+    });
   });
 });
 

@@ -103,7 +103,9 @@ const helpChoice = {
 
 const expand = createPrompt(
   <const Value>(config: ExpandConfig<Value>, done: (value: Value) => void) => {
-    const { default: defaultKey = 'h' } = config;
+    // A styled default key is matched and shown on its visible text, like the
+    // choice keys it points at.
+    const defaultKey = stripVTControlCharacters(config.default ?? 'h');
     const choices = useMemo(() => normalizeChoices(config.choices), [config.choices]);
     const [status, setStatus] = useState<Status>('idle');
     const [value, setValue] = useState<string>('');
