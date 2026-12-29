@@ -4,23 +4,25 @@
 // keypress (prompt handlers run) and its line editor processes the key
 // (space/tab/printable characters land in `rl.line`). Keys without a
 // faithful byte encoding have no entry here and keep the synthetic event.
-const namedKeySequences: Readonly<Record<string, string>> = {
-  up: '\u001b[A',
-  down: '\u001b[B',
-  right: '\u001b[C',
-  left: '\u001b[D',
-  home: '\u001b[H',
-  end: '\u001b[F',
-  insert: '\u001b[2~',
-  delete: '\u001b[3~',
-  pageup: '\u001b[5~',
-  pagedown: '\u001b[6~',
-  enter: '\r',
-  return: '\n',
-  tab: '\t',
-  backspace: '\u007f',
-  space: ' ',
-};
+// A Map, not a plain object: the name comes from whoever calls the test API, so
+// a value like `constructor` must not match an inherited Object property.
+const namedKeySequences = new Map<string, string>([
+  ['up', '\u001b[A'],
+  ['down', '\u001b[B'],
+  ['right', '\u001b[C'],
+  ['left', '\u001b[D'],
+  ['home', '\u001b[H'],
+  ['end', '\u001b[F'],
+  ['insert', '\u001b[2~'],
+  ['delete', '\u001b[3~'],
+  ['pageup', '\u001b[5~'],
+  ['pagedown', '\u001b[6~'],
+  ['enter', '\r'],
+  ['return', '\n'],
+  ['tab', '\t'],
+  ['backspace', '\u007f'],
+  ['space', ' '],
+]);
 
 type KeyLike =
   | string
@@ -37,11 +39,7 @@ function isSingleCodePoint(value: string): boolean {
 }
 
 function sequenceForName(name: string): string | null {
-  // `name` is whatever a test passed to `keypress()`, so an inherited Object
-  // property (`constructor`, `toString`, `__proto__`) must not resolve here.
-  const sequence = Object.hasOwn(namedKeySequences, name)
-    ? namedKeySequences[name]
-    : undefined;
+  const sequence = namedKeySequences.get(name);
   if (sequence !== undefined) return sequence;
 
   // A lone character is its own encoding: typing it inserts it into the
