@@ -430,6 +430,96 @@ describe('expand prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual('diff');
   });
+
+  // A styled key is a plain key once its escape sequences are read past: the
+  // user types the letter they read, and the listed line keeps the styling.
+  describe('styled choice keys', () => {
+    const bold = (text: string) => `\u001B[1m${text}\u001B[22m`;
+    const green = (text: string) => `\u001B[32m${text}\u001B[39m`;
+
+    const styledChoices = (style: (text: string) => string) => [
+      // The key type only spells out the plain letter the user types.
+      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+      { key: style('a') as 'a', name: 'Alpha', value: 'A' },
+      { key: 'b' as const, name: 'Beta', value: 'B' },
+    ];
+
+    it.each([
+      { style: bold, styled: 'bold' },
+      { style: green, styled: 'colored' },
+    ])('selects a $styled key typed as its visible text', async ({ style }) => {
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: styledChoices(style),
+      });
+
+      events.type('a');
+      expect(getScreen()).toContain('>> Alpha');
+
+      events.keypress('enter');
+      expect(getScreen()).toContain('✔ Pick Alpha');
+      await expect(answer).resolves.toEqual('A');
+    });
+
+    it('selects a styled key in a prompt that starts collapsed', async () => {
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: styledChoices(bold),
+        expanded: false,
+      });
+
+      expect(getScreen()).toContain('(abH)');
+
+      events.type('a');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('A');
+    });
+
+    it('keeps the styling of a key in the listed choices', async () => {
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: styledChoices(bold),
+        expanded: true,
+      });
+
+      expect(getScreen({ raw: true })).toContain(`  ${bold('a')}) Alpha`);
+      expect(getScreen()).toContain('a) Alpha');
+
+      events.type('a');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('A');
+    });
+
+    it('highlights the choice of a styled key on its visible text', async () => {
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: styledChoices(bold),
+        expanded: true,
+        theme: { style: { highlight: (text: string) => `> ${text.trim()}` } },
+      });
+
+      events.type('a');
+      expect(getScreen()).toContain('> a) Alpha');
+      expect(getScreen()).toContain('>> Alpha');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('A');
+    });
+
+    it('selects a styled default key on Enter', async () => {
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: styledChoices(bold),
+        default: 'a',
+      });
+
+      // The default letter is the one the user reads, shown uppercased.
+      expect(getScreen()).toContain('(Abh)');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('A');
+    });
+  });
 });
 
 describe('expand types', () => {
