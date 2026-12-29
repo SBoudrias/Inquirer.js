@@ -58,6 +58,20 @@ describe('render()', () => {
     await expect(answer).resolves.toBe('escape');
   });
 
+  it('passes a key named after an Object property to the prompt', async () => {
+    // The harness looked the name up in a plain object table, so `constructor`
+    // resolved to an inherited Object property and the write to the input
+    // stream died on a non-Buffer chunk.
+    const prompt = createPrompt<string, { message: string }>((config, done) => {
+      useKeypress((key) => done(key.name));
+      return config.message;
+    });
+
+    const { answer, events } = await render(prompt, { message: 'Press a key' });
+    events.keypress('constructor');
+    await expect(answer).resolves.toBe('constructor');
+  });
+
   it("delivers special keys to the prompt's readline line", async () => {
     // keypress() sends the terminal's byte sequence, so space and tab reach
     // rl.line like a physical keystroke — the previous synthetic event

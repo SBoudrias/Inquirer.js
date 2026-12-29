@@ -2075,6 +2075,19 @@ describe('promptModule(...)', () => {
       expect(ConfirmPrompt).toEqual(inquirer.prompt.prompts['confirm']);
     });
   });
+
+  describe('#registerPrompt()', () => {
+    it('registers a prompt named after an Object property as an own key', () => {
+      const localPromptModule = createTestPromptModule();
+      localPromptModule.registerPrompt('__proto__', StubPrompt);
+
+      // Assigning the key would have set the registry's prototype, leaving the
+      // prompt unregistered.
+      expect(Object.hasOwn(localPromptModule.prompts, '__proto__')).toBe(true);
+      expect(Object.getPrototypeOf(localPromptModule.prompts)).toBe(Object.prototype);
+      expect(localPromptModule.prompts['__proto__']).toBe(StubPrompt);
+    });
+  });
 });
 
 describe('AbortSignal support', () => {

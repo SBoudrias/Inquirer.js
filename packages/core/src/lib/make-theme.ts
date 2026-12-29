@@ -13,6 +13,22 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   );
 }
 
+// Copies an own key of the source into the merged theme, the way object spread
+// does: `target[key] = value` would reach the inherited `__proto__` setter for
+// that key and set the theme's prototype instead of defining the key.
+function setOwnValue(target: Record<string, unknown>, key: string, value: unknown): void {
+  if (key === '__proto__') {
+    Object.defineProperty(target, key, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true,
+    });
+  } else {
+    target[key] = value;
+  }
+}
+
 function mergeInto(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
@@ -27,9 +43,9 @@ function mergeInto(
     if (isPlainObject(prevValue) && isPlainObject(value)) {
       const merged: Record<string, unknown> = { ...prevValue };
       mergeInto(merged, value);
-      target[key] = merged;
+      setOwnValue(target, key, merged);
     } else {
-      target[key] = value;
+      setOwnValue(target, key, value);
     }
   }
 }

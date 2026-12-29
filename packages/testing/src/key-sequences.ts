@@ -37,7 +37,11 @@ function isSingleCodePoint(value: string): boolean {
 }
 
 function sequenceForName(name: string): string | null {
-  const sequence = namedKeySequences[name];
+  // `name` is whatever a test passed to `keypress()`, so an inherited Object
+  // property (`constructor`, `toString`, `__proto__`) must not resolve here.
+  const sequence = Object.hasOwn(namedKeySequences, name)
+    ? namedKeySequences[name]
+    : undefined;
   if (sequence !== undefined) return sequence;
 
   // A lone character is its own encoding: typing it inserts it into the

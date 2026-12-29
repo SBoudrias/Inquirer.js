@@ -141,7 +141,9 @@ export function createPromptModule<
     name: string,
     prompt: LegacyPromptConstructor | PromptFn,
   ) {
-    promptModule.prompts[name] = prompt;
+    // A computed key defines an own property, so a prompt registered as
+    // `__proto__` lands in the registry instead of setting its prototype.
+    promptModule.prompts = { ...promptModule.prompts, [name]: prompt };
     return this;
   };
 
