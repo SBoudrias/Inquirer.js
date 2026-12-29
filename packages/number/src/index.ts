@@ -11,6 +11,7 @@ import {
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
+import { stripVTControlCharacters } from 'node:util';
 import { isStepOf } from './is-step-of.ts';
 
 // Only plain decimal forms are accepted. `Number()` alone would also parse
@@ -175,7 +176,12 @@ export default createPrompt(
         prefix,
         message,
         defaultValue: defaultStr,
-        answer: formattedValue,
+        // An empty answer is the cursor's slot while the prompt takes input.
+        // Once settled, pass no part so no slot trails the line.
+        answer:
+          status === 'done' && stripVTControlCharacters(formattedValue) === ''
+            ? undefined
+            : formattedValue,
       }),
       error,
     ];

@@ -36,6 +36,27 @@ const overwriteChoicesWithoutName = overwriteChoices.map((choice) => ({
 }));
 
 describe('expand prompt', () => {
+  it('keeps the cursor in the slot after the key list while the typed key is empty', async () => {
+    // Regression test: the status line drops a part with no visible text — the
+    // empty typed key — and with it the separator space the cursor sits in.
+    // The screen trims trailing whitespace, so pin the raw frame's cursor
+    // column: one past the last part, not right after it.
+    const { answer, events, getScreen } = await render(expand, {
+      message: 'Q',
+      choices: [{ key: 'a', name: 'Alpha', value: 'alpha' }],
+    });
+
+    expect(getScreen({ raw: true })).toBe('? Q (aH)\u001b[10G');
+
+    // The first keystroke fills the slot instead of moving the gap.
+    events.type('a');
+    expect(getScreen({ raw: true }).endsWith('\u001b[11G')).toBe(true);
+    expect(getScreen()).toContain('? Q (aH) a');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('alpha');
+  });
+
   it('selects in collapsed mode', async () => {
     const { answer, events, getScreen } = await render(expand, {
       message: 'Overwrite this file?',

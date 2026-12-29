@@ -12,6 +12,7 @@ import {
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
+import { stripVTControlCharacters } from 'node:util';
 
 type InputTheme = {
   validationFailureMode: 'keep' | 'clear';
@@ -145,7 +146,12 @@ export default createPrompt<string, InputConfig>((config, done) => {
       prefix,
       message,
       defaultValue: defaultStr,
-      answer: formattedValue,
+      // An empty answer is the cursor's slot while the prompt takes input;
+      // once settled, pass no part so no slot trails the line.
+      answer:
+        status === 'done' && stripVTControlCharacters(formattedValue) === ''
+          ? undefined
+          : formattedValue,
     }),
     error,
   ];

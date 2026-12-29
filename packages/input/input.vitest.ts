@@ -161,9 +161,9 @@ describe('input prompt', () => {
   });
 
   it.each([
-    { message: 'ABCDEF', columns: 8, expected: '? ABCDEF\n' },
-    { message: '界界界', columns: 8, expected: '? 界界界\n' },
-    { message: '界界界', columns: 5, expected: '? 界\n界界' },
+    { message: 'ABCDEF', columns: 9, expected: '? ABCDEF\n' },
+    { message: '界界界', columns: 9, expected: '? 界界界\n' },
+    { message: '界界界', columns: 5, expected: '? 界\n界界\n' },
     { message: '界界界界界界', columns: 7, expected: '? 界界\n界界界\n界' },
   ])(
     'wraps "$message" in $columns terminal columns',
@@ -198,14 +198,14 @@ describe('input prompt', () => {
       columns: 5,
       typed: '界',
       validate: undefined as ((v: string) => string | boolean) | undefined,
-      cursorUps: 1,
+      cursorUps: 2,
     },
     {
       message: '界界界',
       columns: 5,
       typed: '界',
       validate: (v: string) => v.length > 1 || 'err below',
-      cursorUps: 1,
+      cursorUps: 2,
     },
     {
       message: 'ABCDE',
@@ -794,6 +794,112 @@ describe('input prompt', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('John  Doe');
+  });
+
+  it('keeps the cursor in the slot after the message while the answer is empty', async () => {
+    // Regression test: the status line drops a part with no visible text — the
+    // empty answer — and with it the separator space the cursor sits in. The
+    // screen trims trailing whitespace, so pin the raw frame's cursor column:
+    // one past the message, not right after it.
+    const { answer, events, getScreen } = await render(input, { message: 'Q' });
+
+    expect(getScreen({ raw: true })).toBe('? Q\u001b[5G');
+
+    // The first keystroke fills the slot instead of moving the gap: the cursor
+    // advances by the one character typed.
+    events.type('a');
+    const typedRaw = getScreen({ raw: true });
+    expect(stripVTControlCharacters(typedRaw).trim()).toBe('? Q a');
+    expect(typedRaw.endsWith('\u001b[6G')).toBe(true);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('a');
+  });
+
+  it('keeps the cursor slot after a shown default', async () => {
+    const { answer, events, getScreen } = await render(input, {
+      message: 'Q',
+      default: 'abc',
+    });
+
+    expect(getScreen({ raw: true })).toBe('? Q (abc)\u001b[11G');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('abc');
+  });
+
+  it('does not add the slot to a line that already ends in a space', async () => {
+    // A custom status line can render its own separator after the message;
+    // the prompt must not double it (which would put the cursor one column
+    // past the slot until the first keystroke caught it up).
+    const { answer, events, getScreen } = await render(input, {
+      message: 'Name',
+      theme: {
+        style: {
+          statusLine: ({
+            message,
+            answer,
+          }: Parameters<Theme['style']['statusLine']>[0]) =>
+            `${message}: ${answer ?? ''}`,
+        },
+      },
+    });
+
+    expect(getScreen({ raw: true })).toBe('Name:\u001b[7G');
+
+    events.type('a');
+    expect(getScreen({ raw: true })).toBe('\u001b[2K\u001b[GName: a\u001b[8G');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('a');
+  });
+
+  it('adds no slot to a line with no parts at all', async () => {
+    // With no prefix and no message the status line is empty; a lone slot
+    // space there put the cursor one column in and painted typed text on top
+    // of it. The screen manager writes nothing but a cursor move, so drive the
+    // prompt through plain streams: `render()` waits for a visible chunk.
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    let raw = '';
+    stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      raw += chunk;
+    });
+
+    const answer = input(
+      { message: '', theme: { prefix: '' } },
+      {
+        input: stdin,
+        output: stdout,
+      },
+    );
+    await setImmediate();
+    expect(raw).toBe('\n\u001b[1G');
+
+    raw = '';
+    stdin.write('a');
+    await setImmediate();
+    expect(raw).toBe('\u001b[2K\u001b[1A\u001b[2K\u001b[Ga\u001b[2G');
+
+    stdin.write('\r');
+    await expect(answer).resolves.toEqual('a');
+  });
+
+  it('drops the cursor slot once an empty answer is settled', async () => {
+    // On a color terminal `theme.style.answer('')` is a pair of SGR codes
+    // around nothing, which the status line leaves out (#2652). The slot only
+    // exists while the prompt takes input, so settling an empty answer must
+    // not bring the space (or the empty codes) back.
+    const { answer, events, getFullOutput } = await render(input, {
+      message: 'Q',
+      theme: { style: { answer: (text: string) => `\u001b[36m${text}\u001b[39m` } },
+    });
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('');
+    const full = await getFullOutput({ raw: true });
+    expect(full.endsWith('✔ Q\u001b[4G\n\u001b[G\u001b[?25h')).toBe(true);
+    expect(full).not.toContain('\u001b[36m');
   });
 
   it('is theme-able', async () => {

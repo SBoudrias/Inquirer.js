@@ -38,22 +38,41 @@ describe('password prompt', () => {
     const raw = getScreen({ raw: true });
     const promptLine = stripVTControlCharacters(raw).split('\n')[0] ?? '';
     expect(promptLine).toBe('? Enter your password');
-    // The statusLine default trims the line's trailing end: with nothing typed
-    // yet, the cursor sits right after the message (the separator space
-    // between the message and the typed value appears once one is typed).
-    expect(raw.endsWith(cursorTo(promptLine.length))).toBe(true);
+    // The painted line trims the trailing space, so the raw cursor is what
+    // shows the slot: one column past the visible message.
+    expect(raw.endsWith(cursorTo(promptLine.length + 1))).toBe(true);
 
     events.type('J');
     const typedRaw = getScreen({ raw: true });
     const typedLine = stripVTControlCharacters(typedRaw).split('\n')[0] ?? '';
     expect(typedLine).toBe('? Enter your password *');
-    // Once the value is non-empty, the mask character takes the separator slot.
+    // Once the value is non-empty, the mask character takes the cursor slot
+    // and the cursor does not move.
     expect(typedRaw.endsWith(cursorTo(typedLine.length))).toBe(true);
 
     // Settle the prompt: leaving it pending makes the harness reject it with an
     // unhandled ExitPromptError when the test worker tears down (flaky CI runs).
     events.keypress('enter');
     await expect(answer).resolves.toEqual('J');
+  });
+
+  it('drops the cursor slot once an empty masked answer is settled', async () => {
+    // On a color terminal `theme.style.answer('')` is a pair of SGR codes
+    // around nothing, which the status line leaves out (#2652). The slot only
+    // exists while the prompt takes input, so settling an empty answer must
+    // not bring the space (or the empty codes) back.
+    const { answer, events, getFullOutput } = await render(password, {
+      message: 'Q',
+      mask: true,
+      toggleMask: false,
+      theme: { style: { answer: (text: string) => `\u001b[36m${text}\u001b[39m` } },
+    });
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('');
+    const full = await getFullOutput({ raw: true });
+    expect(full.endsWith('✔ Q\u001b[4G\n\u001b[G\u001b[?25h')).toBe(true);
+    expect(full).not.toContain('\u001b[36m');
   });
 
   it('handle muted input', async () => {

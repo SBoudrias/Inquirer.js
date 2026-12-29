@@ -23,8 +23,8 @@ const styleArb = fc.constantFrom<(text: string) => string>(
 );
 
 // A part a prompt could hand over: missing, empty, plain or styled. An empty
-// part is left unstyled here because `styleText('bold', '')` is exactly the
-// case the default `statusLine` cannot see — see the TODO below.
+// part is left unstyled by the generator: a styled-empty one has its own
+// property below, where it stands for the answer slot.
 const textArb = fc.string({
   unit: fc.constantFrom(...'abcdeino '.split(''), '\u0301', '\u0323'),
   maxLength: 6,
@@ -46,29 +46,37 @@ test.prop([partsArb])(
     const parts = { prefix, message, defaultValue, answer };
     // The plain line the parts spell out: the parts with visible text, joined
     // by a single space. Styling changes nothing about which parts appear.
-    const expected = [prefix, message, defaultValue, answer]
+    const visible = [prefix, message, defaultValue, answer]
       .map((part) => stripVTControlCharacters(part ?? ''))
-      .filter((part) => part.length > 0)
-      .join(' ');
+      .filter((part) => part.length > 0);
+    // An answer part with no visible text still keeps the separator space the
+    // cursor sits in, as long as the line shows something before it.
+    const emptyAnswer =
+      answer !== undefined && stripVTControlCharacters(answer).length === 0;
+    const expected =
+      emptyAnswer && visible.length > 0 ? `${visible.join(' ')} ` : visible.join(' ');
 
     const line = defaultTheme.style.statusLine(parts);
     expect(stripVTControlCharacters(line)).toBe(expected);
   },
 );
 
-// A part styled around an empty string: `styleText('cyan', '')`, which an
-// empty answer goes through, is escape codes around nothing.
+// An answer styled around an empty string: `styleText('cyan', '')`, which an
+// empty answer goes through, is escape codes around nothing. The default
+// `statusLine` leaves the codes out, but the part still claims the separator
+// space the cursor sits in.
 const styledEmptyArb = styleArb.map((style) => style(''));
 test.prop([partsArb, styledEmptyArb])(
-  'a part styled around an empty string is omitted',
+  'an answer styled around an empty string keeps the slot, not its styling',
   ([prefix, message, defaultValue], styledEmpty) => {
-    // The answer is the styled-empty part under test; the parts that stay are
-    // the plain words joined by a single space.
     const parts = { prefix, message, defaultValue, answer: styledEmpty };
-    const expected = [prefix, message, defaultValue, styledEmpty]
+    const visible = [prefix, message, defaultValue]
       .map((part) => stripVTControlCharacters(part ?? ''))
-      .filter((part) => part.length > 0)
-      .join(' ');
-    expect(stripVTControlCharacters(defaultTheme.style.statusLine(parts))).toBe(expected);
+      .filter((part) => part.length > 0);
+    const expected = visible.length > 0 ? `${visible.join(' ')} ` : '';
+
+    const line = defaultTheme.style.statusLine(parts);
+    expect(stripVTControlCharacters(line)).toBe(expected);
+    expect(line).not.toContain(styledEmpty);
   },
 );

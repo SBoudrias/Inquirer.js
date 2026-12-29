@@ -8,6 +8,24 @@ afterEach(() => {
 });
 
 describe('confirm prompt', () => {
+  it('keeps the cursor in the slot after the hint while the answer is empty', async () => {
+    // Regression test: the status line drops a part with no visible text — the
+    // empty answer — and with it the separator space the cursor sits in. The
+    // screen trims trailing whitespace, so pin the raw frame's cursor column:
+    // one past the hint, not right after it.
+    const { answer, events, getScreen } = await render(confirm, { message: 'Q' });
+
+    expect(getScreen({ raw: true })).toBe('? Q (Y/n)\u001b[11G');
+
+    // The first keystroke fills the slot instead of moving the gap.
+    events.type('y');
+    expect(getScreen({ raw: true }).endsWith('\u001b[12G')).toBe(true);
+    expect(getScreen()).toBe('? Q (Y/n) y');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(true);
+  });
+
   it('handles "yes"', async () => {
     const { answer, events, getScreen } = await render(confirm, {
       message: 'Do you want to proceed?',

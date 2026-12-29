@@ -205,7 +205,12 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       prefix,
       message,
       defaultValue: status === 'done' ? undefined : defaultValue,
-      answer: formattedValue,
+      // An empty answer is the cursor's slot while the prompt takes input.
+      // Once settled, pass no part so no slot trails the line.
+      answer:
+        status === 'done' && stripVTControlCharacters(formattedValue) === ''
+          ? undefined
+          : formattedValue,
     }),
     error,
   ];

@@ -548,6 +548,53 @@ describe('number prompt', () => {
     await expect(answer).resolves.toBe(123);
   });
 
+  it('keeps the cursor in the slot after the message while the answer is empty', async () => {
+    // Regression test: the status line drops a part with no visible text — the
+    // empty answer — and with it the separator space the cursor sits in. The
+    // screen trims trailing whitespace, so pin the raw frame's cursor column:
+    // one past the message, not right after it.
+    const { answer, events, getScreen } = await render(number, { message: 'Q' });
+
+    expect(getScreen({ raw: true })).toBe('? Q\u001b[5G');
+
+    // The first keystroke fills the slot instead of moving the gap.
+    events.type('1');
+    expect(getScreen({ raw: true }).endsWith('\u001b[6G')).toBe(true);
+    expect(getScreen()).toBe('? Q 1');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(1);
+  });
+
+  it('keeps the cursor slot after a shown default', async () => {
+    const { answer, events, getScreen } = await render(number, {
+      message: 'Q',
+      default: 5,
+    });
+
+    expect(getScreen({ raw: true })).toBe('? Q (5)\u001b[9G');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(5);
+  });
+
+  it('drops the cursor slot once an empty answer is settled', async () => {
+    // On a color terminal `theme.style.answer('')` is a pair of SGR codes
+    // around nothing, which the status line leaves out (#2652). The slot only
+    // exists while the prompt takes input, so settling an empty answer must
+    // not bring the space (or the empty codes) back.
+    const { answer, events, getFullOutput } = await render(number, {
+      message: 'Q',
+      theme: { style: { answer: (text: string) => `\u001b[36m${text}\u001b[39m` } },
+    });
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBeUndefined();
+    const full = await getFullOutput({ raw: true });
+    expect(full.endsWith('✔ Q\u001b[4G\n\u001b[G\u001b[?25h')).toBe(true);
+    expect(full).not.toContain('\u001b[36m');
+  });
+
   it('clears the error when the same answer is accepted on resubmit', async () => {
     let validations = 0;
     const { answer, events, getScreen, nextRender } = await render(number, {
