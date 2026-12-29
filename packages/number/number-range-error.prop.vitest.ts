@@ -7,7 +7,9 @@ import number from './src/index.ts';
 // drawn independently — either may be absent — because the range error may
 // only name the bounds that were actually set: an absent one is an infinity
 // inside the check, and no infinity belongs in a message a person reads.
-const bound = fc.tuple(fc.integer({ min: 1, max: 99 }), fc.boolean());
+// Zero is a magnitude like any other: `0` is a bound a config can set, and the
+// falsy zero is the one a `if (config.min)` check would drop.
+const bound = fc.tuple(fc.integer({ min: 0, max: 99 }), fc.boolean());
 
 type RangeCase = { bounds: { min?: number; max?: number }; typed: number };
 
@@ -21,8 +23,10 @@ const rangeCase = fc
   .filter(([min, max]) => min !== undefined || max !== undefined)
   .map(([min, max, offset, above]): RangeCase => {
     const bounds: { min?: number; max?: number } = {};
-    if (min !== undefined) bounds.min = min[1] ? min[0] : -min[0];
-    if (max !== undefined) bounds.max = max[1] ? max[0] : -max[0];
+    // `0 - magnitude` rather than `-magnitude`: a zero bound has no sign, so a
+    // failing case reads as `0` and not as the signed `-0`.
+    if (min !== undefined) bounds.min = min[1] ? min[0] : 0 - min[0];
+    if (max !== undefined) bounds.max = max[1] ? max[0] : 0 - max[0];
 
     // A value outside the range, on the side of a bound that is set — when
     // both are set, the side the last boolean picks.
