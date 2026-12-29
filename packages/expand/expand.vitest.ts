@@ -437,10 +437,13 @@ describe('expand prompt', () => {
     const bold = (text: string) => `\u001B[1m${text}\u001B[22m`;
     const green = (text: string) => `\u001B[32m${text}\u001B[39m`;
 
+    // The key type only spells out the plain letter the user types, so a
+    // styled or composed key needs a cast to be passed at all.
+    // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+    const asKey = (key: string) => key as 'a';
+
     const styledChoices = (style: (text: string) => string) => [
-      // The key type only spells out the plain letter the user types.
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      { key: style('a') as 'a', name: 'Alpha', value: 'A' },
+      { key: asKey(style('a')), name: 'Alpha', value: 'A' },
       { key: 'b' as const, name: 'Beta', value: 'B' },
     ];
 
@@ -522,19 +525,39 @@ describe('expand prompt', () => {
 
     it('selects a styled choice whose styled key is also the default', async () => {
       // A caller may reuse the same styled key for the choice and the default.
-      const keyA = bold('a');
+      const keyA = asKey(bold('a'));
       const { answer, events, getScreen } = await render(expand, {
         message: 'Pick',
         choices: [
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-          { key: keyA as 'a', name: 'Alpha', value: 'A' },
+          { key: keyA, name: 'Alpha', value: 'A' },
           { key: 'b' as const, name: 'Beta', value: 'B' },
         ],
-        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-        default: keyA as 'a',
+        default: keyA,
       });
 
       expect(getScreen()).toContain('(Abh)');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('A');
+    });
+
+    // The terminal may send either canonical form of an accent, so the typed
+    // key is compared to the stored one in the same form.
+    it.each([
+      { stored: '\u00E1', typed: 'a\u0301', label: 'composed key, decomposed input' },
+      { stored: 'a\u0301', typed: '\u00E1', label: 'decomposed key, composed input' },
+    ])('matches a styled $label', async ({ stored, typed }) => {
+      const { answer, events, getScreen } = await render(expand, {
+        message: 'Pick',
+        choices: [
+          { key: asKey(bold(stored)), name: 'Alpha', value: 'A' },
+          { key: 'b' as const, name: 'Beta', value: 'B' },
+        ],
+        expanded: true,
+      });
+
+      events.type(typed);
+      expect(getScreen()).toContain('>> Alpha');
 
       events.keypress('enter');
       await expect(answer).resolves.toEqual('A');

@@ -104,8 +104,8 @@ const helpChoice = {
 const expand = createPrompt(
   <const Value>(config: ExpandConfig<Value>, done: (value: Value) => void) => {
     // A styled default key is matched and shown on its visible text, like the
-    // choice keys it points at.
-    const defaultKey = stripVTControlCharacters(config.default ?? 'h');
+    // choice keys it points at, in the same canonical form the keys normalize to.
+    const defaultKey = stripVTControlCharacters(config.default ?? 'h').normalize();
     const choices = useMemo(() => normalizeChoices(config.choices), [config.choices]);
     const [status, setStatus] = useState<Status>('idle');
     const [value, setValue] = useState<string>('');
@@ -116,7 +116,7 @@ const expand = createPrompt(
 
     useKeypress((event, rl) => {
       if (isEnterKey(event)) {
-        const answer = (value.trim() || defaultKey).toLowerCase();
+        const answer = (value.trim() || defaultKey).toLowerCase().normalize();
         if (answer === 'h' && !expanded) {
           // The line event cleared readline's line, but the typed "h" would
           // stay displayed; clear it so the next keystroke starts fresh.
@@ -124,11 +124,12 @@ const expand = createPrompt(
           setExpanded(true);
         } else {
           // The user types the key they read, so a styled key is compared on
-          // its visible text; its escape sequences stay on the listed line.
+          // its visible text, in the same canonical form; its escape sequences
+          // stay on the listed line.
           const selectedChoice = choices.find(
             (choice): choice is NormalizedChoice<Value> =>
               !Separator.isSeparator(choice) &&
-              stripVTControlCharacters(choice.key) === answer,
+              stripVTControlCharacters(choice.key).normalize() === answer,
           );
           if (selectedChoice) {
             setStatus('done');
@@ -157,7 +158,8 @@ const expand = createPrompt(
       const selectedChoice = choices.find(
         (choice): choice is NormalizedChoice<Value> =>
           !Separator.isSeparator(choice) &&
-          stripVTControlCharacters(choice.key) === value.toLowerCase(),
+          stripVTControlCharacters(choice.key).normalize() ===
+            value.toLowerCase().normalize(),
       )!;
       return theme.style.statusLine({
         prefix,
@@ -176,7 +178,7 @@ const expand = createPrompt(
 
         // The default letter is shown uppercased, which only reads right on
         // the key's visible text: uppercasing escape sequences corrupts them.
-        const key = stripVTControlCharacters(choice.key);
+        const key = stripVTControlCharacters(choice.key).normalize();
         if (key === defaultKey) {
           return key.toUpperCase();
         }
@@ -196,7 +198,10 @@ const expand = createPrompt(
           }
 
           const line = `  ${choice.key}) ${choice.name}`;
-          if (stripVTControlCharacters(choice.key) === value.trim().toLowerCase()) {
+          if (
+            stripVTControlCharacters(choice.key).normalize() ===
+            value.trim().toLowerCase().normalize()
+          ) {
             return theme.style.highlight(line);
           }
 
@@ -209,7 +214,8 @@ const expand = createPrompt(
     const currentOption = choices.find(
       (choice): choice is NormalizedChoice<Value> =>
         !Separator.isSeparator(choice) &&
-        stripVTControlCharacters(choice.key) === value.trim().toLowerCase(),
+        stripVTControlCharacters(choice.key).normalize() ===
+          value.trim().toLowerCase().normalize(),
     );
     if (currentOption) {
       helpTip = `${styleText('cyan', '>>')} ${currentOption.name}`;
