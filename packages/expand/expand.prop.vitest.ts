@@ -106,15 +106,9 @@ test.prop([choicesArb, fc.nat()], { numRuns: 40 })(
   },
 );
 
-// TODO: expand compares `stripVTControlCharacters(choice.key) === answer`
-// without normalizing either side, so a key typed in the other canonical form
-// is refused: choices [{ key: '\u00e1', name: 'Alpha', value: 'A' }, ...],
-// expanded: true, type 'a\u0301', Enter → `> "á" isn't an available option`
-// and the prompt never settles; the reverse — a decomposed key with a composed
-// query — fails the same way. select (#2645) and rawlist and search (#2646)
-// match both forms. This property states the expected behavior and is skipped
-// until expand normalizes the comparison too. Re-enable by removing the
-// `.skip` below.
+// A key typed in the other canonical form selects the same choice (#2651):
+// the renderer paints NFC, so a decomposed accent typed at the terminal is the
+// same text as the composed key the prompt shows.
 const accentedArb = fc
   .tuple(plainLetterArb, fc.constantFrom('', '\u0301', '\u0323'))
   .map(([letter, mark]) => letter + mark);
@@ -123,7 +117,7 @@ const accentedChoicesArb = fc
   .filter((keys) => new Set(keys.map((key) => key.normalize())).size === keys.length)
   .map((keys) => keys.map((key) => keyedChoice(key.normalize('NFC'))));
 
-test.skip.prop([accentedChoicesArb, fc.nat(), fc.boolean()], { numRuns: 40 })(
+test.prop([accentedChoicesArb, fc.nat(), fc.boolean()], { numRuns: 40 })(
   'a key typed in the other canonical form selects the same choice',
   async (choices, targetIndex, typedDecomposed) => {
     const target = choices[targetIndex % choices.length]!;
@@ -131,8 +125,10 @@ test.skip.prop([accentedChoicesArb, fc.nat(), fc.boolean()], { numRuns: 40 })(
       ? target.visibleKey.normalize('NFD')
       : target.visibleKey.normalize('NFC');
 
-    expect(await answerAfterKey(choices, typed)).toBe(
-      await answerAfterKey(choices, target.visibleKey),
-    );
+    const actual = await answerAfterKey(choices, typed);
+    // Distinct visible keys: the typed key names this choice, and `undefined`
+    // (a refused key) can never pass as a match.
+    expect(actual).toBe(target.value);
+    expect(actual).toBe(await answerAfterKey(choices, target.visibleKey));
   },
 );
