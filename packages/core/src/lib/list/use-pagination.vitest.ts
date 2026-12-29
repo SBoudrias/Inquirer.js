@@ -198,6 +198,11 @@ describe('usePagination', () => {
       // Every row opens and closes the red it shows inside itself.
       expect(row.split('\u001b[31m')).toHaveLength(row.split('\u001b[39m').length);
     }
+    // The clipped rows are the ones that carry the red: one opens it where its
+    // first visible row left off, the other where it was opened above.
+    expect(rows[0]).toContain('\u001b[31m');
+    expect(rows[2]).toContain('\u001b[31m');
+    expect(rows[1]).not.toContain('\u001b[31m');
 
     stdin.write('\r');
     await expect(answer).resolves.toBe(1);

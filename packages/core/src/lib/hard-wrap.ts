@@ -80,11 +80,6 @@ type SgrEffect = { kind: 'sgr'; params: string };
 type LinkEffect = { kind: 'link'; opens: boolean; open: string; close: string };
 type EscapeEffect = SgrEffect | LinkEffect;
 
-/** What an escape opened and closed in a style state. */
-type EscapeChange = { opened: boolean; closed: boolean };
-
-const NO_CHANGE: EscapeChange = { opened: false, closed: false };
-
 const OSC8_INTRODUCER = '\u001b]8;';
 
 /**
@@ -186,50 +181,53 @@ function leadingCode(attribute: string): number {
   return Number.parseInt(attribute.split(/[;:]/)[0] ?? '', 10);
 }
 
-function applySgr(state: StyleState, params: string): EscapeChange {
-  let opened = false;
-  let closed = false;
+/**
+ * The SGR close codes whose group holds one attribute at a time: the last
+ * foreground (`39`), background (`49`), underline color (`59`) or font (`10`)
+ * set replaces the one before it. Bold and dim (`22`) are additive and keep
+ * their own entries.
+ */
+const EXCLUSIVE_CLOSE_CODES = new Set([10, 39, 49, 59]);
 
+function applySgr(state: StyleState, params: string): void {
   for (const attribute of sgrAttributes(params)) {
     const code = leadingCode(attribute);
     if (Number.isNaN(code)) continue;
 
     if (SGR_CLOSE_CODES.has(code)) {
       const close = wrapSgr(code);
-      const remaining =
+      state.attributes =
         code === 0 ? [] : state.attributes.filter((entry) => entry.close !== close);
-      if (remaining.length !== state.attributes.length) closed = true;
-      state.attributes = remaining;
       continue;
     }
 
     const closeCode = sgrCloseCode(code);
     if (closeCode === undefined) continue;
     const open = wrapSgr(attribute);
-    if (state.attributes.some((entry) => entry.open === open)) continue;
-    state.attributes.push({ open, close: wrapSgr(closeCode) });
-    opened = true;
+    const close = wrapSgr(closeCode);
+    // Setting a color replaces the one open in its group, the way the terminal
+    // painted it: reopening the earlier one as well would repaint over the
+    // later one on the next row. An attribute set again moves to the end, so
+    // the rows reopen in the order the styles were last applied.
+    const kept = state.attributes.filter(
+      (entry) =>
+        entry.open !== open &&
+        !(EXCLUSIVE_CLOSE_CODES.has(closeCode) && entry.close === close),
+    );
+    kept.push({ open, close });
+    state.attributes = kept;
   }
-
-  return { opened, closed };
 }
 
-function applyLink(state: StyleState, effect: LinkEffect): EscapeChange {
-  if (!effect.opens) {
-    const closed = state.link !== undefined;
-    state.link = undefined;
-    return { opened: false, closed };
-  }
-  state.link = { open: effect.open, close: effect.close };
-  return { opened: true, closed: false };
+function applyLink(state: StyleState, effect: LinkEffect): void {
+  state.link = effect.opens ? { open: effect.open, close: effect.close } : undefined;
 }
 
 /** Apply one escape sequence to `state`. */
-function applyEscape(state: StyleState, effect: EscapeEffect | undefined): EscapeChange {
-  if (effect === undefined) return NO_CHANGE;
-  return effect.kind === 'sgr'
-    ? applySgr(state, effect.params)
-    : applyLink(state, effect);
+function applyEscape(state: StyleState, effect: EscapeEffect | undefined): void {
+  if (effect === undefined) return;
+  if (effect.kind === 'sgr') applySgr(state, effect.params);
+  else applyLink(state, effect);
 }
 
 /**

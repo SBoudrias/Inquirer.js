@@ -52,6 +52,26 @@ describe('hardWrapAnsi', () => {
     ]);
   });
 
+  it('reopens the color that was set last when colors nest', () => {
+    // How chalk and friends nest colors: the inner close is replaced by the
+    // outer color again, so the text after it is red — and so is the next row.
+    expect(hardWrapAnsi('\u001b[31ma\u001b[32mb\u001b[31mcd\u001b[39m', 3)).toEqual([
+      '\u001b[31ma\u001b[32mb\u001b[31mc\u001b[39m',
+      '\u001b[31md\u001b[39m',
+    ]);
+    // A color set over another one replaces it rather than being reopened
+    // beside it (`\u001b[31m\u001b[32m` would paint green over red anyway).
+    expect(hardWrapAnsi('\u001b[31ma\u001b[32mbcd\u001b[39m', 2)).toEqual([
+      '\u001b[31ma\u001b[32mb\u001b[39m',
+      '\u001b[32mcd\u001b[39m',
+    ]);
+    // Background colors are their own group: a foreground one leaves them be.
+    expect(hardWrapAnsi('\u001b[41m\u001b[31ma\u001b[42mbcd\u001b[0m', 2)).toEqual([
+      '\u001b[41m\u001b[31ma\u001b[42mb\u001b[39m\u001b[49m',
+      '\u001b[31m\u001b[42mcd\u001b[0m',
+    ]);
+  });
+
   it('wraps a style boundary inside a grapheme without moving a break', () => {
     // `\u001b[22m` sits between `a` and the mark that composes with it: both
     // rows and the escape stay where the visible text puts them.
