@@ -1028,6 +1028,45 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual('salad');
   });
 
+  it('searches through canonically equivalent choice names', async () => {
+    const { answer, events, getScreen } = await render(select, {
+      message: 'Select a pastry',
+      choices: [
+        { name: 'Eclair', value: 'plain' },
+        // Composed form: the accent is a single code point.
+        { name: '\u00C9clair', value: 'accented' },
+        { name: 'Tea', value: 'tea' },
+      ],
+    });
+
+    // Decomposed form, as some terminals send it: 'e' + combining accent.
+    events.type('e\u0301');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a pastry
+        Eclair
+      ❯ \u00C9clair
+        Tea
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('accented');
+
+    // And the other way around: a decomposed name, a composed search term.
+    const second = await render(select, {
+      message: 'Select a pastry',
+      choices: [
+        { name: 'Eclair', value: 'plain' },
+        { name: 'E\u0301clair', value: 'accented' },
+      ],
+    });
+
+    second.events.type('\u00E9');
+    second.events.keypress('enter');
+    await expect(second.answer).resolves.toEqual('accented');
+  });
+
   it.each(['left', 'right', 'home', 'end', 'pageup', 'pagedown', 'delete', 'escape'])(
     'keeps the cursor in place when pressing %s',
     async (key) => {

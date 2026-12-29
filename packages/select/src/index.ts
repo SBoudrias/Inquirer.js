@@ -152,11 +152,16 @@ export default createPrompt(
       } else if (searchEnabled && rl.line !== '') {
         // An empty line matches every choice, so keys that type nothing
         // (left/right, home/end, page up/down, escape) must not search.
-        const searchTerm = rl.line.toLowerCase();
+        // Normalize both sides so a decomposed accent typed at the terminal
+        // still matches the composed form in a choice name (and vice versa).
+        const searchTerm = rl.line.toLowerCase().normalize();
         const match = choices.find(
           (choice) =>
             choice.isSelectable() &&
-            stripVTControlCharacters(choice.name).toLowerCase().startsWith(searchTerm),
+            stripVTControlCharacters(choice.name)
+              .toLowerCase()
+              .normalize()
+              .startsWith(searchTerm),
         );
 
         match?.setActive();
