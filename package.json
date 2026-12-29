@@ -106,6 +106,20 @@
     "vite": "^8.3.0",
     "vitest": "^5.0.0"
   },
+  "resolutions": {
+    "glob@npm:^10.2.2": "npm:^14.0.6",
+    "glob@npm:^10.4.1": "npm:^14.0.6",
+    "glob@npm:^11.0.3": "npm:^14.0.6",
+    "glob@npm:^13.0.0": "npm:^14.0.6",
+    "glob@npm:^13.0.6": "npm:^14.0.6",
+    "minimatch@npm:^10.0.3": "npm:^11.0.8",
+    "minimatch@npm:^10.1.1": "npm:^11.0.8",
+    "minimatch@npm:^10.2.2": "npm:^11.0.8",
+    "tar@npm:^6.1.11": "npm:^8.1.12",
+    "tar@npm:^6.1.2": "npm:^8.1.12",
+    "tar@npm:^7.4.3": "npm:^8.1.12",
+    "tar@npm:^7.5.2": "npm:^8.1.12"
+  },
   "nano-staged": {
     "*": "yarn oxfmt --no-error-on-unmatched-pattern",
     "*.m?[jt]sx?": "yarn oxlint --fix"
