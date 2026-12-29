@@ -78,7 +78,7 @@ const rowsArb = fc
   .filter((rows) => rows.some(isSelectable));
 
 // Keys a user presses: digits, the all/invert shortcuts, space and down.
-const keysArb = fc.array(fc.constantFrom(...'1234a'.split(''), 'space', 'down'), {
+const keysArb = fc.array(fc.constantFrom(...'1234ai'.split(''), 'space', 'down'), {
   maxLength: 5,
 });
 

@@ -4,7 +4,7 @@ import { render } from '@inquirer/testing';
 import type { Context } from '@inquirer/type';
 import inquirer from 'inquirer';
 import type { Answers, Question } from 'inquirer';
-import select, { Separator } from './src/index.ts';
+import select, { Separator } from '../src/index.ts';
 
 // An entry of the config: an object choice, a primitive choice (a number, as
 // the README documents, or a string) or a separator. Primitive choices are
