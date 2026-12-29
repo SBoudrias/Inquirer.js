@@ -1678,6 +1678,170 @@ describe('checkbox prompt', () => {
   });
 
   describe('keybindings', () => {
+    it.each([
+      { key: 'j', shortcuts: { invert: 'j' }, expected: ['two'] },
+      { key: 'k', shortcuts: { all: 'k' }, expected: ['one', 'two'] },
+    ])(
+      'honors the $key shortcut with vim keybindings',
+      async ({ key, shortcuts, expected }) => {
+        const { answer, events } = await render(checkbox, {
+          message: 'Select items',
+          choices: [{ value: 'one', checked: true }, { value: 'two' }],
+          shortcuts,
+          theme: { keybindings: ['vim'] },
+        });
+
+        events.keypress(key);
+        events.keypress('enter');
+        await expect(answer).resolves.toEqual(expected);
+      },
+    );
+
+    it.each([
+      { name: 'all shortcut', shortcuts: { all: 'k' } },
+      { name: 'invert shortcut', shortcuts: { invert: 'j' } },
+    ])('keeps arrow keys moving with a vim-motion $name', async ({ shortcuts }) => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts,
+        theme: { keybindings: ['vim'] },
+      });
+
+      events.keypress('down');
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress('up');
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual([]);
+    });
+
+    it.each([
+      { name: 'all shortcut', shortcuts: { all: 'k' } },
+      { name: 'invert shortcut', shortcuts: { invert: 'j' } },
+    ])('keeps emacs chords moving with a vim-motion $name', async ({ shortcuts }) => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts,
+        theme: { keybindings: ['vim', 'emacs'] },
+      });
+
+      events.keypress({ name: 'n', ctrl: true });
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress({ name: 'p', ctrl: true });
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual([]);
+    });
+
+    it.each([
+      { name: 'all', shortcuts: { all: 'k' }, motion: 'j' },
+      { name: 'invert', shortcuts: { invert: 'j' }, motion: 'k' },
+    ])(
+      'turns both vim motions off when the $name shortcut holds one of them',
+      async ({ shortcuts, motion }) => {
+        const { answer, events, getScreen } = await render(checkbox, {
+          message: 'Select items',
+          choices: [
+            { value: 'one', name: 'One' },
+            { value: 'two', name: 'Two' },
+          ],
+          shortcuts,
+          theme: { keybindings: ['vim'] },
+        });
+
+        // The prompt drops vim as a whole, so the motion the shortcut does not
+        // claim is off too.
+        events.keypress(motion);
+        expect(getScreen()).toContain('❯◯ One');
+        expect(getScreen()).not.toContain('❯◯ Two');
+
+        events.keypress('enter');
+        await expect(answer).resolves.toEqual([]);
+      },
+    );
+
+    it('keeps vim motions when no shortcut holds a j or k', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One', checked: true },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts: { invert: 'x' },
+        theme: { keybindings: ['vim'] },
+      });
+
+      events.keypress('j');
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress('k');
+      expect(getScreen()).toContain('❯◉ One');
+
+      events.keypress('x');
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['two']);
+    });
+
+    it('keeps vim motions when a shortcut names another key', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        // `backspace` holds a `k` but names a whole key, not the motion.
+        shortcuts: { invert: 'backspace' },
+        theme: { keybindings: ['vim'] },
+      });
+
+      events.keypress('j');
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress('k');
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('backspace');
+      expect(getScreen()).toContain('❯◉ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
+    });
+
+    it('keeps vim motions when the shortcuts are disabled', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts: { all: null, invert: null },
+        theme: { keybindings: ['vim'] },
+      });
+
+      events.keypress('j');
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress('k');
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual([]);
+    });
+
     it('keeps number keys toggling the nth choice with vim keybindings', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select a topping',
