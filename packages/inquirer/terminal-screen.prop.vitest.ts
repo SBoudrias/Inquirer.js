@@ -328,24 +328,27 @@ async function replay(
   });
 
   const snapshots: Snapshot[] = [];
-  for (const chunk of chunks) {
-    await new Promise<void>((resolve) => {
-      term.write(chunk, resolve);
-    });
-    const buffer = term.buffer.active;
-    const grid: string[] = [];
-    for (let row = 0; row < rows; row++) {
-      grid.push((buffer.getLine(row)?.translateToString(false) ?? '').trimEnd());
+  try {
+    for (const chunk of chunks) {
+      await new Promise<void>((resolve) => {
+        term.write(chunk, resolve);
+      });
+      const buffer = term.buffer.active;
+      const grid: string[] = [];
+      for (let row = 0; row < rows; row++) {
+        grid.push((buffer.getLine(row)?.translateToString(false) ?? '').trimEnd());
+      }
+      snapshots.push({
+        grid,
+        cursorX: buffer.cursorX,
+        cursorY: buffer.cursorY,
+        cursorRowWidth: visibleWidth(buffer.getLine(buffer.cursorY), cols),
+      });
     }
-    snapshots.push({
-      grid,
-      cursorX: buffer.cursorX,
-      cursorY: buffer.cursorY,
-      cursorRowWidth: visibleWidth(buffer.getLine(buffer.cursorY), cols),
-    });
+  } finally {
+    term.dispose();
   }
 
-  term.dispose();
   return { snapshots, scrolls };
 }
 
@@ -497,6 +500,12 @@ test.prop([textScenarioArb], { numRuns: 30 })(
     const session = await runSession(scenario);
 
     for (const { chunkIndex, snapshot } of fittingSnapshots(session, scenario.rows)) {
+      // Chunk #0 is the idle frame, painted before any value was typed: its
+      // cursor sits in the prompt's empty answer slot (a trailing space the
+      // grid trims), not after a typed value. This property starts once the
+      // value is on screen.
+      if (chunkIndex === 0) continue;
+
       // The typed value is on screen: the cursor sits right after the last
       // visible cell of the line, where a wide character spends two cells
       // and a combining mark or an escape sequence spends none.
@@ -513,6 +522,10 @@ test.prop([movedTextScenarioArb], { numRuns: 30 })(
     const session = await runSession(scenario);
 
     for (const { chunkIndex, snapshot } of fittingSnapshots(session, scenario.rows)) {
+      // The idle frame (#0) is before the value is typed and before the
+      // cursor-only key: its cursor holds the prompt's empty answer slot.
+      if (chunkIndex === 0) continue;
+
       // Home and the arrow keys move the pointer inside the answer — onto
       // another row when the answer wraps. Wherever it lands, the cursor
       // column is one of the cells of the row it sits on, never a column
