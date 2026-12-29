@@ -77,6 +77,31 @@ describe('auto locale detection', () => {
     await answer;
   });
 
+  it('LANGUAGE list: skips Object property names and picks first supported', async () => {
+    vi.stubEnv('LANGUAGE', 'constructor:fr_FR');
+    const { confirm } = await import('../src/index.ts');
+
+    const answer = confirm({ message: 'Continue?' });
+    expect(screen.getScreen()).toMatchInlineSnapshot(`"? Continue? (O/n)"`);
+    screen.keypress('enter');
+    await answer;
+    expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ Continue? Oui"`);
+  });
+
+  it('registerLocale: region and case in the code are normalized', async () => {
+    vi.stubEnv('LANG', 'de_DE.UTF-8');
+    const { registerLocale, confirm } = await import('../src/index.ts');
+    const fr = await import('../src/locales/fr.ts');
+
+    registerLocale('DE-DE', fr);
+
+    const answer = confirm({ message: 'Continue?' });
+    expect(screen.getScreen()).toMatchInlineSnapshot(`"? Continue? (O/n)"`);
+    screen.keypress('enter');
+    await answer;
+    expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ Continue? Oui"`);
+  });
+
   it('LC_ALL overrides LANG', async () => {
     vi.stubEnv('LANG', 'en_US.UTF-8');
     vi.stubEnv('LC_ALL', 'fr_FR.UTF-8');
