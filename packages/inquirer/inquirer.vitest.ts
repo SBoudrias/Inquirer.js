@@ -1774,6 +1774,22 @@ describe('promptModule(...)', () => {
       expect(answers).toEqual({ toString: 'prefilled' });
     });
 
+    it('should not run prompt if the answer exists under a name with brackets', async () => {
+      const answers = await promptModule(
+        [
+          {
+            type: 'input',
+            name: 'env[prod]',
+            when: throwFunc,
+            message: 'message',
+          },
+        ],
+        { 'env[prod]': 'prefilled' },
+      );
+
+      expect(answers).toEqual({ 'env[prod]': 'prefilled' });
+    });
+
     it('should not write nested answers into the prefilled answers', async () => {
       const prefilled = { user: { role: 'admin' } };
 
@@ -2570,4 +2586,28 @@ describe('set utility function tests', () => {
   });
 
   /* oxlint-enable @typescript-eslint/no-unsafe-argument, @typescript-eslint/no-unsafe-member-access */
+});
+
+describe('get utility function tests', () => {
+  it.each(['a[0]', 'a,b', 'a[b].c', 'Continue? [y/N]'])(
+    'Should read back the value set under the name %j',
+    (name) => {
+      const obj = {};
+
+      _.set(obj, name, 'value');
+
+      expect(_.get(obj, name)).toBe('value');
+    },
+  );
+
+  it('Should keep reading array items with a bracket path', () => {
+    expect(_.get({ a: ['x', null] }, 'a[0]')).toBe('x');
+    expect(_.get({ a: ['x', null] }, 'a[1]')).toBeNull();
+    expect(_.get({ a: ['x'] }, 'a[1]', 'default')).toBe('default');
+  });
+
+  it('Should return the default value for a path without keys', () => {
+    expect(_.get({ a: 1 }, '', 'default')).toBe('default');
+    expect(_.get({ a: 1 }, '[]', 'default')).toBe('default');
+  });
 });
