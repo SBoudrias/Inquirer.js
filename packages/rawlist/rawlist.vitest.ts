@@ -315,6 +315,172 @@ describe('rawlist prompt', () => {
     await expect(answer).resolves.toEqual('gold');
   });
 
+  it.each([
+    { key: 'j', name: 'Jump', value: 'jump' },
+    { key: 'k', name: 'Keep', value: 'keep' },
+    { key: 'K', name: 'Kill', value: 'kill' },
+  ])('picks a choice with a custom $key key under vim keybindings', async (choice) => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select an action',
+      choices: [
+        { key: 'a', name: 'Add', value: 'add' },
+        choice,
+        { key: 'z', name: 'Zip', value: 'zip' },
+      ],
+      theme: {
+        keybindings: ['vim'],
+      },
+    });
+
+    // j and k move through the list under vim keybindings, but here the
+    // letter is a choice key: typing it picks that choice.
+    events.keypress(choice.key);
+    expect(getScreen()).toContain(`? Select an action ${choice.key}`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(choice.value);
+  });
+
+  it('types j and k in a list whose keys collide with the vim motions', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select an action',
+      choices: [
+        { key: 'a', name: 'Add', value: 'add' },
+        { key: 'k', name: 'Keep', value: 'keep' },
+        { key: 'z', name: 'Zip', value: 'zip' },
+      ],
+      theme: {
+        keybindings: ['vim'],
+      },
+    });
+
+    // A k choice key turns the vim motions off for this list: the letters
+    // reach the line instead of moving.
+    events.keypress('j');
+    expect(getScreen()).toContain('? Select an action j');
+
+    events.keypress('backspace');
+    events.keypress('k');
+    expect(getScreen()).toContain('? Select an action k');
+
+    // The arrows still navigate.
+    events.keypress('up');
+    expect(getScreen()).toContain('? Select an action a');
+
+    events.keypress('down');
+    events.keypress('down');
+    expect(getScreen()).toContain('? Select an action z');
+
+    events.keypress('up');
+    expect(getScreen()).toContain('? Select an action k');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('keep');
+  });
+
+  it('types a choice key of several letters starting with j under vim keybindings', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select an action',
+      choices: [
+        { key: 'a', name: 'Add', value: 'add' },
+        { key: 'jump', name: 'Jump', value: 'jump' },
+        { key: 'z', name: 'Zip', value: 'zip' },
+      ],
+      theme: {
+        keybindings: ['vim'],
+      },
+    });
+
+    // The motion fires on the first keystroke, so `jump` starts with `j` and
+    // turns the vim motions off: every letter reaches the line.
+    events.type('jump');
+    expect(getScreen()).toContain('? Select an action jump');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('jump');
+  });
+
+  it.each([
+    { key: 'ok', name: 'Okay', value: 'okay' },
+    { key: 'skip', name: 'Skip', value: 'skip' },
+    { key: ' j', name: 'Jot', value: 'jot' },
+  ])(
+    'types a choice key holding j or k after its first letter under vim keybindings ($key)',
+    async (choice) => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Select an action',
+        choices: [
+          { key: 'a', name: 'Add', value: 'add' },
+          choice,
+          { key: 'z', name: 'Zip', value: 'zip' },
+        ],
+        theme: {
+          keybindings: ['vim'],
+        },
+      });
+
+      // Every keystroke of a typed key meets the vim motions, so a j or k
+      // anywhere in a choice key turns them off for the list.
+      events.type(choice.key);
+      expect(getScreen()).toContain(`? Select an action ${choice.key}`);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(choice.value);
+    },
+  );
+
+  it('keeps the emacs chords moving when a vim choice key collides', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select an action',
+      choices: [
+        { key: 'a', name: 'Add', value: 'add' },
+        { key: 'k', name: 'Keep', value: 'keep' },
+        { key: 'z', name: 'Zip', value: 'zip' },
+      ],
+      theme: {
+        keybindings: ['vim', 'emacs'],
+      },
+    });
+
+    events.keypress('k');
+    expect(getScreen()).toContain('? Select an action k');
+
+    events.keypress({ name: 'p', ctrl: true });
+    expect(getScreen()).toContain('? Select an action a');
+
+    events.keypress({ name: 'n', ctrl: true });
+    expect(getScreen()).toContain('? Select an action k');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('keep');
+  });
+
+  it('still moves with j and k under vim keybindings when no choice key collides', async () => {
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Select a letter',
+      choices: [
+        { key: 'a', name: 'Alpha', value: 'alpha' },
+        { key: 'b', name: 'Bravo', value: 'bravo' },
+        { key: 'c', name: 'Charlie', value: 'charlie' },
+      ],
+      theme: {
+        keybindings: ['vim'],
+      },
+    });
+
+    events.keypress('j');
+    expect(getScreen()).toContain('? Select a letter a');
+
+    events.keypress('j');
+    expect(getScreen()).toContain('? Select a letter b');
+
+    events.keypress('k');
+    expect(getScreen()).toContain('? Select a letter a');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('alpha');
+  });
+
   it('uses keybindings from INQUIRER_KEYBINDINGS by default', async () => {
     vi.stubEnv('INQUIRER_KEYBINDINGS', 'vim,emacs');
     const { answer, events, getScreen } = await render(rawlist, {

@@ -116,6 +116,15 @@ function visibleKey(value: string): string {
   return stripVTControlCharacters(value).normalize();
 }
 
+// The vim `j`/`k` motions fire on every keystroke of a typed key, so a choice
+// key that holds a `j` or `k` anywhere (readline reports `J` and `K` as `j`
+// and `k` too) collides with the motion.
+const vimMotionRegex = /[jk]/i;
+
+function overlapsVimMotion(key: string): boolean {
+  return vimMotionRegex.test(visibleKey(key));
+}
+
 function getSelectedChoice<Value>(
   input: string,
   choices: ReadonlyArray<Separator | NormalizedChoice<Value>>,
@@ -161,7 +170,18 @@ export default createPrompt(
     });
     const [errorMsg, setError] = useState<string>();
     const theme = useMemo(() => makeTheme(rawlistTheme, config.theme), [config.theme]);
-    const { keybindings } = theme;
+    // When a choice key holds `j` or `k`, the vim motions would steal the
+    // letters that pick that choice: letters are keys in this list and the
+    // arrows and emacs chords still navigate.
+    const keybindings = useMemo(
+      () =>
+        choices.some(
+          (choice) => isNavigableChoice(choice) && overlapsVimMotion(choice.key),
+        )
+          ? theme.keybindings.filter((binding) => binding !== 'vim')
+          : theme.keybindings,
+      [choices, theme.keybindings],
+    );
     const prefix = usePrefix({ status, theme });
 
     const bounds = useMemo(() => {
