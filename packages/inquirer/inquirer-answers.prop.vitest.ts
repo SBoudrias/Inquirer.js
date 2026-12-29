@@ -44,6 +44,12 @@ function createStubPromptModule(
   return promptModule;
 }
 
+// A value a path can walk into: the model keeps an existing container and
+// makes a fresh object of anything else (null, a primitive).
+function isContainer(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
 // The model: each answer is written at its dotted path, replacing a null or
 // non-object container with an object and keeping what is already there.
 function setPath(answers: Record<string, unknown>, path: string, value: unknown): void {
@@ -54,11 +60,9 @@ function setPath(answers: Record<string, unknown>, path: string, value: unknown)
       container[key] = value;
     } else {
       const child = container[key];
-      if (child === null || typeof child !== 'object') {
-        container[key] = {};
-      }
-      // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-      container = container[key] as Record<string, unknown>;
+      const next: Record<string, unknown> = isContainer(child) ? child : {};
+      container[key] = next;
+      container = next;
     }
   }
 }
