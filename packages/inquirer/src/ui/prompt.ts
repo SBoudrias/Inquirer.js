@@ -85,22 +85,28 @@ export const _ = {
     path: string | number | symbol = '',
     defaultValue?: unknown,
   ): any => {
-    const travel = (regexp: RegExp) =>
-      String.prototype.split
-        .call(path, regexp)
-        .filter(Boolean)
-        .reduce(
-          // Only own properties count as answers: an inherited member
-          // (`toString`, `constructor`, `__proto__`, ...) or an inherited
-          // accessor must not make a question look already answered.
-          (res: unknown, key: string): unknown =>
-            res != null && Object.hasOwn(res, key)
-              ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-                (res as Record<string, unknown>)[key]
-              : undefined,
-          obj,
-        );
-    const result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);
+    const read = (keys: string[]): unknown =>
+      keys.reduce(
+        // Only own properties count as answers: an inherited member
+        // (`toString`, `constructor`, `__proto__`, ...) or an inherited
+        // accessor must not make a question look already answered.
+        (res: unknown, key: string): unknown =>
+          res != null && Object.hasOwn(res, key)
+            ? // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+              (res as Record<string, unknown>)[key]
+            : undefined,
+        obj,
+      );
+    const split = (separator: RegExp): string[] =>
+      String.prototype.split.call(path, separator);
+    const travel = (regexp: RegExp) => read(split(regexp).filter(Boolean));
+
+    let result = travel(/[,[\]]+?/) ?? travel(/[,.[\]]+?/);
+    if (result === undefined || result === obj) {
+      // `set` only splits on dots, so brackets and commas can be part of the
+      // key an answer is stored under.
+      result = read(split(/\./));
+    }
     return result === undefined || result === obj ? defaultValue : result;
   },
 };
