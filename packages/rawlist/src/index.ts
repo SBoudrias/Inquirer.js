@@ -113,7 +113,14 @@ function normalizeChoices<Value>(
 // matches a decomposed accent typed at the terminal with the composed key it
 // renders.
 function visibleKey(value: string): string {
-  return stripVTControlCharacters(value).normalize();
+  return plainKey(value).normalize();
+}
+
+// A key may carry terminal styling for the listed line only. The value and the
+// input line hold what the user types, so a key enters them without its escape
+// sequences.
+function plainKey(key: string): string {
+  return stripVTControlCharacters(key);
 }
 
 function getSelectedChoice<Value>(
@@ -155,7 +162,7 @@ export default createPrompt(
               (choice): choice is NormalizedChoice<Value> =>
                 isSelectableChoice(choice) && choice.value === config.default,
             );
-      return defaultChoice?.key ?? '';
+      return defaultChoice ? plainKey(defaultChoice.key) : '';
     });
     const [errorMsg, setError] = useState<string>();
     const theme = useMemo(() => makeTheme(rawlistTheme, config.theme), [config.theme]);
@@ -202,14 +209,15 @@ export default createPrompt(
         // Look the new key up first: readline's line is only rewritten when
         // the key changes. Clearing it for the same text (an arrow stopped at
         // the edge, a repeated key) would move the cursor to the end of the
-        // typed input.
+        // typed input. The key stored in the value and written to the line is
+        // the plain one the user reads: the styling stays on the listed line.
         let nextKey;
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
           const firstChoice = isDownKey(key, keybindings)
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
-          nextKey = firstChoice.key;
+          nextKey = plainKey(firstChoice.key);
         } else if (
           loop ||
           (isUpKey(key, keybindings) && active !== bounds.first) ||
@@ -222,7 +230,7 @@ export default createPrompt(
             next = (next + offset + choices.length) % choices.length;
             nextChoice = choices[next];
           } while (!isNavigableChoice(nextChoice));
-          nextKey = nextChoice.key;
+          nextKey = plainKey(nextChoice.key);
         }
 
         const target = nextKey ?? value;

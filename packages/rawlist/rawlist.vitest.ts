@@ -848,6 +848,101 @@ describe('rawlist prompt', () => {
         await expect(answer).resolves.toBe('tea');
       });
 
+      it.each([
+        { style: bold, styled: 'bold' },
+        { style: green, styled: 'colored' },
+      ])('selects the default choice of a $styled key on Enter', async ({ style }) => {
+        const { answer, events } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: style('c'), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+          default: 'coffee',
+        });
+
+        // The preselect puts the key the user reads in the input line, so
+        // Enter finds the styled choice it belongs to.
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('coffee');
+      });
+
+      it.each([
+        { style: bold, styled: 'bold' },
+        { style: green, styled: 'colored' },
+      ])('arrows down onto a $styled key and selects it', async ({ style }) => {
+        const { answer, events } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: style('c'), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        events.keypress('down');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('coffee');
+      });
+
+      it.each([
+        { style: bold, styled: 'bold' },
+        { style: green, styled: 'colored' },
+      ])('arrows across two $styled keys', async ({ style }) => {
+        const { answer, events } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: style('c'), name: 'Coffee', value: 'coffee' },
+            { key: style('t'), name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        // The second Down starts from the styled key it landed on: it finds it
+        // again, so the highlight moves on instead of snapping back.
+        events.keypress('down');
+        events.keypress('down');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('tea');
+      });
+
+      it.each([
+        { style: bold, styled: 'bold' },
+        { style: green, styled: 'colored' },
+      ])('edits a $styled key arrowed onto', async ({ style }) => {
+        const { answer, events } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: style('c'), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        // A backspace deletes the key itself, not a byte of its styling.
+        events.keypress('down');
+        events.keypress('backspace');
+        events.type('t');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('tea');
+      });
+
+      it('keeps the styling of a key in the listed choices', async () => {
+        const { answer, events, getScreen } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: bold('c'), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        // The key keeps its escape sequences on the listed line, and the user
+        // still reads the plain key they type.
+        expect(getScreen({ raw: true })).toContain(bold('c'));
+        expect(getScreen()).toContain('c) Coffee');
+
+        events.type('c');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('coffee');
+      });
+
       it('selects a styled composed key typed decomposed', async () => {
         const { answer, events } = await render(rawlist, {
           message: 'Choose a drink',
