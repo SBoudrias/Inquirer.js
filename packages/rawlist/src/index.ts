@@ -155,7 +155,9 @@ export default createPrompt(
               (choice): choice is NormalizedChoice<Value> =>
                 isSelectableChoice(choice) && choice.value === config.default,
             );
-      return defaultChoice?.key ?? '';
+      // The input line holds what the user types, so a styled key enters it
+      // without its escape sequences.
+      return defaultChoice ? stripVTControlCharacters(defaultChoice.key) : '';
     });
     const [errorMsg, setError] = useState<string>();
     const theme = useMemo(() => makeTheme(rawlistTheme, config.theme), [config.theme]);
@@ -202,14 +204,15 @@ export default createPrompt(
         // Look the new key up first: readline's line is only rewritten when
         // the key changes. Clearing it for the same text (an arrow stopped at
         // the edge, a repeated key) would move the cursor to the end of the
-        // typed input.
+        // typed input. The key stored in the value and written to the line is
+        // the plain one the user reads: the styling stays on the listed line.
         let nextKey;
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
           const firstChoice = isDownKey(key, keybindings)
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
-          nextKey = firstChoice.key;
+          nextKey = stripVTControlCharacters(firstChoice.key);
         } else if (
           loop ||
           (isUpKey(key, keybindings) && active !== bounds.first) ||
@@ -222,7 +225,7 @@ export default createPrompt(
             next = (next + offset + choices.length) % choices.length;
             nextChoice = choices[next];
           } while (!isNavigableChoice(nextChoice));
-          nextKey = nextChoice.key;
+          nextKey = stripVTControlCharacters(nextChoice.key);
         }
 
         const target = nextKey ?? value;
