@@ -179,6 +179,8 @@ Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBI
 
 You can override the environment setting per prompt with `theme.keybindings`.
 
+With `vim`, `j` and `k` move through the list unless a choice key holds a `j` or `k` (in any case). Then those letters type into the line like any other key, so the choice can be picked, and the arrow keys (plus `ctrl+n`/`ctrl+p` with `emacs`) still move.
+
 ## Theming
 
 You can theme a prompt by passing a `theme` object option. The theme object only need to includes the keys you wish to modify, we'll fallback on the defaults for the rest.
