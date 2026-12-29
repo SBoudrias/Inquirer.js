@@ -163,6 +163,88 @@ const textScenarioArb = fc.record<Scenario>({
   rows: rowsArb,
 });
 
+// What a user types when the answer ends in spaces: the prompt trims them off
+// the rows it paints, while readline counts them towards the cursor column.
+// The longer values push the spaces onto a continuation row at a narrow width.
+const trailingSpaceTypedArb = fc.constantFrom(
+  '  ',
+  'ab  ',
+  'abc  ',
+  'a  b  ',
+  'abcdefg  ',
+  'abcdefg     ',
+);
+
+// The visible text of the line an `input` prompt paints: a one-cell status
+// prefix, the message and the answer, with a space on either side of the
+// message (`? Q abc` while typing, `✔ Q abc` once done).
+function inputLineText(message: string, answer: string): string {
+  return `? ${stripVTControlCharacters(message)} ${answer}`;
+}
+
+// A text prompt whose answer ends in typed spaces, at a width tied to the
+// length of `? message typed`: the trailing spaces land at the end of a row,
+// on a continuation row in most runs, and sometimes exactly at the terminal's
+// edge. The frame stays well inside the smallest screen `rowsArb` picks.
+const trailingSpaceScenarioArb = fc
+  .record({
+    message: messageArb,
+    typed: trailingSpaceTypedArb,
+    rows: rowsArb,
+    // How many columns the terminal is narrower than the whole line: above 0
+    // the answer wraps, and where the untrimmed row fills the width the
+    // cursor belongs on the row below it.
+    wrap: fc.integer({ min: 1, max: 8 }),
+  })
+  .map(({ message, typed, rows, wrap }): Scenario => ({
+    prompt: 'input',
+    message,
+    choices: ['a'],
+    typed,
+    steps: 0,
+    move: 'none',
+    cols: Math.min(60, Math.max(6, stringWidth(inputLineText(message, typed)) - wrap)),
+    rows,
+  }));
+
+// The deterministic edges: an untrimmed final row that fills the 8-column
+// terminal to the cell, so only the width the typed spaces carry puts the
+// cursor on column 0 of the row below. One per shape of the frame — a plain
+// line that fits (`? Q abc `), a plain line the answer wraps onto a second row
+// (`? Q abcd` / `efg     `), and a styled message, whose escape sequences take
+// no column at all, wrapping the same way. The prompt's own styling is a no-op
+// under the harness's non-TTY stdout, so the plain pairs stay plain.
+const fitsTheRow: Scenario = {
+  prompt: 'input',
+  message: 'Q',
+  choices: ['a'],
+  typed: 'abc ',
+  steps: 0,
+  move: 'none',
+  cols: 8,
+  rows: 10,
+};
+const wrapsToFillTheRow: Scenario = {
+  prompt: 'input',
+  message: 'Q',
+  choices: ['a'],
+  typed: 'abcdefg     ',
+  steps: 0,
+  move: 'none',
+  cols: 8,
+  rows: 10,
+};
+const styledWrapsToFillTheRow: Scenario = {
+  prompt: 'input',
+  message: styleText('red', 'Q', { validateStream: false }),
+  choices: ['a'],
+  typed: 'abcdefg     ',
+  steps: 0,
+  move: 'none',
+  cols: 8,
+  rows: 10,
+};
+
 // The text prompts with one cursor-only key pressed once the value is typed:
 // `home` and `left` move readline's pointer back into the answer, and over a
 // value that wraps the answer that is another row of the frame. The width is
@@ -513,6 +595,51 @@ test.prop([textScenarioArb], { numRuns: 30 })(
         snapshot.cursorRowWidth,
       );
     }
+  },
+);
+
+test.prop([trailingSpaceScenarioArb], {
+  numRuns: 30,
+  // Run before the generated cases, on every run: the untrimmed final row
+  // fills the terminal exactly, in each shape of the frame.
+  examples: [[fitsTheRow], [wrapsToFillTheRow], [styledWrapsToFillTheRow]],
+})(
+  'typed trailing spaces count for the cursor column even though the wrapped row does not paint them',
+  async (scenario) => {
+    const session = await runSession(scenario);
+
+    // The done frame is the one that shows the whole answer, so it is where
+    // the untrimmed final row is as wide as the value the user typed. (The
+    // frames painted while typing each show a shorter prefix, which the chunks
+    // do not label with how many keys it was.)
+    const done = paintedFrames(session).at(-1);
+    expect(done).toBeDefined();
+    if (done === undefined) return;
+    const snapshot = session.snapshots[done.chunkIndex];
+    expect(snapshot).toBeDefined();
+    if (snapshot === undefined) return;
+    // A frame taller than the screen has scrolled its top rows off, and the
+    // cursor row no longer counts from the top of the grid: the generator
+    // keeps every frame of this property on screen.
+    expect(done.rows.length).toBeLessThanOrEqual(scenario.rows);
+
+    const width = stringWidth(inputLineText(scenario.message, scenario.typed));
+    const cursorRow = Math.floor(width / scenario.cols);
+    const cursorCol = width % scenario.cols;
+
+    // The cursor sits where the untrimmed line ends: the typed spaces hold a
+    // column each, past the last cell the row paints, and on column 0 of the
+    // row below when the untrimmed row fills the terminal's width.
+    expect(snapshot.cursorX, 'cursor column').toBe(cursorCol);
+    expect(snapshot.cursorY, 'cursor row').toBe(cursorRow);
+
+    // The spaces are counted, not painted: the grid holds the rows the prompt
+    // painted, trimmed, and the row the cursor landed on carries no cell past
+    // the visible text the grid shows for it.
+    expect(snapshot.grid).toEqual(gridFor(done.rows, scenario.rows));
+    expect(snapshot.cursorRowWidth, 'painted width of the cursor row').toBe(
+      stringWidth(snapshot.grid[cursorRow] ?? ''),
+    );
   },
 );
 
