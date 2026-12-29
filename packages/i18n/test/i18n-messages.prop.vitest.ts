@@ -1,0 +1,335 @@
+/// <reference types="vite/client" />
+
+import { setImmediate } from 'node:timers/promises';
+import { expect, vi } from 'vitest';
+import { fc, test } from '@fast-check/vitest';
+import { render } from '@inquirer/testing';
+import * as plainPrompts from '@inquirer/prompts';
+import { createLocalizedPrompts } from '../src/create.ts';
+import * as envPrompts from '../src/index.ts';
+import type { Locale } from '../src/types.ts';
+
+// --- the catalogs ---------------------------------------------------------
+
+// Every locale module that pins its strings. `en.ts` re-exports the plain
+// prompts instead of a catalog, so it carries no `locale`.
+const localeModules = import.meta.glob<{ locale?: Locale }>('../src/locales/*.ts', {
+  eager: true,
+});
+
+type Catalog = { name: string; strings: Locale };
+
+const catalogs: Array<Catalog> = Object.entries(localeModules)
+  .map(([path, module]) => ({
+    name: path.split('/').pop()!.replace('.ts', ''),
+    strings: module.locale,
+  }))
+  .filter((catalog): catalog is Catalog => catalog.strings !== undefined);
+
+// Every message a locale catalog carries, and how to read it off one. Written
+// out so a key added to the `Locale` type has to be listed here as well.
+const messageKeys: ReadonlyArray<
+  readonly [string, (locale: Locale) => string | undefined]
+> = [
+  ['confirm.yesLabel', (locale) => locale.confirm.yesLabel],
+  ['confirm.noLabel', (locale) => locale.confirm.noLabel],
+  ['select.helpNavigate', (locale) => locale.select.helpNavigate],
+  ['select.helpSelect', (locale) => locale.select.helpSelect],
+  ['checkbox.helpNavigate', (locale) => locale.checkbox.helpNavigate],
+  ['checkbox.helpSelect', (locale) => locale.checkbox.helpSelect],
+  ['checkbox.helpSubmit', (locale) => locale.checkbox.helpSubmit],
+  ['checkbox.helpAll', (locale) => locale.checkbox.helpAll],
+  ['checkbox.helpInvert', (locale) => locale.checkbox.helpInvert],
+  ['checkbox.disabledError', (locale) => locale.checkbox.disabledError],
+  ['search.helpNavigate', (locale) => locale.search.helpNavigate],
+  ['search.helpSelect', (locale) => locale.search.helpSelect],
+  ['rawlist.disabledError', (locale) => locale.rawlist.disabledError],
+  ['editor.helpLaunch', (locale) => locale.editor.helpLaunch],
+  ['editor.validationError', (locale) => locale.editor.validationError],
+  ['password.maskedText', (locale) => locale.password.maskedText],
+  ['password.helpToggle', (locale) => locale.password.helpToggle],
+];
+
+const catalogArb = fc.constantFrom(...catalogs);
+
+test.prop([catalogArb], { numRuns: 30 })(
+  'every message key resolves to a non-empty message in every locale',
+  (catalog) => {
+    const missing = messageKeys
+      .filter(([, read]) => (read(catalog.strings) ?? '').trim() === '')
+      .map(([key]) => key);
+    const invalidAnswer = catalog.strings.confirm
+      .invalidAnswer(catalog.strings.confirm.yesLabel, catalog.strings.confirm.noLabel)
+      .trim();
+
+    expect(missing).toEqual([]);
+    expect(invalidAnswer, `${catalog.name} confirm.invalidAnswer`).not.toBe('');
+  },
+);
+
+// --- what a prompt shows for its strings ----------------------------------
+
+type PromptSet = Pick<
+  typeof envPrompts,
+  'confirm' | 'select' | 'checkbox' | 'search' | 'rawlist' | 'editor' | 'password'
+>;
+
+type Opened = {
+  answer: Promise<unknown>;
+  events: { keypress: (key: string) => void; type: (text: string) => void };
+  getScreen: () => string;
+  nextRender: () => Promise<void>;
+};
+
+// The screen as it stands, and the line a keypress added to it.
+type Shown = { idle: string; screen: string };
+
+// Render a prompt, let the run drive it to the state where its strings appear,
+// then close it and report the screen. Closing matters: the repo's setup
+// asserts that no prompt stays open at the end of a test.
+async function show(
+  open: (signal: AbortSignal) => Promise<Opened>,
+  drive: (opened: Opened) => Promise<void> | void = () => {},
+): Promise<Shown> {
+  const signal = new AbortController();
+  const opened = await open(signal.signal);
+  const idle = opened.getScreen();
+  await drive(opened);
+  const screen = opened.getScreen();
+  signal.abort();
+  await opened.answer.catch(() => {});
+  return { idle, screen };
+}
+
+// What a keypress added to the screen: the line that was not there before.
+function addedLine({ idle, screen }: Shown): string | undefined {
+  return screen.split('\n').find((line) => !idle.includes(line));
+}
+
+const disabledChoices = [
+  { name: 'one', value: '1' },
+  { name: 'two', value: '2', disabled: true },
+];
+
+// One entry per prompt that renders locale strings: render it and report the
+// screen where those strings appear.
+const scripts = {
+  confirm: (prompts: PromptSet) =>
+    show(
+      (signal) => render(prompts.confirm, { message: 'Question?' }, { signal }),
+      async ({ answer, events }) => {
+        // The answer line carries the whole yes label.
+        events.keypress('enter');
+        await answer;
+        await setImmediate();
+      },
+    ),
+
+  select: (prompts: PromptSet) =>
+    show((signal) =>
+      render(
+        prompts.select,
+        { message: 'Pick?', choices: [{ value: 'a' }, { value: 'b' }] },
+        { signal },
+      ),
+    ),
+
+  checkbox: (prompts: PromptSet) =>
+    show((signal) =>
+      render(
+        prompts.checkbox,
+        { message: 'Fruits?', choices: [{ name: 'apple', value: 'apple' }] },
+        { signal },
+      ),
+    ),
+
+  checkboxDisabled: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.checkbox,
+          { message: 'Fruits?', choices: disabledChoices },
+          { signal },
+        ),
+      async ({ events }) => {
+        // The digit lands on the disabled second choice.
+        events.keypress('2');
+        await setImmediate();
+      },
+    ),
+
+  search: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.search,
+          { message: 'Find?', source: () => Promise.resolve([{ value: 'alpha' }]) },
+          { signal },
+        ),
+      async ({ nextRender }) => {
+        await nextRender();
+      },
+    ),
+
+  rawlistDisabled: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.rawlist,
+          { message: 'Action?', choices: disabledChoices },
+          { signal },
+        ),
+      async ({ events }) => {
+        // Typing the number of the disabled choice and entering it.
+        events.type('2');
+        events.keypress('enter');
+        await setImmediate();
+      },
+    ),
+
+  editor: (prompts: PromptSet) =>
+    show((signal) => render(prompts.editor, { message: 'Notes?' }, { signal })),
+
+  password: (prompts: PromptSet) =>
+    show((signal) => render(prompts.password, { message: 'Secret?' }, { signal })),
+};
+
+type ScriptName = keyof typeof scripts;
+
+// The prompt names, read off the table itself so a new script is generated too.
+function isScriptName(value: string): value is ScriptName {
+  return value in scripts;
+}
+const scriptNames = Object.keys(scripts).filter(isScriptName);
+const scriptArb = fc.constantFrom<ScriptName>(...scriptNames);
+
+function showScreenOf(prompts: PromptSet, script: ScriptName): Promise<Shown> {
+  return scripts[script](prompts);
+}
+
+// The prompts of a locale, pinned so no environment can move them: its own
+// catalog, or the plain prompts for English.
+function pinnedPrompts(name: string): PromptSet {
+  if (name === 'en') return plainPrompts;
+  const catalog = catalogs.find((candidate) => candidate.name === name)!;
+  return createLocalizedPrompts(catalog.strings);
+}
+
+// The root entry's prompts, which pick a locale from the environment.
+const detectedPrompts: PromptSet = envPrompts;
+
+// --- the locale tag says which catalog the user reads ---------------------
+
+const envVars = ['LANGUAGE', 'LC_ALL', 'LC_MESSAGES', 'LANG'] as const;
+
+// Run with only `LANG` (and GNU `LANGUAGE`, when given) set, restoring the
+// machine's environment afterwards — detection consults these four variables.
+async function withLocaleEnv<T>(
+  lang: string,
+  language: string | undefined,
+  run: () => Promise<T>,
+): Promise<T> {
+  for (const key of envVars) vi.stubEnv(key, undefined);
+  vi.stubEnv('LANG', lang);
+  if (language !== undefined) vi.stubEnv('LANGUAGE', language);
+
+  try {
+    return await run();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+}
+
+// What a POSIX locale tag asks for: its language, lowercased, out of
+// `<language>_<territory>.<codeset>`. `C` and `POSIX` are the portable locale,
+// which reads English.
+function languageOf(tag: string): string {
+  const [withoutCodeset = ''] = tag.split('.');
+  const [language = ''] = withoutCodeset.split(/[_-]/u);
+  return language.toLowerCase();
+}
+
+// The locale a tag selects: a GNU `LANGUAGE` preference wins, then the tag's
+// own language, and anything no catalog covers — C and POSIX included — is
+// English.
+function localeFor(tag: string, language: string | undefined): string {
+  const asked = languageOf(tag);
+  if (asked === 'c' || asked === 'posix') return 'en';
+  const preferred = language === undefined ? undefined : languageOf(language);
+  if (preferred !== undefined && catalogs.some(({ name }) => name === preferred)) {
+    return preferred;
+  }
+  return catalogs.some(({ name }) => name === asked) ? asked : 'en';
+}
+
+// --- generators -----------------------------------------------------------
+
+const supported = catalogs.map(({ name }) => name);
+const languages = [...supported, 'C', 'POSIX', 'de'];
+const territories = ['FR', 'CN', 'BR', 'MX'];
+const codesets = ['.UTF-8', '.utf8', ''];
+
+const tagArb = fc
+  .tuple(
+    fc.constantFrom(...languages),
+    fc.boolean(),
+    fc.option(fc.constantFrom(...territories), { nil: undefined }),
+    fc.constantFrom(...codesets),
+  )
+  .map(([language, upper, territory, codeset]) => {
+    const name = upper ? language.toUpperCase() : language.toLowerCase();
+    return `${name}${territory === undefined ? '' : `_${territory}`}${codeset}`;
+  });
+
+test.prop([tagArb, scriptArb], { numRuns: 30 })(
+  'a locale tag renders like the catalog it names, and C or POSIX like English',
+  async (tag, script) => {
+    // The prompts of the locale the tag asks for, pinned to that catalog: the
+    // oracle the environment-driven prompts are compared against.
+    const expected = await showScreenOf(pinnedPrompts(localeFor(tag, undefined)), script);
+    const actual = await withLocaleEnv(tag, undefined, () =>
+      showScreenOf(detectedPrompts, script),
+    );
+
+    expect(actual.screen).toBe(expected.screen);
+    expect(actual.screen.trim()).not.toBe('');
+  },
+);
+
+// A C or POSIX tag says the user reads the portable locale — English — whatever
+// the GNU `LANGUAGE` list would otherwise prefer.
+test.prop(
+  [fc.constantFrom('C', 'c', 'POSIX', 'posix', 'C.UTF-8', 'POSIX.UTF-8'), scriptArb],
+  { numRuns: 20 },
+)(
+  'a C or POSIX locale renders English even when LANGUAGE asks for another locale',
+  async (tag, script) => {
+    const english = await showScreenOf(plainPrompts, script);
+    const actual = await withLocaleEnv(tag, supported[0], () =>
+      showScreenOf(detectedPrompts, script),
+    );
+
+    expect(actual.screen).toBe(english.screen);
+  },
+);
+
+// --- a translated message, not just a filled one ---------------------------
+
+test.prop([catalogArb], { numRuns: 20 })(
+  'a localized checkbox shows its own disabled-choice error, translated',
+  async (catalog) => {
+    const message = catalog.strings.checkbox.disabledError;
+    expect(message, `${catalog.name} has no checkbox.disabledError`).toBeTypeOf('string');
+    expect(message?.trim(), `${catalog.name} checkbox.disabledError`).not.toBe('');
+
+    // The English prompt's error, read off the prompt itself rather than
+    // spelled out here.
+    const english = addedLine(await showScreenOf(plainPrompts, 'checkboxDisabled'));
+    const localized = addedLine(
+      await showScreenOf(createLocalizedPrompts(catalog.strings), 'checkboxDisabled'),
+    );
+
+    expect(localized).toContain(message);
+    expect(localized).not.toBe(english);
+  },
+);
