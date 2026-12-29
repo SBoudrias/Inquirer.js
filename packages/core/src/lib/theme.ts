@@ -1,4 +1,4 @@
-import { styleText } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
 import type { Prettify } from '@inquirer/type';
 import type { Keybinding } from './key.ts';
@@ -8,8 +8,8 @@ import type { Keybinding } from './key.ts';
  * `theme.style.statusLine()`.
  *
  * Each value is the already-styled rendering of one element of the line. A part
- * the prompt doesn't render is absent or an empty string, and is left out of
- * the line.
+ * with no visible text — absent, an empty string, or an empty string the theme
+ * styled into escape codes — is left out of the line.
  */
 export type StatusLineParts = {
   /**
@@ -221,17 +221,22 @@ type DefaultTheme = {
      * Renders a prompt's main line from its named parts.
      *
      * Each part is the already-styled rendering of one element of the line:
-     * absent and empty-string parts are omitted, so a part a prompt doesn't
-     * render leaves no separator behind.
+     * absent parts, and parts with no visible text, are omitted, so a part a
+     * prompt doesn't render — or styles around an empty string, as
+     * `style.answer('')` does — leaves no separator behind.
      *
      * @param parts - The parts of the main line, keyed by name.
      * @returns The rendered main line.
      *
      * @defaultValue
      * ```ts
+     * // import { stripVTControlCharacters } from 'node:util';
      * (parts) =>
      *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-     *     .filter((part): part is string => typeof part === 'string' && part.length > 0)
+     *     .filter(
+     *       (part): part is string =>
+     *         typeof part === 'string' && stripVTControlCharacters(part).length > 0,
+     *     )
      *     .join(' ')
      * ```
      */
@@ -280,7 +285,10 @@ export const defaultTheme: DefaultTheme = {
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
     statusLine: (parts: StatusLineParts) =>
       [parts.prefix, parts.message, parts.defaultValue, parts.answer]
-        .filter((part): part is string => typeof part === 'string' && part.length > 0)
+        .filter(
+          (part): part is string =>
+            typeof part === 'string' && stripVTControlCharacters(part).length > 0,
+        )
         .join(' '),
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
