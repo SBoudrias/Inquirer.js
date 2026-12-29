@@ -1,11 +1,11 @@
 import { stripVTControlCharacters } from 'node:util';
 import cliWidth from 'cli-width';
-// Measures wide characters for the fit check and right-edge check; it is the
-// same package fast-wrap-ansi measures with internally, and both must stay on
-// the same major so a wrapped row is never judged one column off by one side.
+// Measures wide characters for the fit check and right-edge check, with the
+// same measure `hardWrapAnsi` counts the grapheme clusters it breaks between:
+// both sides must agree or a wrapped row is judged one column off.
 import stringWidth from 'fast-string-width';
-import { wrapAnsi } from 'fast-wrap-ansi';
 import type { InquirerReadline } from '@inquirer/type';
+import { hardWrapAnsi } from './hard-wrap.ts';
 import { readline } from './hook-engine.ts';
 
 /**
@@ -55,9 +55,9 @@ function isSingleWidthNfc(str: string): boolean {
  * when it fits, or `null` when wrapping is required.
  *
  * Lines made entirely of single-width NFC characters skip both `.normalize()`
- * and `stringWidth()`. Other non-ASCII lines are NFC-normalized to match
- * `wrapAnsi`, visible text only: an escape sequence is never normalized into,
- * since a combining mark after it would compose with its `m` terminator.
+ * and `stringWidth()`. Other non-ASCII lines are NFC-normalized, visible text
+ * only: an escape sequence is never normalized into, since a combining mark
+ * after it would compose with its `m` terminator.
  */
 function fitSingleRow(
   line: string,
@@ -78,34 +78,50 @@ function fitSingleRow(
     return stripped.length <= width ? { line, width: stripped.length } : null;
   }
 
-  // Measured on the normalized visible text: that is what `wrapAnsi` measures,
-  // and what the terminal paints once the glyphs are composed.
+  // Measured on the normalized visible text: that is what the terminal paints
+  // once the glyphs are composed.
   const normalizedStripped = stripped.normalize();
   const visibleWidth = stringWidth(normalizedStripped);
   if (visibleWidth > width) return null;
 
-  if (normalizedStripped === stripped) {
-    // The visible text is already NFC: nothing to normalize, and normalizing
-    // the raw line could only compose a combining mark into an escape.
-    return { line, width: visibleWidth };
-  }
+  return {
+    line: normalizeVisible(line, stripped, normalizedStripped),
+    width: visibleWidth,
+  };
+}
 
-  // Normalizing the raw line is only safe while its escape sequences stay
-  // intact, which shows as its visible text coming out equal to the normalized
-  // visible text. A combining mark right after a sequence composes with the
-  // sequence's `m` terminator instead of the text it belongs to (`[22m` +
-  // U+0301 becomes `[22ḿ`), which stops it being a sequence at all: the check
-  // then fails and the line keeps its escapes as written, painting the same
-  // glyphs in their decomposed form.
+/**
+ * NFC-normalize `line` — its visible text only, its escape sequences as
+ * written. Returns `line` unchanged when its visible text is already NFC (what
+ * the callers check on `normalizedStripped`), or when normalizing would corrupt
+ * an escape sequence: a combining mark right after a sequence composes with the
+ * sequence's `m` terminator instead of the text it belongs to (`[22m` + U+0301
+ * becomes `[22ḿ`), which stops it being a sequence at all. That shows as the
+ * visible text of the normalized line differing from the normalized visible
+ * text; the line then keeps its escapes and paints the same glyphs in their
+ * decomposed form.
+ */
+function normalizeVisible(
+  line: string,
+  stripped: string,
+  normalizedStripped: string,
+): string {
+  if (normalizedStripped === stripped) return line;
+
   const normalized = line.normalize();
-  if (
-    normalized !== line &&
+  return normalized !== line &&
     stripVTControlCharacters(normalized) === normalizedStripped
-  ) {
-    return { line: normalized, width: visibleWidth };
-  }
+    ? normalized
+    : line;
+}
 
-  return { line, width: visibleWidth };
+/**
+ * NFC-normalize a wrapped row the way `fitSingleRow` normalizes a line that
+ * fits on one row: a row of wrapped text is painted like any other.
+ */
+function normalizeRow(row: string): string {
+  const stripped = stripVTControlCharacters(row);
+  return normalizeVisible(row, stripped, stripped.normalize());
 }
 
 /**
@@ -130,28 +146,6 @@ function pushSingleWidthWrappedRows(
   }
 
   return { lastRowWidth, rows };
-}
-
-/**
- * Push all physical rows of a single wrapped logical line (trimmed on the right)
- * into `out`, returning the untrimmed final physical row and row count.
- */
-function pushWrappedRows(
-  out: string[],
-  wrapped: string,
-): { lastRow: string; rows: number } {
-  let rows = 0;
-
-  for (let start = 0; ;) {
-    const end = wrapped.indexOf('\n', start);
-    const row = end === -1 ? wrapped.slice(start) : wrapped.slice(start, end);
-    out.push(row.trimEnd());
-    rows++;
-    if (end === -1) {
-      return { lastRow: row, rows };
-    }
-    start = end + 1;
-  }
 }
 
 /**
@@ -250,13 +244,13 @@ export function wrapContent(
           finalLineRows = 1;
         }
       } else {
-        const { lastRow, rows } = pushWrappedRows(
-          out,
-          wrapAnsi(line, width, { trim: false, wordWrap: false }),
-        );
+        const wrappedRows = hardWrapAnsi(line, width).map(normalizeRow);
+        for (const row of wrappedRows) {
+          out.push(row.trimEnd());
+        }
         if (isLastLine) {
-          lastRowWidth = stringWidth(stripVTControlCharacters(lastRow));
-          finalLineRows = rows;
+          lastRowWidth = stringWidth(stripVTControlCharacters(wrappedRows.at(-1) ?? ''));
+          finalLineRows = wrappedRows.length;
         }
       }
     }

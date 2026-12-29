@@ -18,13 +18,10 @@ const visibleGraphemes = (text: string): string[] =>
 const contentArb = fc.string({ unit: 'grapheme', maxLength: 30 });
 const widthArb = fc.integer({ min: 1, max: 40 });
 
-// TODO: fast-wrap-ansi hard-wraps by code point after NFC normalization, so
-// combining marks get stranded at the start of the next line (e.g.
-// breakLines('abcdq\u0301\u0323x', 5)). This property documents the expected
-// behavior and is skipped until the root cause — tracked upstream as
-// 43081j/fast-wrap-ansi#124 — is fixed and the repo adopts the bumped
-// fast-wrap-ansi. Re-enable by removing the `.skip` below.
-test.skip.prop([contentArb, widthArb])(
+// The row breaks fall between the grapheme clusters of the visible text, so no
+// cluster — a combining mark or an emoji sequence — is stranded at the start of
+// a row or reordered, whatever the width.
+test.prop([contentArb, widthArb])(
   'hard wrap keeps every visible grapheme, in order',
   (content, width) => {
     const wrapped = breakLines(content, width);
@@ -156,19 +153,11 @@ test.prop([headArb, tailArb, splitStyleArb, widthArb])(
   },
 );
 
-// TODO: upstream, not ours — `wrapContent` hands the raw styled line to
-// `wrapAnsi` once it no longer fits on one row, and `wrapAnsi` normalizes what
-// it is given, so a style boundary inside a grapheme still corrupts the escape
-// that ends it: styleText('bold', 'a') + '\u0323a' at width 1 paints `aṃa` in
-// one 3-column row (`[22m` + U+0323 became `[22ṃ`), where the plain `a\u0323a`
-// wraps to two rows of 1. #2649 could only fix the single-row path (`fitSingleRow`,
-// covered live above); the multi-row case is the open end of
-// 43081j/fast-wrap-ansi#124, the same upstream issue as the `breakLines` skip
-// at the top of this file and the OSC-8 one below ("a style boundary between a
-// base and its mark", e.g. 'พล\x1b[31mั\x1b[39mง'). This property states the
-// expected behavior and is skipped until the repo adopts a fast-wrap-ansi that
-// wraps on graphemes. Re-enable by removing the `.skip` below.
-test.skip.prop([headArb, tailArb, splitStyleArb, widthArb])(
+// The multi-row counterpart of the property above: once the line wraps, the
+// row breaks are still read off the visible text, so an escape inside a grapheme
+// moves no break and no mark composes with an escape terminator (#2649 holds
+// however many rows the line takes).
+test.prop([headArb, tailArb, splitStyleArb, widthArb])(
   'a style boundary inside a grapheme wraps like the plain text',
   (head, tail, style, width) => {
     const plain = head + tail;
@@ -181,15 +170,12 @@ test.skip.prop([headArb, tailArb, splitStyleArb, widthArb])(
   },
 );
 
-// TODO: fast-wrap-ansi does not wrap an OSC-8 hyperlink: the whole
-// `\u001b]8;;url\u001b\\text\u001b]8;;\u001b\\` run stays on one row however wide
-// it is (wrapContent(link('abcdefgh'), 4) is a single 8-column row). This
-// property states the expected behavior and is skipped until the wrapper cuts
-// inside a link. Re-enable by removing the `.skip` below.
+// An OSC-8 hyperlink paints its visible text: its escapes take no column, so
+// the link wraps exactly like the text inside it, terminator included.
 const linkArb = fc.constantFrom<(text: string) => string>(
   (text) => `\u001b]8;;https://example.com/\u001b\\${text}\u001b]8;;\u001b\\`,
 );
-test.skip.prop([wrappedTextArb, linkArb, widthArb])(
+test.prop([wrappedTextArb, linkArb, widthArb])(
   'an OSC-8 hyperlink wraps like its visible text',
   ({ plain }, link, width) => {
     const expected = wrapContent(plain, width);
