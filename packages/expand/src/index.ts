@@ -10,7 +10,7 @@ import {
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
-import { styleText } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 
 type Key =
   | 'a'
@@ -121,9 +121,12 @@ const expand = createPrompt(
           setValue('');
           setExpanded(true);
         } else {
+          // The user types the key they read, so a styled key is compared on
+          // its visible text; its escape sequences stay on the listed line.
           const selectedChoice = choices.find(
             (choice): choice is NormalizedChoice<Value> =>
-              !Separator.isSeparator(choice) && choice.key === answer,
+              !Separator.isSeparator(choice) &&
+              stripVTControlCharacters(choice.key) === answer,
           );
           if (selectedChoice) {
             setStatus('done');
@@ -151,7 +154,8 @@ const expand = createPrompt(
       // If the prompt is done, it's safe to assume there is a selected value.
       const selectedChoice = choices.find(
         (choice): choice is NormalizedChoice<Value> =>
-          !Separator.isSeparator(choice) && choice.key === value.toLowerCase(),
+          !Separator.isSeparator(choice) &&
+          stripVTControlCharacters(choice.key) === value.toLowerCase(),
       )!;
       return theme.style.statusLine({
         prefix,
@@ -168,8 +172,11 @@ const expand = createPrompt(
       .map((choice) => {
         if (Separator.isSeparator(choice)) return '';
 
-        if (choice.key === defaultKey) {
-          return choice.key.toUpperCase();
+        // The default letter is shown uppercased, which only reads right on
+        // the key's visible text: uppercasing escape sequences corrupts them.
+        const key = stripVTControlCharacters(choice.key);
+        if (key === defaultKey) {
+          return key.toUpperCase();
         }
 
         return choice.key;
@@ -187,7 +194,7 @@ const expand = createPrompt(
           }
 
           const line = `  ${choice.key}) ${choice.name}`;
-          if (choice.key === value.trim().toLowerCase()) {
+          if (stripVTControlCharacters(choice.key) === value.trim().toLowerCase()) {
             return theme.style.highlight(line);
           }
 
@@ -199,7 +206,8 @@ const expand = createPrompt(
     let helpTip = '';
     const currentOption = choices.find(
       (choice): choice is NormalizedChoice<Value> =>
-        !Separator.isSeparator(choice) && choice.key === value.trim().toLowerCase(),
+        !Separator.isSeparator(choice) &&
+        stripVTControlCharacters(choice.key) === value.trim().toLowerCase(),
     );
     if (currentOption) {
       helpTip = `${styleText('cyan', '>>')} ${currentOption.name}`;
