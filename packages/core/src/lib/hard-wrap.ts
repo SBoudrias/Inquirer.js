@@ -317,7 +317,7 @@ export function hardWrapAnsi(line: string, width: number): string[] {
   // that close the row they follow and the ones that lead the next row.
   let pending: EscapeAtom[] = [];
 
-  for (const { segment } of graphemeSegmenter().segment(visible)) {
+  const emitCluster = (segmentLength: number, segmentWidth: number): void => {
     // Escapes before a cluster lead it: the row break goes between the escape
     // and the cluster it opens, never inside the cluster itself.
     while (cursor < line.length) {
@@ -329,7 +329,7 @@ export function hardWrapAnsi(line: string, width: number): string[] {
     }
 
     const start = cursor;
-    let remaining = segment.length;
+    let remaining = segmentLength;
     const inner: EscapeEffect[] = [];
     while (remaining > 0 && cursor < line.length) {
       const end = escapeEnd(line, cursor);
@@ -343,7 +343,6 @@ export function hardWrapAnsi(line: string, width: number): string[] {
       cursor = end;
     }
 
-    const segmentWidth = stringWidth(segment);
     // A cluster wider than a whole row (a wide glyph in a one-column terminal)
     // still gets a row of its own rather than being split.
     if (rowWidth > 0 && rowWidth + segmentWidth > width) {
@@ -367,10 +366,30 @@ export function hardWrapAnsi(line: string, width: number): string[] {
     row += line.slice(start, cursor);
     rowWidth += segmentWidth;
     for (const effect of inner) applyEscape(state, effect);
+  };
+
+  // Every printable ASCII character is a grapheme cluster of its own and one
+  // column wide, so visible text made only of those needs neither the segmenter
+  // nor the width table: that is the common case of a styled ASCII line.
+  if (isPrintableAscii(visible)) {
+    for (const character of visible) emitCluster(character.length, 1);
+  } else {
+    for (const { segment } of graphemeSegmenter().segment(visible)) {
+      emitCluster(segment.length, stringWidth(segment));
+    }
   }
 
   // Escapes after the last grapheme — a closing style, a link terminator —
   // close the last row. What that row leaves open is the caller's to continue.
   rows.push(row + line.slice(cursor));
   return rows;
+}
+
+/** Whether every code unit of `text` is a printable ASCII character. */
+function isPrintableAscii(text: string): boolean {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code < 0x20 || code > 0x7e) return false;
+  }
+  return true;
 }
