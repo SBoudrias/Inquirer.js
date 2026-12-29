@@ -1796,6 +1796,31 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual(['two']);
     });
 
+    it('keeps vim motions when a shortcut names another key', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        // `backspace` holds a `k` but names a whole key, not the motion.
+        shortcuts: { invert: 'backspace' },
+        theme: { keybindings: ['vim'] },
+      });
+
+      events.keypress('j');
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress('k');
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('backspace');
+      expect(getScreen()).toContain('❯◉ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
+    });
+
     it('keeps vim motions when the shortcuts are disabled', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',

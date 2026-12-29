@@ -45,10 +45,11 @@ type CheckboxShortcuts = {
   invert?: string | null;
 };
 
-// The vim `j`/`k` motions fire on every keystroke, so a shortcut that holds a
-// `j` or `k` anywhere (readline reports `J` and `K` as `j` and `k` too)
-// collides with them.
-const vimMotionRegex = /[jk]/i;
+// The vim `j`/`k` motions fire on every keystroke, and a shortcut is compared
+// with a whole `key.name` (readline reports `J` and `K` as `j` and `k`), so
+// only a shortcut that is that single letter collides with them: a named key
+// such as `backspace` holds a `k` and is not the motion.
+const vimMotionRegex = /^[jk]$/i;
 
 function overlapsVimMotion(shortcut: string | null | undefined): boolean {
   return shortcut != null && vimMotionRegex.test(shortcut);
@@ -109,7 +110,7 @@ export default createPrompt(
       () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
       [config.theme],
     );
-    // When a shortcut holds `j` or `k`, the vim motions would steal the letter
+    // When a shortcut is `j` or `k`, the vim motions would steal the letter
     // that triggers it: vim is off for the whole prompt, so the shortcut works
     // and the arrows (plus `ctrl+n`/`ctrl+p` with `emacs`) still move.
     const keybindings = useMemo(
