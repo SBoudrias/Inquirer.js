@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import { PassThrough } from 'node:stream';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
-import { stripVTControlCharacters } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import { setImmediate, setTimeout } from 'node:timers/promises';
 import {
   createPrompt,
@@ -1448,6 +1448,42 @@ describe('makeTheme()', () => {
     // cursor lands after them.
     expect(statusLine({ prefix: 'p', message: 'm', answer: 'a  ' })).toBe('p m a  ');
     expect(statusLine({ prefix: 'p', message: 'm', answer: '' })).toBe('p m');
+  });
+
+  it('skips a part with no visible text, even when the theme styled it', () => {
+    const { statusLine } = defaultTheme.style;
+    // The default `style.answer()` wraps its text in escape codes: on a TTY an
+    // empty answer is a pair of codes around nothing, which vitest's own
+    // non-TTY stdout flattens to `''`. `validateStream: false` keeps the codes
+    // so the case is exercised here.
+    const styledAnswer = (text: string) =>
+      styleText('cyan', text, { validateStream: false });
+    const emptyAnswer = styledAnswer('');
+    expect(emptyAnswer).not.toBe('');
+    expect(stripVTControlCharacters(emptyAnswer)).toBe('');
+
+    // The empty answer is no part at all: no trailing space behind the line.
+    expect(statusLine({ prefix: 'p', message: 'm', answer: emptyAnswer })).toBe('p m');
+    // Nor an empty slot between the separators, wherever it sits.
+    expect(
+      statusLine({ prefix: 'p', message: 'm', defaultValue: emptyAnswer, answer: 'a' }),
+    ).toBe('p m a');
+    expect(
+      statusLine({
+        prefix: 'p',
+        message: 'm',
+        answer: makeTheme({ style: { answer: styledAnswer } }).style.answer(''),
+      }),
+    ).toBe('p m');
+
+    // A styled part with visible text still appears, styling intact.
+    const blue = styledAnswer('blue');
+    expect(statusLine({ prefix: 'p', message: 'm', answer: blue })).toBe(`p m ${blue}`);
+    expect(statusLine({ prefix: 'p', message: 'm', answer: blue })).not.toBe('p m blue');
+
+    // Plain parts are unchanged: only the visible text decides.
+    expect(statusLine({ prefix: 'p', message: 'm', answer: 'a  ' })).toBe('p m a  ');
+    expect(statusLine({ prefix: 'p', message: 'm', answer: ' ' })).toBe('p m  ');
   });
 
   it('types StatusLineParts with every part optional', () => {
