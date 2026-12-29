@@ -68,7 +68,7 @@ export async function render<Value, const Config>(
       if (sequence !== null) {
         input.write(sequence);
       } else {
-        input.emit('keypress', null, key);
+        input.emit('keypress', null, typeof key === 'string' ? { name: key } : key);
       }
     },
     type(text: string) {

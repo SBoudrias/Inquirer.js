@@ -47,6 +47,17 @@ describe('render()', () => {
     await expect(answer).resolves.toBe('done');
   });
 
+  it('passes the name of a synthetic key to the prompt', async () => {
+    const prompt = createPrompt<string, { message: string }>((config, done) => {
+      useKeypress((key) => done(key.name));
+      return config.message;
+    });
+
+    const { answer, events } = await render(prompt, { message: 'Press a key' });
+    events.keypress('escape');
+    await expect(answer).resolves.toBe('escape');
+  });
+
   it("delivers special keys to the prompt's readline line", async () => {
     // keypress() sends the terminal's byte sequence, so space and tab reach
     // rl.line like a physical keystroke — the previous synthetic event

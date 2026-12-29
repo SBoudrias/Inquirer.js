@@ -76,6 +76,19 @@ describe('screen', () => {
     await expect(answer).resolves.toBe('b');
   });
 
+  it('passes the name of a synthetic key to a wrapped prompt', async () => {
+    const prompt = wrapPrompt(
+      createPrompt<string, { message: string }>((config, done) => {
+        useKeypress((key) => done(key.name));
+        return config.message;
+      }),
+    );
+
+    const answer = prompt({ message: 'Press a key' });
+    screen.keypress('escape');
+    await expect(answer).resolves.toBe('escape');
+  });
+
   it('delivers special keys to the readline line', async () => {
     // keypress() writes the terminal's byte sequence, so space and tab reach
     // rl.line like a physical keystroke. Use a minimal prompt that forwards
