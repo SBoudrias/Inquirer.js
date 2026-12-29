@@ -37,8 +37,8 @@ function getRandomUUID(): string {
 }
 
 const strictUtf8Decoder = new TextDecoder('utf-8', { fatal: true });
-const utf16leDecoder = new TextDecoder('utf-16le');
-const utf16beDecoder = new TextDecoder('utf-16be');
+const utf16leDecoder = new TextDecoder('utf-16le', { fatal: true });
+const utf16beDecoder = new TextDecoder('utf-16be', { fatal: true });
 
 // Decoding treats the edited file as UTF-8. A leading byte-order mark is the
 // one non-heuristic signal honored before that: a BOM'd UTF-16 file decodes
@@ -48,21 +48,22 @@ const utf16beDecoder = new TextDecoder('utf-16be');
 // instead of being silently decoded into mojibake: editors must save the
 // file as UTF-8.
 function decodeTempFileBuffer(buffer: Buffer): string {
+  let decoder = strictUtf8Decoder;
   if (buffer[0] === 0xff && buffer[1] === 0xfe) {
     // FF FE 00 00 is a UTF-32LE BOM. Node has no built-in UTF-32 decoder,
     // and decoding those bytes as UTF-16LE would be mojibake — reject.
     if (buffer[2] === 0 && buffer[3] === 0) throw new InvalidUtf8Error();
-    return utf16leDecoder.decode(buffer);
+    decoder = utf16leDecoder;
+  } else if (buffer[0] === 0xfe && buffer[1] === 0xff) {
+    decoder = utf16beDecoder;
+  } else if (buffer.includes(0)) {
+    // NUL bytes get the same rejection: a UTF-8 answer never contains one, and
+    // a NUL marks binary content or a BOM-less UTF-16/UTF-32 text (whose ASCII
+    // letters otherwise decode to interleaved NULs rather than throwing).
+    throw new InvalidUtf8Error();
   }
-  if (buffer[0] === 0xfe && buffer[1] === 0xff) {
-    return utf16beDecoder.decode(buffer);
-  }
-  // NUL bytes get the same rejection: a UTF-8 answer never contains one, and
-  // a NUL marks binary content or a BOM-less UTF-16/UTF-32 text (whose ASCII
-  // letters otherwise decode to interleaved NULs rather than throwing).
-  if (buffer.includes(0)) throw new InvalidUtf8Error();
   try {
-    return strictUtf8Decoder.decode(buffer);
+    return decoder.decode(buffer);
   } catch {
     throw new InvalidUtf8Error();
   }
