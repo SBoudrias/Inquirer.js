@@ -39,7 +39,9 @@ function mergeInto(
     // A key explicitly set to `undefined` keeps the value from the previous theme.
     if (value === undefined) continue;
 
-    const prevValue = target[key];
+    // An own key of the theme only: an inherited property of `target` is not a
+    // value this merge produced.
+    const prevValue = Object.hasOwn(target, key) ? target[key] : undefined;
     if (isPlainObject(prevValue) && isPlainObject(value)) {
       const merged: Record<string, unknown> = { ...prevValue };
       mergeInto(merged, value);

@@ -141,9 +141,20 @@ export function createPromptModule<
     name: string,
     prompt: LegacyPromptConstructor | PromptFn,
   ) {
-    // A computed key defines an own property, so a prompt registered as
-    // `__proto__` lands in the registry instead of setting its prototype.
-    promptModule.prompts = { ...promptModule.prompts, [name]: prompt };
+    // Written in place: a session already running took this registry object
+    // when it started, so replacing it would hide the new prompt from it.
+    if (name === '__proto__') {
+      // Assigning that key would set the registry's prototype instead of
+      // registering the prompt, so define it as an own data property.
+      Object.defineProperty(promptModule.prompts, name, {
+        configurable: true,
+        enumerable: true,
+        value: prompt,
+        writable: true,
+      });
+    } else {
+      promptModule.prompts[name] = prompt;
+    }
     return this;
   };
 

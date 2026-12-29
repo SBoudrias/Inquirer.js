@@ -2087,6 +2087,30 @@ describe('promptModule(...)', () => {
       expect(Object.getPrototypeOf(localPromptModule.prompts)).toBe(Object.prototype);
       expect(localPromptModule.prompts['__proto__']).toBe(StubPrompt);
     });
+
+    it('keeps a prompt registered during a running session visible to it', async () => {
+      // A session takes the registry when it starts and keeps it, so a prompt
+      // registered mid-run must land in that same object.
+      const localPromptModule = inquirer.createPromptModule<TestQuestions>({
+        output: screen.createOutput(),
+      });
+      localPromptModule.registerPrompt('stub', StubPrompt);
+
+      const answers = await localPromptModule([
+        {
+          type: 'stub',
+          name: 'a',
+          message: 'message',
+          when() {
+            localPromptModule.registerPrompt('stub2', StubPrompt);
+            return true;
+          },
+        },
+        { type: 'stub2', name: 'b', message: 'message', default: 'x' },
+      ]);
+
+      expect(answers).toEqual({ a: 'bar', b: 'bar' });
+    });
   });
 });
 
