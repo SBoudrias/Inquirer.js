@@ -159,7 +159,7 @@ export class Screen {
     if (sequence !== null) {
       this.#input.write(sequence);
     } else {
-      this.#input.emit('keypress', null, key);
+      this.#input.emit('keypress', null, typeof key === 'string' ? { name: key } : key);
     }
   }
 
