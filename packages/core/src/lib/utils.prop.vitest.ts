@@ -1,7 +1,7 @@
 import { stripVTControlCharacters } from 'node:util';
 import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
-import { breakLines } from './utils.ts';
+import { breakLines, wrapContent } from './utils.ts';
 
 // The visible graphemes of the wrapped text, in order: ANSI escape codes the
 // wrapper inserts at line breaks are stripped, and whitespace-only graphemes
@@ -29,5 +29,49 @@ test.skip.prop([contentArb, widthArb])(
   (content, width) => {
     const wrapped = breakLines(content, width);
     expect(visibleGraphemes(wrapped)).toEqual(visibleGraphemes(content));
+  },
+);
+
+// Visible pieces the prompts style and paint: single-width text, combining
+// marks that compose with the character before them, and the SGR sequences
+// prompts wrap around them.
+const visiblePieceArb = fc.constantFrom(
+  'E\u0301',
+  'a\u0308',
+  'n\u0303',
+  'q\u0301\u0323',
+  '\u0323x',
+  '\u0301',
+  'x',
+  ' ',
+);
+const sgrArb = fc.constantFrom(
+  '\u001b[1m',
+  '\u001b[2m',
+  '\u001b[22m',
+  '\u001b[31m',
+  '\u001b[39m',
+);
+const styledArb = fc
+  .array(fc.oneof(visiblePieceArb, sgrArb), { maxLength: 12 })
+  .map((parts) => parts.join(''));
+
+test.prop([styledArb, fc.integer({ min: 20, max: 60 })])(
+  'styled text measures like its plain visible text when it fits a single row',
+  (styled, width) => {
+    const plain = stripVTControlCharacters(styled);
+    const wrappedStyled = wrapContent(styled, width);
+    const wrappedPlain = wrapContent(plain, width);
+
+    // The escapes must survive intact: only the visible text may be normalized.
+    // Trailing whitespace is trimmed on both sides because a line that ends
+    // with an escape keeps the space a plain line drops (`trimEnd()` cannot see
+    // past the escape); that trimming difference is wider than normalization.
+    expect(stripVTControlCharacters(wrappedStyled.text).normalize().trimEnd()).toBe(
+      stripVTControlCharacters(wrappedPlain.text).normalize().trimEnd(),
+    );
+    expect(wrappedStyled.lastRowWidth).toBe(wrappedPlain.lastRowWidth);
+    expect(wrappedStyled.finalLineRows).toBe(wrappedPlain.finalLineRows);
+    expect(wrappedStyled.totalRows).toBe(wrappedPlain.totalRows);
   },
 );

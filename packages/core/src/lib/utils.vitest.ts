@@ -44,6 +44,17 @@ describe('breakLines', () => {
     expect(breakLines('❯ ◉ Choice item', 8)).toBe('❯ ◉ Choi\nce item');
   });
 
+  it('normalizes styled text without composing a combining mark into an escape terminator', () => {
+    // A combining mark after a closing escape must not compose with its `m`.
+    expect(breakLines('\u001B[1mE\u001B[22m\u0301', 80)).toBe(
+      '\u001B[1mE\u001B[22m\u0301',
+    );
+    // Nor may a combining mark inside a styled run eat the opening escape.
+    expect(breakLines('\u001B[1m\u0323x\u001B[22m', 80)).toBe(
+      '\u001B[1m\u0323x\u001B[22m',
+    );
+  });
+
   it('falls back to wide measurement for variation selectors and combining marks', () => {
     // Combining mark after a UI symbol must fall back to stringWidth (width 1, not length 2).
     expect(wrapContent('❯\u0301', 5)).toEqual({
@@ -76,6 +87,20 @@ describe('wrapContent', () => {
       finalLineRows: 3,
       totalRows: 4,
     });
+  });
+
+  it('measures styled text carrying combining marks like its plain visible text', () => {
+    const styled = '\u001B[1mE\u0301tude \u0323\u001B[22m';
+    const wrapped = wrapContent(styled, 40);
+    const plain = wrapContent(stripVTControlCharacters(styled), 40);
+
+    expect(wrapped).toEqual({
+      text: '\u001B[1mÉtude \u0323\u001B[22m',
+      lastRowWidth: 6,
+      finalLineRows: plain.finalLineRows,
+      totalRows: plain.totalRows,
+    });
+    expect(plain.lastRowWidth).toBe(6);
   });
 
   it('matches geometry when pre-stripped last line is provided', () => {
