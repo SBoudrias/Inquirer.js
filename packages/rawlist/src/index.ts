@@ -113,14 +113,7 @@ function normalizeChoices<Value>(
 // matches a decomposed accent typed at the terminal with the composed key it
 // renders.
 function visibleKey(value: string): string {
-  return plainKey(value).normalize();
-}
-
-// A key may carry terminal styling for the listed line only. The value and the
-// input line hold what the user types, so a key enters them without its escape
-// sequences.
-function plainKey(key: string): string {
-  return stripVTControlCharacters(key);
+  return stripVTControlCharacters(value).normalize();
 }
 
 function getSelectedChoice<Value>(
@@ -162,7 +155,9 @@ export default createPrompt(
               (choice): choice is NormalizedChoice<Value> =>
                 isSelectableChoice(choice) && choice.value === config.default,
             );
-      return defaultChoice ? plainKey(defaultChoice.key) : '';
+      // The input line holds what the user types, so a styled key enters it
+      // without its escape sequences.
+      return defaultChoice ? stripVTControlCharacters(defaultChoice.key) : '';
     });
     const [errorMsg, setError] = useState<string>();
     const theme = useMemo(() => makeTheme(rawlistTheme, config.theme), [config.theme]);
@@ -217,7 +212,7 @@ export default createPrompt(
           const firstChoice = isDownKey(key, keybindings)
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
-          nextKey = plainKey(firstChoice.key);
+          nextKey = stripVTControlCharacters(firstChoice.key);
         } else if (
           loop ||
           (isUpKey(key, keybindings) && active !== bounds.first) ||
@@ -230,7 +225,7 @@ export default createPrompt(
             next = (next + offset + choices.length) % choices.length;
             nextChoice = choices[next];
           } while (!isNavigableChoice(nextChoice));
-          nextKey = plainKey(nextChoice.key);
+          nextKey = stripVTControlCharacters(nextChoice.key);
         }
 
         const target = nextKey ?? value;
