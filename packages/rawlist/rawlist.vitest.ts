@@ -759,6 +759,112 @@ describe('rawlist prompt', () => {
     });
   });
 
+  describe('custom keys compared to canonically equivalent input', () => {
+    // The accent of "café" as one code point, then as the letter it sits on
+    // followed by the combining accent some terminals and pastes send.
+    const composed = 'caf\u00E9';
+    const decomposed = 'cafe\u0301';
+
+    it.each([
+      { label: 'a composed key typed decomposed', key: composed, input: decomposed },
+      { label: 'a decomposed key typed composed', key: decomposed, input: composed },
+      { label: 'a plain ASCII key', key: 'c', input: 'c' },
+    ])('selects the choice of $label', async ({ key, input }) => {
+      const { answer, events, getScreen } = await render(rawlist, {
+        message: 'Choose a drink',
+        choices: [
+          { key, name: 'Coffee', value: 'coffee' },
+          { key: 't', name: 'Tea', value: 'tea' },
+        ],
+      });
+
+      events.type(input);
+      // The listed line shows the key, so typing it is not an error.
+      expect(getScreen()).toContain(`${key.normalize()}) Coffee`);
+
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('coffee');
+    });
+
+    it('navigates with the arrow keys from a canonically equivalent key', async () => {
+      const { answer, events } = await render(rawlist, {
+        message: 'Choose a drink',
+        choices: [
+          { key: composed, name: 'Coffee', value: 'coffee' },
+          { key: 't', name: 'Tea', value: 'tea' },
+        ],
+      });
+
+      // The arrow keys look the typed key up the same way Enter does.
+      events.type(decomposed);
+      events.keypress('down');
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('tea');
+    });
+
+    // A key can carry terminal styling, which belongs to the listed line only:
+    // what the user reads — and so what the prompt compares — is its plain text.
+    describe('styled keys', () => {
+      const bold = (text: string) => `\u001B[1m${text}\u001B[22m`;
+      const green = (text: string) => `\u001B[32m${text}\u001B[39m`;
+
+      it.each([
+        { style: bold, styled: 'bold' },
+        { style: green, styled: 'colored' },
+      ])('selects a $styled key typed as its plain text', async ({ style }) => {
+        const { answer, events, getScreen } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: style('c'), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        // The listed line shows the key unstyled, as the user types it.
+        expect(getScreen()).toContain('c) Coffee');
+
+        events.type('c');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('coffee');
+      });
+
+      it.each([
+        { style: bold, styled: 'bold' },
+        { style: green, styled: 'colored' },
+      ])('navigates from a $styled key with the arrow keys', async ({ style }) => {
+        const { answer, events } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: style('c'), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        // The arrow keys look the typed key up the same way Enter does, so
+        // Down leaves the styled choice only if it was found there.
+        events.type('c');
+        events.keypress('down');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('tea');
+      });
+
+      it('selects a styled composed key typed decomposed', async () => {
+        const { answer, events } = await render(rawlist, {
+          message: 'Choose a drink',
+          choices: [
+            { key: bold(composed), name: 'Coffee', value: 'coffee' },
+            { key: 't', name: 'Tea', value: 'tea' },
+          ],
+        });
+
+        // Both sides are compared as the plain, composed text the line shows.
+        events.type(decomposed);
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('coffee');
+      });
+    });
+  });
+
   it('selects by index with surrounding whitespace when custom keys are set', async () => {
     const { answer, events } = await render(rawlist, {
       message: 'Select a number',

@@ -1626,6 +1626,94 @@ describe('search prompt', () => {
       },
     );
   });
+
+  // The screen renderer composes what it paints, so a name typed with a
+  // decomposed accent reads the same as the composed choice name it shows.
+  // The prompt compares the two in one form, and keeps the text as typed.
+  describe('queries canonically equivalent to the active name', () => {
+    // The accent of "Café" as one code point, then as the letter it sits on
+    // followed by the combining accent some terminals and pastes send.
+    const composed = 'Caf\u00E9';
+    const decomposed = 'Cafe\u0301';
+
+    it.each([
+      { label: 'a composed name typed decomposed', name: composed, typed: decomposed },
+      { label: 'a decomposed name typed composed', name: decomposed, typed: composed },
+    ])(
+      'rejects a choice whose query is $label on the first Enter',
+      async ({ name, typed }) => {
+        const source = vi.fn(() => [
+          { name, value: 'cafe' },
+          { name: 'Tea', value: 'tea' },
+        ]);
+        const { answer, events, getScreen, nextRender } = await render(search, {
+          message: 'Select a drink',
+          source,
+          validate: (value: string) => (value === 'cafe' ? 'The café is closed' : true),
+        });
+
+        events.type(typed);
+        await nextRender();
+        events.keypress('enter');
+        await nextRender();
+
+        // The query is the active name in another form, so the choice is
+        // rejected in place instead of being searched again: the error shows
+        // at once, and readline and `source` keep the query as it was typed.
+        expect(getScreen()).toContain('> The café is closed');
+        expect(source).toHaveBeenLastCalledWith(typed, expect.anything());
+
+        events.keypress('down');
+        events.keypress('enter');
+        await expect(answer).resolves.toBe('tea');
+      },
+    );
+
+    it.each([
+      // The cursor moves two characters into the query, then a letter is typed
+      // there: it lands in the query only if Tab left the line alone.
+      {
+        label: 'a composed name typed decomposed',
+        name: composed,
+        typed: decomposed,
+        edited: 'Cafx\u00E9',
+      },
+      {
+        label: 'a decomposed name typed composed',
+        name: decomposed,
+        typed: composed,
+        edited: 'Caxf\u00E9',
+      },
+    ])('leaves $label alone on tab', async ({ name, typed, edited }) => {
+      const abortController = new AbortController();
+      const source = vi.fn(() => [{ name, value: 'cafe' }]);
+      const { answer, events, getScreen, nextRender } = await render(
+        search,
+        { message: 'Select a drink', source },
+        { signal: abortController.signal },
+      );
+
+      events.type(typed);
+      await nextRender();
+      const queriesBeforeTab = source.mock.calls.length;
+
+      events.keypress('left');
+      events.keypress('left');
+      events.keypress('tab');
+
+      // There is nothing to complete: the query stays as typed, `source` is
+      // not queried again, and the cursor stays where the user left it.
+      expect(source.mock.calls.length).toBe(queriesBeforeTab);
+      expect(source).toHaveBeenLastCalledWith(typed, expect.anything());
+
+      events.type('x');
+      await nextRender();
+      expect(getScreen()).toContain(`? Select a drink ${edited}`);
+
+      abortController.abort();
+      await expect(answer).rejects.toThrow();
+    });
+  });
 });
 
 describe('search types', () => {

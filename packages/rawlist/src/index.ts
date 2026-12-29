@@ -13,7 +13,7 @@ import {
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
-import { styleText } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 
 const numberRegex = /^\d+$/;
 
@@ -108,6 +108,14 @@ function normalizeChoices<Value>(
   });
 }
 
+// The listed line shows the key, so the comparison looks at what the user
+// reads: escape sequences are neither typed nor displayed, and NFC-normalizing
+// matches a decomposed accent typed at the terminal with the composed key it
+// renders.
+function visibleKey(value: string): string {
+  return stripVTControlCharacters(value).normalize();
+}
+
 function getSelectedChoice<Value>(
   input: string,
   choices: ReadonlyArray<Separator | NormalizedChoice<Value>>,
@@ -118,8 +126,10 @@ function getSelectedChoice<Value>(
   // Prefer an exact key match, then fall back to matching on the trimmed input.
   const trimmedInput = input.trim();
   selectedChoice =
-    navigableChoices.find((choice) => choice.key === input) ??
-    navigableChoices.find((choice) => choice.key === trimmedInput);
+    navigableChoices.find((choice) => visibleKey(choice.key) === input.normalize()) ??
+    navigableChoices.find(
+      (choice) => visibleKey(choice.key) === trimmedInput.normalize(),
+    );
 
   // If no custom key match and input is numeric, try 1-based index
   if (!selectedChoice && numberRegex.test(trimmedInput)) {
