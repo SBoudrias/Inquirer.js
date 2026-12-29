@@ -56,7 +56,8 @@ function isSingleWidthNfc(str: string): boolean {
  *
  * Lines made entirely of single-width NFC characters skip both `.normalize()`
  * and `stringWidth()`. Other non-ASCII lines are NFC-normalized to match
- * `wrapAnsi`.
+ * `wrapAnsi`, visible text only: an escape sequence is never normalized into,
+ * since a combining mark after it would compose with its `m` terminator.
  */
 function fitSingleRow(
   line: string,
@@ -77,11 +78,34 @@ function fitSingleRow(
     return stripped.length <= width ? { line, width: stripped.length } : null;
   }
 
-  const normalized = line.normalize();
-  const normalizedStripped =
-    normalized === line ? stripped : stripVTControlCharacters(normalized);
+  // Measured on the normalized visible text: that is what `wrapAnsi` measures,
+  // and what the terminal paints once the glyphs are composed.
+  const normalizedStripped = stripped.normalize();
   const visibleWidth = stringWidth(normalizedStripped);
-  return visibleWidth <= width ? { line: normalized, width: visibleWidth } : null;
+  if (visibleWidth > width) return null;
+
+  if (normalizedStripped === stripped) {
+    // The visible text is already NFC: nothing to normalize, and normalizing
+    // the raw line could only compose a combining mark into an escape.
+    return { line, width: visibleWidth };
+  }
+
+  // Normalizing the raw line is only safe while its escape sequences stay
+  // intact, which shows as its visible text coming out equal to the normalized
+  // visible text. A combining mark right after a sequence composes with the
+  // sequence's `m` terminator instead of the text it belongs to (`[22m` +
+  // U+0301 becomes `[22ḿ`), which stops it being a sequence at all: the check
+  // then fails and the line keeps its escapes as written, painting the same
+  // glyphs in their decomposed form.
+  const normalized = line.normalize();
+  if (
+    normalized !== line &&
+    stripVTControlCharacters(normalized) === normalizedStripped
+  ) {
+    return { line: normalized, width: visibleWidth };
+  }
+
+  return { line, width: visibleWidth };
 }
 
 /**
