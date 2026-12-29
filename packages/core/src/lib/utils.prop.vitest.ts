@@ -156,14 +156,18 @@ test.prop([headArb, tailArb, splitStyleArb, widthArb])(
   },
 );
 
-// TODO: `wrapContent` hands the raw styled line to `wrapAnsi` once it no
-// longer fits on one row, and `wrapAnsi` normalizes what it is given: a style
-// boundary inside a grapheme still corrupts the escape that ends it.
-// styleText('bold', 'a') + '\u0323a' at width 1 paints `aṃa` in one 3-column
-// row (`[22m` + U+0323 became `[22ṃ`), where the plain `a\u0323a` wraps to two
-// rows of 1. This property states the expected behavior and is skipped until
-// the wrapper gets the visible text to measure. Re-enable by removing the
-// `.skip` below.
+// TODO: upstream, not ours — `wrapContent` hands the raw styled line to
+// `wrapAnsi` once it no longer fits on one row, and `wrapAnsi` normalizes what
+// it is given, so a style boundary inside a grapheme still corrupts the escape
+// that ends it: styleText('bold', 'a') + '\u0323a' at width 1 paints `aṃa` in
+// one 3-column row (`[22m` + U+0323 became `[22ṃ`), where the plain `a\u0323a`
+// wraps to two rows of 1. #2649 could only fix the single-row path (`fitSingleRow`,
+// covered live above); the multi-row case is the open end of
+// 43081j/fast-wrap-ansi#124, the same upstream issue as the `breakLines` skip
+// at the top of this file and the OSC-8 one below ("a style boundary between a
+// base and its mark", e.g. 'พล\x1b[31mั\x1b[39mง'). This property states the
+// expected behavior and is skipped until the repo adopts a fast-wrap-ansi that
+// wraps on graphemes. Re-enable by removing the `.skip` below.
 test.skip.prop([headArb, tailArb, splitStyleArb, widthArb])(
   'a style boundary inside a grapheme wraps like the plain text',
   (head, tail, style, width) => {
