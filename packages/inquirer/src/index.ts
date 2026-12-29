@@ -63,6 +63,14 @@ type PromptModuleApi<Prompts extends Record<string, Record<string, unknown>> = n
     answers?: Partial<A>,
   ): PromptReturnType<A>;
 } & {
+  /**
+   * The registry of prompt types, keyed by the `type` a question passes.
+   *
+   * @deprecated Register prompt types with `registerPrompt()` and read them
+   * back with `prompts[name]` only for legacy interoperability: the registry
+   * object is an implementation detail, so its shape may change in a future
+   * major version.
+   */
   prompts: PromptCollection;
   registerPrompt(
     name: string,

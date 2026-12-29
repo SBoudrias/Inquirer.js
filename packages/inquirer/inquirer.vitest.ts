@@ -20,6 +20,7 @@ import type { QuestionMap, Answers, Question, DistinctQuestion } from './src/ind
 import type { StreamOptions } from './src/types.ts';
 import type { Observable, Observer, SubscriptionLike } from './src/utils/observable.ts';
 import { _ } from './src/ui/prompt.ts';
+import type { PromptCollection } from './src/ui/prompt.ts';
 
 const actualCreateInterface = readline.createInterface;
 
@@ -85,6 +86,12 @@ function createTestPromptModule(options: StreamOptions = {}) {
 }
 
 const promptModule = createTestPromptModule();
+
+// The prompt registry is `@deprecated` on the public type; the tests below
+// check it directly because that is the surface they guard.
+function promptRegistry(module: { prompts: PromptCollection }): PromptCollection {
+  return module.prompts;
+}
 
 function armUncaughtErrorCapture(): {
   failure: Promise<unknown>;
@@ -2069,10 +2076,10 @@ describe('promptModule(...)', () => {
         close() {}
       }
 
-      const ConfirmPrompt = inquirer.prompt.prompts['confirm'];
+      const ConfirmPrompt = promptRegistry(inquirer.prompt)['confirm'];
       inquirer.registerPrompt('confirm', StubPrompt);
       inquirer.restoreDefaultPrompts();
-      expect(ConfirmPrompt).toEqual(inquirer.prompt.prompts['confirm']);
+      expect(ConfirmPrompt).toEqual(promptRegistry(inquirer.prompt)['confirm']);
     });
   });
 
@@ -2080,12 +2087,13 @@ describe('promptModule(...)', () => {
     it('registers a prompt named after an Object property as an own key', () => {
       const localPromptModule = createTestPromptModule();
       localPromptModule.registerPrompt('__proto__', StubPrompt);
+      const registry = promptRegistry(localPromptModule);
 
       // Assigning the key would have set the registry's prototype, leaving the
       // prompt unregistered.
-      expect(Object.hasOwn(localPromptModule.prompts, '__proto__')).toBe(true);
-      expect(Object.getPrototypeOf(localPromptModule.prompts)).toBe(Object.prototype);
-      expect(localPromptModule.prompts['__proto__']).toBe(StubPrompt);
+      expect(Object.hasOwn(registry, '__proto__')).toBe(true);
+      expect(Object.getPrototypeOf(registry)).toBe(Object.prototype);
+      expect(registry['__proto__']).toBe(StubPrompt);
     });
 
     it('keeps a prompt registered during a running session visible to it', async () => {
