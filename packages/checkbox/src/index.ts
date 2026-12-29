@@ -45,6 +45,15 @@ type CheckboxShortcuts = {
   invert?: string | null;
 };
 
+// The vim `j`/`k` motions fire on every keystroke, so a shortcut that holds a
+// `j` or `k` anywhere (readline reports `J` and `K` as `j` and `k` too)
+// collides with them.
+const vimMotionRegex = /[jk]/i;
+
+function overlapsVimMotion(shortcut: string | null | undefined): boolean {
+  return shortcut != null && vimMotionRegex.test(shortcut);
+}
+
 const checkboxTheme: CheckboxTheme = {
   icon: {
     checked: styleText('green', figures.circleFilled),
@@ -99,6 +108,16 @@ export default createPrompt(
     const theme = useMemo(
       () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
       [config.theme],
+    );
+    // When a shortcut holds `j` or `k`, the vim motions would steal the letter
+    // that triggers it: vim is off for the whole prompt, so the shortcut works
+    // and the arrows (plus `ctrl+n`/`ctrl+p` with `emacs`) still move.
+    const keybindings = useMemo(
+      () =>
+        overlapsVimMotion(shortcuts.all) || overlapsVimMotion(shortcuts.invert)
+          ? theme.keybindings.filter((binding) => binding !== 'vim')
+          : theme.keybindings,
+      [shortcuts.all, shortcuts.invert, theme.keybindings],
     );
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
@@ -164,13 +183,6 @@ export default createPrompt(
       }
 
       if (status !== 'idle') return;
-
-      // An explicit shortcut takes precedence over the vim motion on that
-      // key. Keep the other motion, arrows and emacs bindings available.
-      const keybindings =
-        key.name === shortcuts.all || key.name === shortcuts.invert
-          ? theme.keybindings.filter((binding) => binding !== 'vim')
-          : theme.keybindings;
 
       if (isEnterKey(key)) {
         setStatus('loading');
