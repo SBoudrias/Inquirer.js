@@ -77,7 +77,7 @@ test.prop([styledArb, fc.integer({ min: 20, max: 60 })])(
 // pairs `styleText` emits (nothing at all under vitest, where stdout is not a
 // TTY, hence `validateStream`), a 256-color and a truecolor pair (what `red`
 // turns into on a color terminal). Never random escape soup: a prompt has to
-// render these. OSC-8 hyperlinks are left to the skipped property below.
+// render these. OSC-8 hyperlinks have a property of their own below.
 const wrapperArb = fc.constantFrom<(text: string) => string>(
   (text) => styleText('bold', text, { validateStream: false }),
   (text) => styleText('red', text, { validateStream: false }),
@@ -143,8 +143,8 @@ test.prop([headArb, tailArb, splitStyleArb, widthArb])(
   (head, tail, style, width) => {
     const plain = head + tail;
     const expected = wrapContent(plain, width);
-    // The case #2649 fixed: the line fits on one row, so it never goes through
-    // `wrapAnsi` (which normalizes the raw line again — see the TODO below).
+    // The case #2649 fixed: the line fits on one row, so `fitSingleRow` measures
+    // and normalizes it; the multi-row case is the property below.
     fc.pre(expected.totalRows === 1);
     const actual = wrapContent(style(plain), width);
 
