@@ -1,3 +1,6 @@
+import { PassThrough } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { render } from '@inquirer/testing';
 import {
@@ -121,5 +124,88 @@ describe('usePagination', () => {
     await expect(outOfBounds.answer).resolves.toBe(
       ['a2', '- b', '- c', 'c2', 'c3', '- d', '- e'].join('\n'),
     );
+  });
+
+  it('paints the rows a page clips of a wrapped styled item self-contained', async () => {
+    // A page is a window over the list, so a wrapped item can lose its last
+    // row at the bottom or its first row at the top. Each row the page keeps
+    // has to carry its own escapes: a style left open by a clipped row would
+    // paint everything that follows it — the help tip, the next frame.
+    const listPrompt = createPrompt<
+      number,
+      { items: ReadonlyArray<string>; pageSize: number; loop: boolean }
+    >((config, done) => {
+      const [active, setActive] = useState(0);
+      const page = usePagination({
+        items: config.items,
+        active,
+        pageSize: config.pageSize,
+        loop: config.loop,
+        renderItem({ item, isActive }) {
+          return `${isActive ? '>' : '-'} ${item}`;
+        },
+      });
+
+      useKeypress((key) => {
+        if (isEnterKey(key)) {
+          done(active);
+        } else if (isDownKey(key)) {
+          setActive((i) => Math.min(i + 1, config.items.length - 1));
+        }
+      });
+
+      return page;
+    });
+
+    const red = (text: string) => styleText('red', text, { validateStream: false });
+    const items = [
+      red('11111111112222222222'),
+      'short-2',
+      red('33333333334444444444'),
+      'short-4',
+    ];
+
+    // The width has to be the terminal's, so this runs on raw streams: the
+    // in-memory screen `render()` builds is 10,000 columns wide.
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const stdout = Object.assign(new PassThrough(), { columns: 20 });
+    let raw = '';
+    stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      raw += chunk;
+    });
+
+    const answer = listPrompt(
+      { items, pageSize: 3, loop: false },
+      { input: stdin, output: stdout },
+    );
+    await setImmediate();
+    raw = '';
+
+    // After one Down, the page drops the first item's second row off the top
+    // and the third item's second row off the bottom.
+    stdin.write('\u001b[B');
+    await setImmediate();
+
+    // The frame ends on the extra line it adds at the right edge, where the
+    // cursor is put back: it paints nothing.
+    const rows = raw.split('\n').filter((row) => stripVTControlCharacters(row) !== '');
+    expect(rows.map((row) => stripVTControlCharacters(row))).toEqual([
+      '22',
+      '> short-2',
+      '- 333333333344444444',
+    ]);
+    for (const row of rows) {
+      // Every row opens and closes the red it shows inside itself.
+      expect(row.split('\u001b[31m')).toHaveLength(row.split('\u001b[39m').length);
+    }
+    // The clipped rows are the ones that carry the red: one opens it where its
+    // first visible row left off, the other where it was opened above.
+    expect(rows[0]).toContain('\u001b[31m');
+    expect(rows[2]).toContain('\u001b[31m');
+    expect(rows[1]).not.toContain('\u001b[31m');
+
+    stdin.write('\r');
+    await expect(answer).resolves.toBe(1);
+    stdout.destroy();
   });
 });

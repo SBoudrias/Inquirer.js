@@ -13,9 +13,11 @@ import { confirm, input as inputPrompt, select } from '@inquirer/i18n/zh';
 // NOT through the screen mock (this file must not import
 // `@inquirer/testing/vitest`).
 //
-// The width/wrap expectations are cross-checked against the same libraries
-// core measures with internally (`packages/core/src/lib/utils.ts`):
-// fast-string-width for column counts, fast-wrap-ansi for hard wraps. Raw
+// The width/wrap expectations are cross-checked against what core measures
+// with internally (fast-string-width, `packages/core/src/lib/utils.ts`) and,
+// for hard wraps, against an independent wrapper (fast-wrap-ansi) at the same
+// budget: core breaks rows between grapheme clusters of the visible text, which
+// must land on the same columns for a CJK line. Raw
 // streams hold every render concatenated (erases are escape sequences, not
 // newlines), so rendered state is read by replaying the stream through
 // @xterm/headless — the same grid a user's terminal shows. The replay
