@@ -1,7 +1,7 @@
 import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { render } from '@inquirer/testing';
-import select from './src/index.ts';
+import select from '../src/index.ts';
 
 type Choice = { name: string; value: string };
 

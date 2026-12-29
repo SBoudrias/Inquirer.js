@@ -104,7 +104,7 @@ test.prop([valueArb, cursorKeyArb], { numRuns: 40 })(
 
 // A terminal of a fixed width, so a long answer wraps: the cursor then has a
 // row as well as a column.
-function openPrompt(columns: number) {
+function openPrompt(columns: number, signal: AbortSignal) {
   let chunks: string[] = [];
   const output = Object.assign(
     new Writable({
@@ -117,7 +117,7 @@ function openPrompt(columns: number) {
   );
   const input = new MuteStream();
   input.unmute();
-  const answer = echoPrompt({ message: 'Q' }, { input, output });
+  const answer = echoPrompt({ message: 'Q' }, { input, output, signal });
 
   return {
     input,
@@ -174,30 +174,37 @@ const wrappedSignedArb = fc
 test.prop([wrappedSignedArb], { numRuns: 50 })(
   'a cursor key in a wrapped answer moves the cursor to the row and column of the text before it',
   async ({ value, columns, key }) => {
-    const { input, answer, takeOutput } = openPrompt(columns);
+    const signal = new AbortController();
+    const { input, answer, takeOutput } = openPrompt(columns, signal.signal);
     const promptWidth = stringWidth(prompt);
 
-    input.write(value);
-    takeOutput();
+    try {
+      input.write(value);
+      takeOutput();
 
-    const before = cursorAt(promptWidth, value.length, columns);
-    const cursor = cursorAfter(value.length, key, value.length);
-    const after = cursorAt(promptWidth, cursor, columns);
+      const before = cursorAt(promptWidth, value.length, columns);
+      const cursor = cursorAfter(value.length, key, value.length);
+      const after = cursorAt(promptWidth, cursor, columns);
 
-    if (key === 'home') input.write('\u001b[H');
-    else if (key === 'end') input.write('\u001b[F');
-    else if (key === 'left') input.write('\u001b[D');
-    else input.write('\u001b[C');
+      if (key === 'home') input.write('\u001b[H');
+      else if (key === 'end') input.write('\u001b[F');
+      else if (key === 'left') input.write('\u001b[D');
+      else input.write('\u001b[C');
 
-    const written = takeOutput();
-    // The key types nothing: the prompt only moves the cursor, it never
-    // repaints the line.
-    expect(stripVTControlCharacters(written)).toBe('');
-    const move = moveBy(written);
-    expect(before.row + move.rows).toBe(after.row);
-    expect(move.cols ?? before.cols).toBe(after.cols);
+      const written = takeOutput();
+      // The key types nothing: the prompt only moves the cursor, it never
+      // repaints the line.
+      expect(stripVTControlCharacters(written)).toBe('');
+      const move = moveBy(written);
+      expect(before.row + move.rows).toBe(after.row);
+      expect(move.cols ?? before.cols).toBe(after.cols);
 
-    input.write('\r');
-    await expect(answer).resolves.toBe(value);
+      input.write('\r');
+      await expect(answer).resolves.toBe(value);
+    } finally {
+      // A property that failed before Enter still leaves readline open.
+      signal.abort();
+      await answer.catch(() => {});
+    }
   },
 );
