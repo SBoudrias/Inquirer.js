@@ -9,7 +9,9 @@ import type { Keybinding } from './key.ts';
  *
  * Each value is the already-styled rendering of one element of the line. A part
  * with no visible text — absent, an empty string, or an empty string the theme
- * styled into escape codes — is left out of the line.
+ * styled into escape codes — is left out of the line. An `answer` part that is
+ * present but carries no visible text still keeps the separator space before
+ * it: that space is the slot the prompt's cursor sits in.
  */
 export type StatusLineParts = {
   /**
@@ -223,7 +225,9 @@ type DefaultTheme = {
      * Each part is the already-styled rendering of one element of the line:
      * absent parts, and parts with no visible text, are omitted, so a part a
      * prompt doesn't render — or styles around an empty string, as
-     * `style.answer('')` does — leaves no separator behind.
+     * `style.answer('')` does — leaves no separator behind. An `answer` part
+     * that is present but carries no visible text keeps the separator space
+     * before it: it is the slot the cursor sits in until the answer has text.
      *
      * @param parts - The parts of the main line, keyed by name.
      * @returns The rendered main line.
@@ -231,13 +235,18 @@ type DefaultTheme = {
      * @defaultValue
      * ```ts
      * // import { stripVTControlCharacters } from 'node:util';
-     * (parts) =>
-     *   [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+     * (parts) => {
+     *   const line = [parts.prefix, parts.message, parts.defaultValue, parts.answer]
      *     .filter(
      *       (part): part is string =>
      *         typeof part === 'string' && stripVTControlCharacters(part).length > 0,
      *     )
-     *     .join(' ')
+     *     .join(' ');
+     *   const emptyAnswer =
+     *     parts.answer !== undefined &&
+     *     stripVTControlCharacters(parts.answer).length === 0;
+     *   return emptyAnswer && line !== '' ? `${line} ` : line;
+     * }
      * ```
      */
     statusLine: (parts: StatusLineParts) => string;
@@ -283,13 +292,19 @@ export const defaultTheme: DefaultTheme = {
     help: (text: string) => styleText('dim', text),
     highlight: (text: string) => styleText('cyan', text),
     key: (text: string) => styleText('cyan', styleText('bold', `<${text}>`)),
-    statusLine: (parts: StatusLineParts) =>
-      [parts.prefix, parts.message, parts.defaultValue, parts.answer]
+    statusLine: (parts: StatusLineParts) => {
+      const line = [parts.prefix, parts.message, parts.defaultValue, parts.answer]
         .filter(
           (part): part is string =>
             typeof part === 'string' && stripVTControlCharacters(part).length > 0,
         )
-        .join(' '),
+        .join(' ');
+      const emptyAnswer =
+        parts.answer !== undefined && stripVTControlCharacters(parts.answer).length === 0;
+      // An empty answer leaves the separator space before it: the slot the
+      // cursor sits in. Its own bytes stay out of the line.
+      return emptyAnswer && line !== '' ? `${line} ` : line;
+    },
     keysHelpTip: (keys: Array<[key: string, action: string]>) =>
       keys
         .map(([key, action]) => `${styleText('bold', key)} ${styleText('dim', action)}`)

@@ -18,7 +18,7 @@ import { useListPrompt } from '@inquirer/core/list';
 import type { Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
-import { styleText } from 'node:util';
+import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
 
 type CheckboxTheme = {
@@ -232,7 +232,13 @@ export default createPrompt(
         theme.style.renderSelectedChoices(selection, allChoices),
       );
 
-      return theme.style.statusLine({ prefix, message, answer });
+      return theme.style.statusLine({
+        prefix,
+        message,
+        // No selected choice means nothing to show once settled: pass no
+        // part, so no cursor slot trails the line.
+        answer: stripVTControlCharacters(answer) === '' ? undefined : answer,
+      });
     }
 
     const keys: [string, string][] = [

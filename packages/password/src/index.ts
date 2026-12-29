@@ -10,6 +10,7 @@ import {
 import type { Theme, Status } from '@inquirer/core';
 import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
+import { stripVTControlCharacters } from 'node:util';
 
 type PasswordTheme = {
   style: {
@@ -98,7 +99,13 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
     formattedValue += showPlaintext ? cursorShow : cursorHide;
   }
 
-  const content = theme.style.statusLine({ prefix, message, answer: formattedValue });
+  // An empty answer is the cursor's slot while the prompt takes input. Once
+  // settled, pass no part so no slot trails the line.
+  const answer =
+    status === 'done' && stripVTControlCharacters(formattedValue) === ''
+      ? undefined
+      : formattedValue;
+  const content = theme.style.statusLine({ prefix, message, answer });
   const bottomContent = [
     errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '',
     toggleMask && status === 'idle'

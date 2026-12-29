@@ -110,18 +110,19 @@ describe('statusLine join with CJK next to ASCII parts (zh)', () => {
     expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ 请输入描述"`);
   });
 
-  it('trimEnd: no trailing space survives the join on the idle input line', async () => {
-    // The default statusLine trimEnd()s the joined line: an idle input with
-    // no default and no answer would render `? 内容` + one trailing space
-    // (the join's separator before the empty answer part) without it. The
-    // screen strips trailing whitespace, so assert on the raw render's
-    // cursor position instead — same pin as `password.vitest.ts` (#2360).
+  it('keeps the cursor slot after the message on the idle input line', async () => {
+    // An idle input with no default and no answer keeps the separator space
+    // before the empty answer part, so the cursor sits in that slot instead
+    // of against the message. The screen strips trailing whitespace, so
+    // assert on the raw render's cursor position instead — same pin as
+    // `password.vitest.ts` (#2360).
     const answer = input({ message: '内容' });
     const raw = screen.getScreen({ raw: true });
     const promptLine = stripVTControlCharacters(raw).split('\n')[0] ?? '';
     expect(promptLine).toBe('? 内容');
-    // The cursor sits one column past the message: 2 ASCII + 2 wide chars ×2.
-    expect(raw.endsWith(cursorTo(stringWidth(promptLine)))).toBe(true);
+    // The cursor sits one column past the message: 2 ASCII + 2 wide chars ×2,
+    // plus the separator slot the empty answer leaves.
+    expect(raw.endsWith(cursorTo(stringWidth(promptLine) + 1))).toBe(true);
 
     screen.type('答案');
     screen.keypress('enter');

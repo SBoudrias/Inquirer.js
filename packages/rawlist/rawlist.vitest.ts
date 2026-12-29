@@ -15,6 +15,27 @@ afterEach(() => {
 });
 
 describe('rawlist prompt', () => {
+  it('keeps the cursor in the slot after the message while the typed filter is empty', async () => {
+    // Regression test: the status line drops a part with no visible text — the
+    // empty typed filter — and with it the separator space the cursor sits in.
+    // The screen trims trailing whitespace, so pin the raw frame's cursor
+    // column: one past the message, not right after it.
+    const { answer, events, getScreen } = await render(rawlist, {
+      message: 'Q',
+      choices: ['a', 'b'],
+    });
+
+    expect(getScreen({ raw: true })).toBe('? Q\n  1) a\n  2) b\u001b[2A\u001b[5G');
+
+    // The first keystroke fills the slot instead of moving the gap.
+    events.type('1');
+    expect(getScreen({ raw: true }).endsWith('\u001b[6G')).toBe(true);
+    expect(getScreen()).toBe('? Q 1\n  1) a\n  2) b');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('a');
+  });
+
   it('use number key to select an option', async () => {
     const { answer, events, getScreen } = await render(rawlist, {
       message: 'Select a number',

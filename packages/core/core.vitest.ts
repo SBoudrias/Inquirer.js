@@ -1440,14 +1440,18 @@ describe('makeTheme()', () => {
     expect(statusLine({ prefix: 'p', message: 'm' })).toBe('p m');
     expect(statusLine({ prefix: 'p', message: 'm', defaultValue: 'd' })).toBe('p m d');
 
-    // An empty-string part is skipped like an absent one: a prompt passes
-    // `answer: ''` until the user types, and that leaves no trailing space.
+    // An empty-string part is skipped like an absent one.
     expect(statusLine({ prefix: 'p', message: '', defaultValue: 'd' })).toBe('p d');
 
     // The answer is what the user typed: its trailing spaces stay, so the
     // cursor lands after them.
     expect(statusLine({ prefix: 'p', message: 'm', answer: 'a  ' })).toBe('p m a  ');
-    expect(statusLine({ prefix: 'p', message: 'm', answer: '' })).toBe('p m');
+
+    // An answer with no text is still the slot the cursor sits in: the
+    // separator space before it stays.
+    expect(statusLine({ prefix: 'p', message: 'm', answer: '' })).toBe('p m ');
+    // With nothing to show before it, there is no slot to keep open.
+    expect(statusLine({ prefix: '', message: '', answer: '' })).toBe('');
   });
 
   it('skips a part with no visible text, even when the theme styled it', () => {
@@ -1462,9 +1466,9 @@ describe('makeTheme()', () => {
     expect(emptyAnswer).not.toBe('');
     expect(stripVTControlCharacters(emptyAnswer)).toBe('');
 
-    // The empty answer is no part at all: no trailing space behind the line.
-    expect(statusLine({ prefix: 'p', message: 'm', answer: emptyAnswer })).toBe('p m');
-    // Nor an empty slot between the separators, wherever it sits.
+    // The empty answer leaves the cursor slot behind it, not its escape codes.
+    expect(statusLine({ prefix: 'p', message: 'm', answer: emptyAnswer })).toBe('p m ');
+    // Nor an empty slot between the separators, wherever else it sits.
     expect(
       statusLine({ prefix: 'p', message: 'm', defaultValue: emptyAnswer, answer: 'a' }),
     ).toBe('p m a');
@@ -1474,7 +1478,7 @@ describe('makeTheme()', () => {
         message: 'm',
         answer: makeTheme({ style: { answer: styledAnswer } }).style.answer(''),
       }),
-    ).toBe('p m');
+    ).toBe('p m ');
 
     // A styled part with visible text still appears, styling intact.
     const blue = styledAnswer('blue');
