@@ -472,6 +472,47 @@ describe('BOM-marked UTF-16 files', () => {
     editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
     expect(() => editor.run()).toThrow(InvalidUtf8Error);
   });
+
+  it.each([
+    { label: 'UTF-16LE with an odd byte count', bytes: [0xff, 0xfe, 0x41, 0x00, 0x42] },
+    { label: 'UTF-16BE with an odd byte count', bytes: [0xfe, 0xff, 0x00, 0x41, 0x00] },
+    {
+      label: 'UTF-16LE with an unpaired high surrogate',
+      bytes: [0xff, 0xfe, 0x00, 0xd8],
+    },
+    { label: 'UTF-16LE with an unpaired low surrogate', bytes: [0xff, 0xfe, 0x00, 0xdc] },
+    {
+      label: 'UTF-16LE with a reversed surrogate pair',
+      bytes: [0xff, 0xfe, 0x00, 0xdc, 0x00, 0xd8],
+    },
+    {
+      label: 'UTF-16BE with an unpaired high surrogate',
+      bytes: [0xfe, 0xff, 0xd8, 0x00],
+    },
+    { label: 'UTF-16BE with an unpaired low surrogate', bytes: [0xfe, 0xff, 0xdc, 0x00] },
+  ])('rejects malformed $label with InvalidUtf8Error', ({ bytes }) => {
+    const hex = Buffer.from(bytes).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(() => editor.run()).toThrow(InvalidUtf8Error);
+  });
+
+  it('rejects malformed UTF-16 with InvalidUtf8Error (async)', async () => {
+    const hex = Buffer.from([0xff, 0xfe, 0x41, 0x00, 0x42]).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    await expect(editor.runAsync()).rejects.toThrow(InvalidUtf8Error);
+  });
+
+  it.each([
+    { label: 'UTF-16LE', bytes: [0xff, 0xfe, 0x3d, 0xd8, 0x42, 0xde] },
+    { label: 'UTF-16BE', bytes: [0xfe, 0xff, 0xd8, 0x3d, 0xde, 0x42] },
+  ])('decodes valid $label surrogate pairs', ({ bytes }) => {
+    const hex = Buffer.from(bytes).toString('hex');
+    const editor = new ExternalEditor('XXX');
+    editor.editor = { bin: process.execPath, args: ['-e', writeEncodedScript, hex] };
+    expect(editor.run()).toBe('🙂');
+  });
 });
 
 describe('non-UTF-8 content is rejected', () => {
