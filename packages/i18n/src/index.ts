@@ -10,7 +10,15 @@ export * from './create.ts';
 
 type LocaleModule = ReturnType<typeof createLocalizedPrompts>;
 
-const localeMap: Record<string, LocaleModule> = { en, es, fr, pt, zh };
+// A Map, not a plain object: locale codes come from environment variables,
+// so a value like `constructor` must not match an inherited Object property.
+const localeMap = new Map<string, LocaleModule>([
+  ['en', en],
+  ['es', es],
+  ['fr', fr],
+  ['pt', pt],
+  ['zh', zh],
+]);
 
 /**
  * Register a custom locale so it is automatically picked up by the
@@ -27,7 +35,9 @@ const localeMap: Record<string, LocaleModule> = { en, es, fr, pt, zh };
  * ```
  */
 export function registerLocale(code: string, locale: LocaleModule): void {
-  localeMap[code] = locale;
+  // Store under the same normalized form detection looks up, so registering
+  // `de-DE` or `DE` is found when the environment reports `de`.
+  localeMap.set(normalize(code), locale);
   // Invalidate the memo so the next prompt call re-runs detection.
   cachedLocale = undefined;
 }
@@ -46,13 +56,13 @@ function detectLocale(): string {
   // 1. LANGUAGE (GNU/Linux colon-separated preference list)
   for (const seg of (process.env['LANGUAGE'] ?? '').split(':')) {
     const lang = normalize(seg);
-    if (lang && lang in localeMap) return lang;
+    if (lang && localeMap.has(lang)) return lang;
   }
 
   // 2–4. LC_ALL, LC_MESSAGES, LANG
   for (const key of ['LC_ALL', 'LC_MESSAGES', 'LANG'] as const) {
     const lang = normalize(process.env[key] ?? '');
-    if (lang && lang in localeMap) return lang;
+    if (lang && localeMap.has(lang)) return lang;
   }
 
   // When a POSIX locale env var is explicitly set to an unsupported locale,
@@ -63,7 +73,7 @@ function detectLocale(): string {
   // 5. Intl API (cross-platform / primary Windows path)
   try {
     const lang = normalize(Intl.DateTimeFormat().resolvedOptions().locale);
-    if (lang && lang in localeMap) return lang;
+    if (lang && localeMap.has(lang)) return lang;
   } catch {
     // ignore
   }
@@ -80,7 +90,7 @@ function getLocale(): LocaleModule {
   const envKey = `${process.env['LANGUAGE'] ?? ''}|${process.env['LC_ALL'] ?? ''}|${process.env['LC_MESSAGES'] ?? ''}|${process.env['LANG'] ?? ''}`;
   if (cachedLocale && envKey === cachedEnvKey) return cachedLocale;
   cachedEnvKey = envKey;
-  cachedLocale = localeMap[detectLocale()] ?? en;
+  cachedLocale = localeMap.get(detectLocale()) ?? en;
   return cachedLocale;
 }
 
