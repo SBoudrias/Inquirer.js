@@ -116,10 +116,14 @@ function getSelectedChoice<Value>(
   const navigableChoices = choices.filter(isNavigableChoice);
 
   // Prefer an exact key match, then fall back to matching on the trimmed input.
+  // Both sides are NFC-normalized so a key typed with a decomposed accent still
+  // matches the composed key the listed line shows (and the other way around).
   const trimmedInput = input.trim();
   selectedChoice =
-    navigableChoices.find((choice) => choice.key === input) ??
-    navigableChoices.find((choice) => choice.key === trimmedInput);
+    navigableChoices.find((choice) => choice.key.normalize() === input.normalize()) ??
+    navigableChoices.find(
+      (choice) => choice.key.normalize() === trimmedInput.normalize(),
+    );
 
   // If no custom key match and input is numeric, try 1-based index
   if (!selectedChoice && numberRegex.test(trimmedInput)) {
