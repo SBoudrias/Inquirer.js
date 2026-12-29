@@ -1678,6 +1678,25 @@ describe('checkbox prompt', () => {
   });
 
   describe('keybindings', () => {
+    it.each([
+      { key: 'j', shortcuts: { invert: 'j' }, expected: ['two'] },
+      { key: 'k', shortcuts: { all: 'k' }, expected: ['one', 'two'] },
+    ])(
+      'honors the $key shortcut with vim keybindings',
+      async ({ key, shortcuts, expected }) => {
+        const { answer, events } = await render(checkbox, {
+          message: 'Select items',
+          choices: [{ value: 'one', checked: true }, { value: 'two' }],
+          shortcuts,
+          theme: { keybindings: ['vim'] },
+        });
+
+        events.keypress(key);
+        events.keypress('enter');
+        await expect(answer).resolves.toEqual(expected);
+      },
+    );
+
     it('keeps number keys toggling the nth choice with vim keybindings', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select a topping',

@@ -100,7 +100,6 @@ export default createPrompt(
       () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
       [config.theme],
     );
-    const { keybindings } = theme;
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
     const { choices, active, page } = useListPrompt({
@@ -165,6 +164,13 @@ export default createPrompt(
       }
 
       if (status !== 'idle') return;
+
+      // An explicit shortcut takes precedence over the vim motion on that
+      // key. Keep the other motion, arrows and emacs bindings available.
+      const keybindings =
+        key.name === shortcuts.all || key.name === shortcuts.invert
+          ? theme.keybindings.filter((binding) => binding !== 'vim')
+          : theme.keybindings;
 
       if (isEnterKey(key)) {
         setStatus('loading');
