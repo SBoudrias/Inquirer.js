@@ -199,7 +199,7 @@ export default createPrompt(
       // A choice name can carry terminal styling, which belongs to the display
       // only: the term compared with the active choice, written to readline and
       // handed to `source` is the plain text of the name.
-      const plainName = (name: string) => stripVTControlCharacters(name);
+      //
       // The screen renderer composes what it paints, so a name typed with a
       // decomposed accent is the same text as the composed choice name it
       // shows. Compare the two in one form; the text itself stays untouched.
@@ -226,7 +226,7 @@ export default createPrompt(
           if (isValid === true) {
             dispatch({ type: 'accept' });
             done(active.value);
-          } else if (isSameTerm(plainName(active.name), searchTerm)) {
+          } else if (isSameTerm(stripVTControlCharacters(active.name), searchTerm)) {
             // The line event cleared readline's line, unless keys pressed while
             // validating restored it; clear first so restoring the rejected term
             // does not duplicate it.
@@ -238,7 +238,7 @@ export default createPrompt(
             });
           } else {
             // Reset line with new search term
-            const name = plainName(active.name);
+            const name = stripVTControlCharacters(active.name);
             rl.clearLine(0);
             rl.write(name);
             dispatch({ type: 'input', term: name });
@@ -249,7 +249,7 @@ export default createPrompt(
           rl.write(searchTerm);
         }
       } else if (isTabKey(key)) {
-        const completion = active && plainName(active.name);
+        const completion = active && stripVTControlCharacters(active.name);
         if (completion === undefined || isSameTerm(completion, searchTerm)) {
           // Nothing to complete: undo just the tab readline inserted, keeping
           // the cursor in place. Shift+Tab (and other tab variants) insert
