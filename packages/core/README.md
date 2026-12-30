@@ -592,7 +592,10 @@ export default createPrompt<boolean, ToggleConfig>((config, done) => {
   const prefix = usePrefix({ status: 'idle', theme });
   const [value, setValue] = useState(false);
 
-  useKeypress((key) => {
+  useKeypress((key, rl) => {
+    // This prompt takes no text input: drop what readline typed or edited.
+    rl.clearLine(0);
+
     if (matchKeypress(key, 'enter')) {
       done(value);
     } else if (matchKeypress(key, toggleKey)) {
