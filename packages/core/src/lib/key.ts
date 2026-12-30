@@ -62,15 +62,13 @@ const glyphs: ReadonlyMap<string, string> = new Map([
 ]);
 
 // readline's event names, folded to the one spelling specs and strings share:
-// Enter arrives as `enter` or `return`, and a typed space as `space`.
+// Enter arrives as `enter` or `return`, and a typed space as `space`. The
+// printed glyphs read back to their names too, and that direction is built by
+// reversing `glyphs`, so the two can never drift apart.
 const nameAliases: ReadonlyMap<string, string> = new Map([
   ['return', 'enter'],
-  ['⏎', 'enter'],
-  ['↑', 'up'],
-  ['↓', 'down'],
-  ['←', 'left'],
-  ['→', 'right'],
   [' ', 'space'],
+  ...[...glyphs].map(([name, glyph]): [string, string] => [glyph, name]),
 ]);
 
 const modifiers: ReadonlyMap<string, 'ctrl' | 'shift'> = new Map([
