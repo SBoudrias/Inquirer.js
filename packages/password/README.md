@@ -134,7 +134,7 @@ const answer = await password({ message: 'Enter your name' });
 | ---------- | ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | message    | `string`                                                    | yes      | The question to ask                                                                                                                                                                                                     |
 | mask       | `boolean \| string`                                         | no       | Show a `*` mask over the input, use a custom mask character, or keep it transparent.                                                                                                                                    |
-| toggleMask | `boolean`                                                   | no       | Allow the user to reveal the typed value with the chord in `theme.shortcuts.toggleMask` (default `ctrl+t`). Defaults to `true`; set to `false` to disable both the shortcut and its help line.                          |
+| toggleMask | `boolean`                                                   | no       | Allow the user to reveal the typed value with a shortcut (`ctrl+t`, set by `theme.shortcuts.toggleMask`). Defaults to `true`; set to `false` to disable both the shortcut and its help line.                            |
 | validate   | `string => boolean \| string \| Promise<boolean \| string>` | no       | On submit, validate the filtered answered content. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
 | theme      | [See Theming](#Theming)                                     | no       | Customize look of the prompt.                                                                                                                                                                                           |
 
@@ -167,20 +167,25 @@ type Theme = {
 
 ### `theme.shortcuts.toggleMask`
 
-The chord that reveals the value, as a string (`'ctrl+t'`) or as a `{ name, ctrl, shift }` `KeySpec` (the type `@inquirer/core` exports; a theme slice types it `KeySpec | string`). Defaults to `ctrl+t`; `null` turns the chord and its help line off, the same way `toggleMask: false` does. The help line is drawn from the same chord, so it always shows the key that fires.
+The key that reveals or hides the typed value, `ctrl+t` by default. It is written as a string (`'ctrl+o'`) or as a `KeySpec` object (`{ name: 'o', ctrl: true }`), the type exported by `@inquirer/core`; see [Matching keypresses](https://github.com/SBoudrias/Inquirer.js/tree/main/packages/core#matching-keypresses) for the full syntax. `null` disables the shortcut and its help line, like `toggleMask: false`. The help line shows the configured key.
 
 ```js
-password({
+await password({
   message: 'Password',
   theme: { shortcuts: { toggleMask: 'ctrl+o' } },
 });
 ```
 
-A chord no terminal can send is refused when the prompt starts: `ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h` and `ctrl+space` are the bytes of `tab`, `enter`, `enter`, `backspace` and a NUL byte. A chord on Enter (`enter`, `⏎`) is dropped with its help line — Enter submits first. Configure a chord rather than a plain letter: this is a text prompt, so a plain letter is typed into the value as well (and a chord bound to a printable key, to `tab`, or to one of readline's line-editing chords restores the line, so the value stays what was typed).
+Pick a chord rather than a plain letter: this prompt takes text input, so the user can't type a letter that toggles the mask. The prompt checks the key when it starts:
+
+- `ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h` and `ctrl+space` are rejected with a `ValidationError`: terminals send them as `tab`, Enter, Enter, `backspace` and a NUL byte, so they can never fire.
+- A key on Enter is ignored, and left out of the help line: Enter submits the answer.
+
+Pressing the shortcut never changes the typed value, even when it is a key readline would otherwise type or edit with (a letter, `tab`, `ctrl+u`, `ctrl+w`).
 
 ### `theme.style.keysHelpTip`
 
-This function customizes the keyboard shortcut help displayed on the line below the prompt. It receives `[['ctrl+t', 'toggle visibility']]` while the value is hidden — the key cell comes from `formatKey()` of the resolved chord. Use it to change the formatting or localize the action, or return `undefined` to hide the help line entirely.
+This function customizes the keyboard shortcut help displayed on the line below the prompt. It receives `[['ctrl+t', 'toggle visibility']]` while the value is hidden, with the key written the way `theme.shortcuts.toggleMask` takes it. Use it to change the formatting or localize the action, or return `undefined` to hide the help line entirely.
 
 ```js
 theme: {

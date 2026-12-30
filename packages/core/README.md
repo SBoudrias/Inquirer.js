@@ -469,72 +469,182 @@ If your program knows that buffered input is intentional type-ahead — for exam
 
 ## Matching keypresses
 
-Writing a shortcut by hand — comparing `key.name` and remembering whether `key.ctrl` was held — gets the rules wrong: readline reports `ctrl+i` as `tab`, and a capital `A` arrives as `{ name: 'a', shift: true }`. `matchKeypress()` takes a spec instead, and `formatKey()` prints the same spec back as the string a user writes.
+`matchKeypress(key, spec)` returns `true` when a keypress event is the key a spec describes. Call it from a [`useKeypress`](#keypress-hook) handler:
 
 ```ts
-import { matchKeypress, formatKey } from '@inquirer/core';
+import { matchKeypress } from '@inquirer/core';
 
-matchKeypress(key, { name: 'a' }); // a (and A) — never ctrl+a
-matchKeypress(key, { name: 'a', ctrl: true }); // ctrl+a
-matchKeypress(key, 'ctrl+t'); // the string form, from config or a theme
-matchKeypress(key, [{ name: 'up' }, { name: 'k' }]); // any of them
-matchKeypress(key, null); // a shortcut the user turned off: never matches
-
-formatKey({ name: 'tab', shift: true }); // 'shift+tab'
+useKeypress((key) => {
+  if (matchKeypress(key, 'enter')) {
+    done(value);
+  } else if (matchKeypress(key, { name: 't', ctrl: true })) {
+    setRevealed(!revealed);
+  }
+});
 ```
 
+A spec takes one of these forms:
+
+- a `KeySpec` object: `{ name: 't', ctrl: true }`
+- its string form, the way a user writes a key in a prompt's options or theme: `'ctrl+t'`
+- an array of specs, which matches when any of them does: `['up', 'k']`
+- `null` or `undefined`, which never matches, so a shortcut the user turned off with `null` needs no special case
+
+A spec that can't be parsed, or names a chord no terminal can send, throws a `ValidationError` (see [Invalid specs](#invalid-specs)).
+
+### `KeySpec`
+
 ```ts
+import type { KeySpec } from '@inquirer/core';
+
 type KeySpec = {
   name: string; // readline's key.name: 'a', 'tab', 'enter', 'space', 'up'
-  ctrl?: boolean | 'any'; // omitted = must NOT be held
-  shift?: boolean | 'any'; // omitted or 'any' = not checked
+  ctrl?: boolean | 'any'; // omitted: ctrl must not be held
+  shift?: boolean | 'any'; // omitted: shift is not checked
 };
 ```
 
-A spec is a `KeySpec` or its string form, so a config or theme type writes it `KeySpec | string`.
+The two modifiers follow different rules:
 
-`ctrl` is strict: a spec that did not name it does not fire on a chord (a shortcut written `a` never fires on `ctrl+a`). `shift` is only checked when written, because readline folds it into the letter (`A` is `{ name: 'a', shift: true }`) and terminals disagree about it on named keys. `'any'` is the explicit don't-care.
+- `ctrl` is strict. `ctrl: true` requires ctrl, and leaving it out requires that ctrl is _not_ held: `{ name: 'a' }` never fires on `ctrl+a`.
+- `shift` is only checked when the spec sets it. readline folds shift into letters (a capital `A` arrives as `{ name: 'a', shift: true }`) and terminals report it inconsistently on named keys, so `{ name: 'a' }` matches both `a` and `A`. `shift: true` requires shift, `shift: false` rejects it.
+- `'any'` accepts the key with or without the modifier: `{ name: 'enter', ctrl: 'any' }` matches both Enter and `ctrl+enter`.
 
-The string form is what users write in `config` and in a prompt's theme:
+A capital letter in `name` is read as the shifted letter: `{ name: 'A' }` is `{ name: 'a', shift: true }`. Enter matches whether readline reports it as `enter` or `return`.
 
-| String                    | Parsed spec                    | Note                                      |
-| ------------------------- | ------------------------------ | ----------------------------------------- |
-| `a`                       | `{ name: 'a' }`                | shift is not checked                      |
-| `A`                       | `{ name: 'a', shift: true }`   | readline lowercases the name of a capital |
-| `ctrl+t`                  | `{ name: 't', ctrl: true }`    | `control+` is accepted too                |
-| `shift+tab`               | `{ name: 'tab', shift: true }` | chords combine: `ctrl+shift+a`            |
-| `enter`, `return`, `⏎`    | `{ name: 'enter' }`            | readline reports `return` for `\r`        |
-| `space`, `tab`, `up`, `↑` | `{ name: 'space' }` …          | the glyphs `formatKey()` prints           |
-| `+`, `ctrl++`             | `{ name: '+' }`, ctrl          | a trailing `+` is the plus key            |
+When your prompt lets users choose a key, type the option `KeySpec | string`, plus `| null` if they can turn it off.
 
-Five chords can never fire as shortcuts: the terminal sends the byte of another key for them, and the parser refuses them with the reason.
+### The string form
 
-| Chord        | What readline reports instead     |
-| ------------ | --------------------------------- |
-| `ctrl+i`     | `tab`                             |
-| `ctrl+j`     | `enter` (the line feed)           |
-| `ctrl+m`     | `return` (Enter)                  |
-| `ctrl+h`     | `backspace`                       |
-| `ctrl+space` | a NUL byte, reported as `ctrl+\`` |
+| String                         | Spec                                         | Notes                                           |
+| ------------------------------ | -------------------------------------------- | ----------------------------------------------- |
+| `a`                            | `{ name: 'a' }`                              | matches `a` and `A`, never `ctrl+a`             |
+| `A`                            | `{ name: 'a', shift: true }`                 | matches only the capital                        |
+| `ctrl+t`                       | `{ name: 't', ctrl: true }`                  | `control+t` works too                           |
+| `shift+tab`                    | `{ name: 'tab', shift: true }`               |                                                 |
+| `ctrl+shift+a`                 | `{ name: 'a', ctrl: true, shift: true }`     | modifiers combine                               |
+| `enter`, `return`, `⏎`         | `{ name: 'enter' }`                          |                                                 |
+| `up`, `↑`                      | `{ name: 'up' }`                             | likewise `down`/`↓`, `left`/`←` and `right`/`→` |
+| `space`, `tab`, `backspace`, … | `{ name: 'space' }`, …                       | any key name readline reports                   |
+| `+`, `ctrl++`                  | `{ name: '+' }`, `{ name: '+', ctrl: true }` | a trailing `+` is the plus key                  |
 
-readline keeps its own line-editing chords (`ctrl+a`, `ctrl+e`, `ctrl+k`, `ctrl+u`, `ctrl+w`, `ctrl+b`, `ctrl+f`, `ctrl+d`, `ctrl+y`, `ctrl+l`): a prompt that owns a line clears it after the edit (`rl.clearLine(0)`), or restores its value.
+`ctrl` (or `control`) and `shift` are the only modifiers. `ctrl: 'any'` and `shift: false` have no string form.
 
-## Key utilities
+### `formatKey()`
 
-Listening for keypress events inside an inquirer prompt is a very common pattern. To ease this, we export a few utility functions taking in the keypress event object and return a boolean:
+`formatKey(spec)` returns the string form of a spec, the way a user would write it. Use it to label keys in a help line, so the line always shows the key the prompt matches:
 
-- `isEnterKey()`
-- `isBackspaceKey()`
-- `isSpaceKey()`
-- `isTabKey()`
-- `isShiftKey()` - true when shift is held
-- `isUpKey()` - Note: pass `theme.keybindings` as the second argument to also handle vim and emacs keybindings (`k` and `ctrl+p`); without it, only the up arrow matches
-- `isDownKey()` - Note: pass `theme.keybindings` as the second argument to also handle vim and emacs keybindings (`j` and `ctrl+n`); without it, only the down arrow matches
-- `isNumberKey()` one of 1, 2, 3, 4, 5, 6, 7, 8, 9, 0
+```ts
+import { formatKey } from '@inquirer/core';
 
-New code reads better with [`matchKeypress()`](#matching-keypresses): it takes the whole spec — modifiers included — and the string form a user writes. The helpers above are thin wrappers over it, kept for the prompts written before it.
+formatKey({ name: 't', ctrl: true }); // 'ctrl+t'
+formatKey({ name: 'tab', shift: true }); // 'shift+tab'
+formatKey({ name: 'a', shift: true }); // 'A'
+formatKey('control+t'); // 'ctrl+t'
+formatKey('enter'); // '⏎'
+formatKey({ name: 'up' }); // '↑'
+```
 
-Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally. Prompt-level `theme.keybindings` values override the environment variable.
+Enter and the arrow keys print as glyphs. The returned string parses back to a spec matching the same keypresses, except for the forms the string can't express: `ctrl: 'any'` and `shift: false` print as the plain key.
+
+### Invalid specs
+
+`matchKeypress()` and `formatKey()` throw a `ValidationError` for a spec they can't use: an empty string, an unknown modifier (`alt+a`), a chord without a key (`ctrl+`), or one of the five chords a terminal can never send. The terminal sends another key's byte for these, so readline reports that key instead:
+
+| Chord        | What readline reports instead        |
+| ------------ | ------------------------------------ |
+| `ctrl+i`     | `tab`                                |
+| `ctrl+j`     | `enter`                              |
+| `ctrl+m`     | `return` (Enter)                     |
+| `ctrl+h`     | `backspace`                          |
+| `ctrl+space` | a NUL byte, reported as `` ctrl+` `` |
+
+To surface a misconfigured key when the prompt starts rather than on the first keypress, pass it through `formatKey()` during the first render, for example to build the help line, as the example below does.
+
+### readline's own keys
+
+readline edits its line before your handler runs. A plain letter is typed into `readline.line`, and readline's line-editing chords (`ctrl+a`, `ctrl+e`, `ctrl+k`, `ctrl+u`, `ctrl+w`, `ctrl+b`, `ctrl+f`, `ctrl+d`, `ctrl+y`, `ctrl+l`) move the cursor or change the line. A shortcut on one of these keys still fires, so clean up after it: a prompt that doesn't take text input clears the line (`readline.clearLine(0)`), and a text prompt writes its own value back.
+
+### Example
+
+A yes/no prompt with a toggle key the user can change, or turn off with `null`:
+
+```ts
+import {
+  createPrompt,
+  useState,
+  useKeypress,
+  usePrefix,
+  makeTheme,
+  matchKeypress,
+  formatKey,
+  type KeySpec,
+} from '@inquirer/core';
+
+type ToggleConfig = {
+  message: string;
+  toggleKey?: KeySpec | string | null;
+};
+
+export default createPrompt<boolean, ToggleConfig>((config, done) => {
+  const { toggleKey = 't' } = config;
+  const theme = makeTheme();
+  const prefix = usePrefix({ status: 'idle', theme });
+  const [value, setValue] = useState(false);
+
+  useKeypress((key) => {
+    if (matchKeypress(key, { name: 'enter', ctrl: 'any' })) {
+      done(value);
+    } else if (matchKeypress(key, toggleKey)) {
+      setValue(!value);
+    }
+  });
+
+  const keys: Array<[key: string, action: string]> = [];
+  if (toggleKey != null) keys.push([formatKey(toggleKey), 'toggle']);
+  keys.push([formatKey('enter'), 'submit']);
+
+  return [
+    `${prefix} ${config.message} ${value ? 'yes' : 'no'}`,
+    theme.style.keysHelpTip(keys),
+  ];
+});
+```
+
+```ts
+await toggle({ message: 'Enable telemetry?', toggleKey: 'ctrl+t' });
+```
+
+### Keybindings
+
+Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally. Prompt-level `theme.keybindings` values override the environment variable. A prompt reads the enabled bindings from `theme.keybindings` and adds their keys to its own:
+
+```ts
+const upKeys: Array<KeySpec | string> = ['up'];
+if (theme.keybindings.includes('vim')) upKeys.push('k');
+if (theme.keybindings.includes('emacs')) upKeys.push('ctrl+p');
+
+if (matchKeypress(key, upKeys)) {
+  // move up
+}
+```
+
+## Key utilities (deprecated)
+
+These helpers are deprecated in favour of [`matchKeypress()`](#matching-keypresses), and remain exported so existing prompts keep working. Each takes the keypress event and returns a boolean. The table lists the `matchKeypress()` call each one is equivalent to.
+
+| Helper                         | Matches                                                           | Equivalent `matchKeypress()` spec                                         |
+| ------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `isEnterKey(key)`              | Enter, with or without modifiers                                  | `{ name: 'enter', ctrl: 'any' }`                                          |
+| `isBackspaceKey(key)`          | Backspace, with or without modifiers                              | `{ name: 'backspace', ctrl: 'any' }`                                      |
+| `isSpaceKey(key)`              | Space, with or without modifiers                                  | `{ name: 'space', ctrl: 'any' }`                                          |
+| `isTabKey(key)`                | Tab, including `shift+tab`                                        | `{ name: 'tab', ctrl: 'any' }`                                            |
+| `isNumberKey(key)`             | one of `0`–`9`                                                    | `{ name: '0', ctrl: 'any' }` … `{ name: '9', ctrl: 'any' }`               |
+| `isUpKey(key, keybindings?)`   | the up arrow, plus `k` with `'vim'` and `ctrl+p` with `'emacs'`   | `{ name: 'up', ctrl: 'any' }`, `{ name: 'k', ctrl: 'any' }`, `'ctrl+p'`   |
+| `isDownKey(key, keybindings?)` | the down arrow, plus `j` with `'vim'` and `ctrl+n` with `'emacs'` | `{ name: 'down', ctrl: 'any' }`, `{ name: 'j', ctrl: 'any' }`, `'ctrl+n'` |
+| `isShiftKey(key)`              | any key pressed with shift                                        | none: read `key.shift`                                                    |
+
+`isUpKey()` and `isDownKey()` only match the arrows unless you pass `theme.keybindings` as their second argument.
 
 ## Theming
 

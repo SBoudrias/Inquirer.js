@@ -196,17 +196,17 @@ Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBI
 
 When Vim keybindings are enabled, the prompt disables type-to-search so navigation keys are not interpreted as search input. You can override the environment setting per prompt with `theme.keybindings`.
 
-The help line under the list shows the keys the prompt listens to, read from the same table the prompt matches:
+The prompt responds to these keys:
 
-| Key         | Action                  |
-| ----------- | ----------------------- |
-| `↑` / `↓`   | navigate                |
-| `⏎`         | select                  |
-| `1`–`9`     | select the nth choice   |
-| typed text  | search the choice names |
-| `backspace` | clear the search        |
+| Key         | Action                                        |
+| ----------- | --------------------------------------------- |
+| `↑` / `↓`   | move through the list                         |
+| `⏎`         | select the active choice                      |
+| a number    | move to the choice at that position, from `1` |
+| typed text  | move to the first choice whose name matches   |
+| `backspace` | clear the search                              |
 
-With `vim`, `j`/`k` join the arrows; with `emacs`, `ctrl+p`/`ctrl+n` do.
+With `vim`, `k` and `j` also move up and down; with `emacs`, `ctrl+p` and `ctrl+n` do.
 
 ## Theming
 

@@ -213,14 +213,14 @@ You can see this behavior in action in [our search demo](https://github.com/SBou
 
 ## Keys
 
-The help line under the list shows the keys the prompt listens to, read from the same table the prompt matches:
+The prompt responds to these keys:
 
-| Key        | Action                                       |
-| ---------- | -------------------------------------------- |
-| `↑` / `↓`  | navigate                                     |
-| `⏎`        | select                                       |
-| `tab`      | complete the typed term to the active choice |
-| typed text | the search term                              |
+| Key        | Action                                                |
+| ---------- | ----------------------------------------------------- |
+| `↑` / `↓`  | move through the results                              |
+| `⏎`        | select the active choice                              |
+| `tab`      | replace the search term with the active choice's name |
+| typed text | update the search term                                |
 
 ## Theming
 
