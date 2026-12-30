@@ -61,15 +61,16 @@ const specStringArb: fc.Arbitrary<string> = fc
     return modifiers.length === 0 ? name : `${modifiers.join('+')}+${name}`;
   });
 
-// `ctrl: 'any'` and `shift: false` (shift must not be held) are the object-only
-// forms the string syntax has no spelling for, so they are left out here: the
-// properties below are about the specs a user writes.
+// Both modifiers are strict, so the object form round-trips like the string
+// one — including `ctrl: false` and `shift: false`. Only the don't-care values
+// (`ctrl: 'any'`, `shift: 'any'`) have no string spelling, and are left out of
+// this generator: the property below is about the specs a user writes.
 const specObjectArb: fc.Arbitrary<KeySpecInput> = fc
   .tuple(
     fc.constantFrom<undefined | boolean>(undefined, true, false),
     fc.constantFrom(...names),
     fc.constantFrom(...chordNames),
-    fc.constantFrom<undefined | true | 'any'>(undefined, true, 'any'),
+    fc.constantFrom<undefined | boolean>(undefined, true, false),
   )
   .map(([ctrl, plain, chord, shift]) => ({
     name: ctrl === true ? chord : plain,

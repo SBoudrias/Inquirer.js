@@ -1613,18 +1613,41 @@ describe('checkbox prompt', () => {
   });
 
   it('refuses shortcuts that fire on the same key, even printed differently', async () => {
-    // `a` matches `A` too (shift is not checked on a letter), so `invert` could
-    // never fire: the two collide.
+    // `{ shift: 'any' }` matches `shift+tab` too, so `invert` could never fire:
+    // the two collide, and the error prints each the way a user writes it.
     const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: { name: 'tab', shift: 'any' }, invert: 'shift+tab' },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [checkbox prompt] The "all" and "invert" shortcuts collide: "tab" and "shift+tab" share a keypress. Give each action its own key.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('keeps a plain letter and its shifted one apart', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
       shortcuts: { all: 'a', invert: 'A' },
     });
 
-    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [checkbox prompt] The "all" and "invert" shortcuts collide: "a" and "A" share a keypress. Give each action its own key.]`,
-    );
-    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+    // Both modifiers are strict: `a` is the plain letter and `A` is shift+a,
+    // so the two shortcuts are distinct keys.
+    expect(getScreen()).toContain('a all • A invert');
+
+    events.keypress('a');
+    expect(getScreen()).toContain('❯◉ one');
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('A');
+    expect(getScreen()).toContain('❯◯ one');
+    expect(getScreen()).toContain('◯ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
   });
 
   it('refuses a chord no terminal can send, with the reason', async () => {
@@ -1995,7 +2018,7 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual([]);
     });
 
-    it('turns vim off for a shortcut on the J shift chord of a motion', async () => {
+    it('keeps vim on for a shortcut on the J shift chord of a motion', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
         choices: [
@@ -2006,19 +2029,17 @@ describe('checkbox prompt', () => {
         theme: { keybindings: ['vim'] },
       });
 
-      // The vim motion leaves shift unchecked, so `J` is the same motion and a
-      // shortcut on it would be stolen: vim is off for the prompt. The
-      // advertised shortcut fires and the arrows still move.
+      // Both modifiers are strict: the vim motion is the plain `j`, so a
+      // shortcut on `J` does not steal it and vim keeps moving.
       events.keypress('j');
-      expect(getScreen()).toContain('❯◯ One');
-      expect(getScreen()).not.toContain('❯◯ Two');
+      expect(getScreen()).toContain('❯◯ Two');
 
       events.keypress('J');
-      expect(getScreen()).toContain('❯◉ One');
-      expect(getScreen()).toContain('◉ Two');
-
-      events.keypress('down');
+      expect(getScreen()).toContain('◉ One');
       expect(getScreen()).toContain('❯◉ Two');
+
+      events.keypress('k');
+      expect(getScreen()).toContain('❯◉ One');
 
       events.keypress('enter');
       await expect(answer).resolves.toEqual(['one', 'two']);
@@ -2051,7 +2072,7 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual(['one', 'two']);
     });
 
-    it('turns emacs off for a shortcut on a chord of its ctrl+p motion', async () => {
+    it('keeps emacs on for a shortcut on the shift chord of its ctrl+p motion', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
         choices: [
@@ -2062,15 +2083,15 @@ describe('checkbox prompt', () => {
         theme: { keybindings: ['emacs'] },
       });
 
-      // The emacs motion matches ctrl+p on either shift, so the shortcut (which
-      // names shift) would be stolen: emacs is off for the prompt.
+      // Both modifiers are strict: the emacs motion is `ctrl+p` with no shift,
+      // so a shortcut on `ctrl+shift+p` does not steal it and emacs keeps
+      // moving.
       events.keypress({ name: 'p', ctrl: true });
-      expect(getScreen()).toContain('❯◯ One');
-      expect(getScreen()).not.toContain('❯◯ Two');
+      expect(getScreen()).toContain('❯◯ Two');
 
       events.keypress({ name: 'p', ctrl: true, shift: true });
-      expect(getScreen()).toContain('❯◉ One');
-      expect(getScreen()).toContain('◉ Two');
+      expect(getScreen()).toContain('◉ One');
+      expect(getScreen()).toContain('❯◉ Two');
 
       events.keypress('enter');
       await expect(answer).resolves.toEqual(['one', 'two']);

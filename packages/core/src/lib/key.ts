@@ -20,7 +20,7 @@ type KeySpec = {
   name: string;
   /** `true` requires ctrl, omitted requires it is not held, `'any'` ignores it. */
   ctrl?: boolean | 'any';
-  /** `true` requires shift, omitted or `'any'` leaves it unchecked. */
+  /** `true` requires shift, omitted requires it is not held, `'any'` ignores it. */
   shift?: boolean | 'any';
 };
 
@@ -198,17 +198,12 @@ function isHeld(flag: boolean | undefined): boolean {
 
 function specMatches(key: KeypressEvent, spec: KeySpec): boolean {
   if (canonicalName(key.name) !== spec.name) return false;
-  // ctrl is strict: a spec that did not name it must not fire on a chord.
+  // A spec matches the modifiers it names, and only those: holding a modifier
+  // changes the key the terminal sends, so `a` must not fire on `A` or
+  // `ctrl+a` (#2677). `'any'` is the explicit don't-care, for a wrapper that
+  // does not care.
   if (spec.ctrl !== 'any' && isHeld(key.ctrl) !== (spec.ctrl === true)) return false;
-  // shift is only checked when the spec asks for it: readline folds it into
-  // the letter, and terminals disagree about it on named keys.
-  if (
-    spec.shift !== 'any' &&
-    spec.shift !== undefined &&
-    isHeld(key.shift) !== spec.shift
-  ) {
-    return false;
-  }
+  if (spec.shift !== 'any' && isHeld(key.shift) !== (spec.shift === true)) return false;
   return true;
 }
 
@@ -236,9 +231,9 @@ export function matchKeypress(
  *
  * `formatKey` and the parser round-trip: for every keypress,
  * `matchKeypress(key, spec)` and `matchKeypress(key, formatKey(spec))` agree.
- * The object-only forms have no spelling in a string and are left out: the
- * don't-care `ctrl: 'any'`, and `shift: false` (shift must not be held, which
- * prints as the plain key and so matches the shifted one too).
+ * The object-only forms have no spelling in a string: the don't-care values
+ * `ctrl: 'any'` and `shift: 'any'`. On the other hand `{ name: 'a', shift:
+ * false }` is `{ name: 'a' }` (both modifiers are strict) and prints `'a'`.
  */
 export function formatKey(
   spec: { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' } | string,
@@ -250,10 +245,9 @@ export function formatKey(
 // The named-key helpers
 // ---------------------------------------------------------------------------
 
-// Each helper reads a spec with `ctrl` left strict: holding ctrl changes the
-// byte the terminal sends, so a chord does not fire a plain key's action (#2677).
-// `shift` stays unwritten, which leaves it unchecked — `isTabKey()` still
-// matches `shift+tab`.
+// Each helper is `matchKeypress` with a literal spec, so both modifiers are
+// strict: `isTabKey()` matches tab, not `shift+tab` — a prompt that wants the
+// shifted key spells it at the call site.
 const spaceSpec: KeySpec = { name: 'space' };
 const backspaceSpec: KeySpec = { name: 'backspace' };
 const tabSpec: KeySpec = { name: 'tab' };

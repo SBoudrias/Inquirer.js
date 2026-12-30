@@ -97,10 +97,10 @@ function keyNameOf(cell: string): string {
   return /^[A-Z]$/.test(name) ? name.toLowerCase() : name;
 }
 
-// Two specs collide when one keypress fires both: some chord of the first
-// spec's key that the second matches too. Comparing the printed strings would
-// miss `a` and `A` — a letter written without shift also matches the shifted
-// one.
+// Two specs collide when one keypress fires both: some ctrl/shift combination
+// of the first spec's key that the second matches too. Comparing the printed
+// strings would miss a spec that ignores a modifier — `{ name: 'tab', shift:
+// 'any' }` prints `tab` and still matches `shift+tab`.
 function collides(left: ShortcutKey, right: ShortcutKey): boolean {
   const name = keyNameOf(formatKey(left));
   return [false, true].some((ctrl) =>
@@ -152,20 +152,22 @@ function resolveShortcuts(
   return resolved;
 }
 
-// The vim `j`/`k` motions and emacs' `ctrl+p`/`ctrl+n` fire on every keystroke
-// of their key: the vim letters match with no ctrl held (shift is unchecked, so
-// `J` is the same motion) and the emacs chords with ctrl held (either shift).
-// A shortcut that claims one of those keypresses turns that binding off for the
+// The vim `j`/`k` motions and emacs' `ctrl+p`/`ctrl+n` each fire on one
+// keystroke: vim's letters with neither modifier, emacs' chords with ctrl and
+// no shift (both modifiers are strict, so `J` and `ctrl+shift+p` are other
+// keys). A shortcut that claims that keystroke turns the binding off for the
 // whole prompt: the shortcut works, and the arrows (plus the other binding)
 // still move. Exact through the matcher, so a shortcut the motion cannot claim
 // leaves the binding alone.
-const vimMotions: ReadonlyArray<KeypressEvent> = ['j', 'k'].flatMap((name) =>
-  [false, true].map((shift): KeypressEvent => ({ name, ctrl: false, shift })),
-);
+const vimMotions: ReadonlyArray<KeypressEvent> = [
+  { name: 'j', ctrl: false, shift: false },
+  { name: 'k', ctrl: false, shift: false },
+];
 
-const emacsMotions: ReadonlyArray<KeypressEvent> = ['p', 'n'].flatMap((name) =>
-  [false, true].map((shift): KeypressEvent => ({ name, ctrl: true, shift })),
-);
+const emacsMotions: ReadonlyArray<KeypressEvent> = [
+  { name: 'p', ctrl: true, shift: false },
+  { name: 'n', ctrl: true, shift: false },
+];
 
 function claimsMotion(spec: ShortcutKey, motions: ReadonlyArray<KeypressEvent>): boolean {
   return motions.some((motion) => matchKeypress(motion, spec));

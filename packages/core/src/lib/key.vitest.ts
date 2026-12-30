@@ -18,15 +18,15 @@ function key(name: string, ctrl = false, shift = false): KeypressEvent {
 }
 
 describe('matchKeypress()', () => {
-  // The plan's truth table: `ctrl` is strict, `shift` is only checked when
-  // written, and `'any'` is the explicit don't-care.
+  // The plan's truth table: both modifiers are strict, and `'any'` is the
+  // explicit don't-care.
   it.each([
     { press: key('a'), label: 'a' },
     { press: key('a', false, true), label: 'A (shift)' },
     { press: key('a', true), label: 'ctrl+a' },
     { press: key('a', true, true), label: 'ctrl+shift+a' },
   ])('matches { name: a } against $label as the table says', ({ press, label }) => {
-    const expected = label === 'a' || label === 'A (shift)';
+    const expected = label === 'a';
     expect(matchKeypress(press, { name: 'a' })).toBe(expected);
   });
 
@@ -44,7 +44,7 @@ describe('matchKeypress()', () => {
       matchKeypress(presses.A, spec),
       matchKeypress(presses['ctrl+a'], spec),
       matchKeypress(presses['ctrl+shift+a'], spec),
-    ]).toEqual([true, true, false, false]);
+    ]).toEqual([true, false, false, false]);
 
     const shifted = { name: 'a', shift: true } as const;
     expect([
@@ -60,15 +60,24 @@ describe('matchKeypress()', () => {
       matchKeypress(presses.A, chordon),
       matchKeypress(presses['ctrl+a'], chordon),
       matchKeypress(presses['ctrl+shift+a'], chordon),
-    ]).toEqual([false, false, true, true]);
+    ]).toEqual([false, false, true, false]);
 
-    const any = { name: 'a', ctrl: 'any' } as const;
+    // `'any'` drops one modifier and keeps the other strict.
+    const anyCtrl = { name: 'a', ctrl: 'any' } as const;
     expect([
-      matchKeypress(presses.a, any),
-      matchKeypress(presses.A, any),
-      matchKeypress(presses['ctrl+a'], any),
-      matchKeypress(presses['ctrl+shift+a'], any),
-    ]).toEqual([true, true, true, true]);
+      matchKeypress(presses.a, anyCtrl),
+      matchKeypress(presses.A, anyCtrl),
+      matchKeypress(presses['ctrl+a'], anyCtrl),
+      matchKeypress(presses['ctrl+shift+a'], anyCtrl),
+    ]).toEqual([true, false, true, false]);
+
+    const anyShift = { name: 'a', shift: 'any' } as const;
+    expect([
+      matchKeypress(presses.a, anyShift),
+      matchKeypress(presses.A, anyShift),
+      matchKeypress(presses['ctrl+a'], anyShift),
+      matchKeypress(presses['ctrl+shift+a'], anyShift),
+    ]).toEqual([true, true, false, false]);
   });
 
   it('treats a null or undefined shortcut as nothing', () => {
@@ -87,11 +96,17 @@ describe('matchKeypress()', () => {
     expect(matchKeypress(key('+', true), 'ctrl++')).toBe(true);
   });
 
-  it('keeps ctrl strict, so a name-only spec never fires on a chord', () => {
-    // The #2677 rule: a shortcut written `a` must not select everything on ctrl+a.
+  it('keeps both modifiers strict, so a bare spec never fires on a chord', () => {
+    // The #2677 rule: a shortcut written `a` must not fire on ctrl+a or on `A`.
     expect(matchKeypress(key('a', true), 'a')).toBe(false);
     expect(matchKeypress(key('a', true), { name: 'a' })).toBe(false);
     expect(matchKeypress(key('a', true, true), { name: 'a' })).toBe(false);
+    expect(matchKeypress(key('a', false, true), 'a')).toBe(false);
+    expect(matchKeypress(key('a', false, true), { name: 'a' })).toBe(false);
+    expect(matchKeypress(key('a', false, true), 'A')).toBe(true);
+    expect(matchKeypress(key('a'), 'A')).toBe(false);
+    expect(matchKeypress(key('tab', false, true), 'tab')).toBe(false);
+    expect(matchKeypress(key('tab', false, true), 'shift+tab')).toBe(true);
   });
 });
 
@@ -206,22 +221,24 @@ describe('the is*Key helpers keep their behaviour', () => {
   );
   const bindings: Keybinding[][] = [[], ['vim'], ['emacs'], ['vim', 'emacs']];
 
-  // Each comparison keeps ctrl strict (#2677) and leaves shift unchecked.
+  // Each comparison keeps both modifiers strict (#2677): a plain key matches
+  // with neither held.
+  const plain = (k: KeypressEvent): boolean => !k.ctrl && !k.shift;
   const reference = {
     isUpKey: (k: KeypressEvent, kb: ReadonlyArray<Keybinding> = []): boolean =>
-      (!k.ctrl && k.name === 'up') ||
-      (kb.includes('vim') && !k.ctrl && k.name === 'k') ||
-      (kb.includes('emacs') && k.ctrl && k.name === 'p'),
+      (plain(k) && k.name === 'up') ||
+      (kb.includes('vim') && plain(k) && k.name === 'k') ||
+      (kb.includes('emacs') && k.ctrl && !k.shift && k.name === 'p'),
     isDownKey: (k: KeypressEvent, kb: ReadonlyArray<Keybinding> = []): boolean =>
-      (!k.ctrl && k.name === 'down') ||
-      (kb.includes('vim') && !k.ctrl && k.name === 'j') ||
-      (kb.includes('emacs') && k.ctrl && k.name === 'n'),
-    isSpaceKey: (k: KeypressEvent): boolean => !k.ctrl && k.name === 'space',
-    isBackspaceKey: (k: KeypressEvent): boolean => !k.ctrl && k.name === 'backspace',
-    isTabKey: (k: KeypressEvent): boolean => !k.ctrl && k.name === 'tab',
-    isNumberKey: (k: KeypressEvent): boolean => !k.ctrl && '1234567890'.includes(k.name),
+      (plain(k) && k.name === 'down') ||
+      (kb.includes('vim') && plain(k) && k.name === 'j') ||
+      (kb.includes('emacs') && k.ctrl && !k.shift && k.name === 'n'),
+    isSpaceKey: (k: KeypressEvent): boolean => plain(k) && k.name === 'space',
+    isBackspaceKey: (k: KeypressEvent): boolean => plain(k) && k.name === 'backspace',
+    isTabKey: (k: KeypressEvent): boolean => plain(k) && k.name === 'tab',
+    isNumberKey: (k: KeypressEvent): boolean => plain(k) && '1234567890'.includes(k.name),
     isEnterKey: (k: KeypressEvent): boolean =>
-      !k.ctrl && (k.name === 'enter' || k.name === 'return'),
+      plain(k) && (k.name === 'enter' || k.name === 'return'),
     isShiftKey: (k: KeypressEvent): boolean => k.shift,
   };
 
@@ -257,9 +274,20 @@ describe('the is*Key helpers keep their behaviour', () => {
     expect(isDownKey(key('n', true), ['emacs'])).toBe(true);
   });
 
-  it('keeps matching shift on a key whose spec leaves shift unwritten', () => {
-    // search presses shift+tab to complete.
-    expect(isTabKey(key('tab', false, true))).toBe(true);
+  it('leaves shift strict too, so a shifted key is another key', () => {
+    // A helper spells its own key, so `shift+tab`, `shift+enter` and a shifted
+    // letter are not the plain key: a prompt that wants one names it itself.
+    expect(isTabKey(key('tab', false, true))).toBe(false);
+    expect(isEnterKey(key('enter', false, true))).toBe(false);
+    expect(isSpaceKey(key('space', false, true))).toBe(false);
+    expect(isBackspaceKey(key('backspace', false, true))).toBe(false);
+    expect(isNumberKey(key('1', false, true))).toBe(false);
+    expect(isUpKey(key('up', false, true))).toBe(false);
+    expect(isDownKey(key('down', false, true))).toBe(false);
+    expect(isUpKey(key('k', false, true), ['vim'])).toBe(false);
+    expect(isDownKey(key('j', false, true), ['vim'])).toBe(false);
+    expect(isUpKey(key('p', true, true), ['emacs'])).toBe(false);
+    expect(isDownKey(key('n', true, true), ['emacs'])).toBe(false);
     expect(isShiftKey(key('tab', false, true))).toBe(true);
   });
 

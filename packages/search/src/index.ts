@@ -209,7 +209,6 @@ export default createPrompt(
       }
       if (status === 'loading' && matchKeypress(key, 'tab')) {
         // Undo just the tab readline inserted, keeping the cursor in place.
-        // Shift+Tab (and other tab variants) insert nothing to undo.
         if (rl.line !== searchTerm) {
           rl.write('', { name: 'backspace' });
         }
@@ -249,8 +248,7 @@ export default createPrompt(
         const completion = active && stripVTControlCharacters(active.name);
         if (completion === undefined || isSameTerm(completion, searchTerm)) {
           // Nothing to complete: undo just the tab readline inserted, keeping
-          // the cursor in place. Shift+Tab (and other tab variants) insert
-          // nothing to undo.
+          // the cursor in place.
           if (rl.line !== searchTerm) {
             rl.write('', { name: 'backspace' });
           }
