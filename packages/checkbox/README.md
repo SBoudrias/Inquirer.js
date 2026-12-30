@@ -151,7 +151,7 @@ const answer = await checkbox({
 | loop      | `boolean`                               | no       | Defaults to `true`. When set to `false`, the cursor will be constrained to the top and bottom of the choice list without looping.                                                                     |
 | required  | `boolean`                               | no       | When set to `true`, ensures at least one choice must be selected.                                                                                                                                     |
 | validate  | `async (Choice[]) => boolean \| string` | no       | On submit, validate the choices. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
-| shortcuts | [See Shortcuts](#Shortcuts)             | no       | Deprecated: use `theme.shortcuts` instead. Customize shortcut keys for `all` and `invert`; takes precedence over `theme.shortcuts`.                                                                   |
+| shortcuts | [See Shortcuts](#Shortcuts)             | no       | Customize shortcut keys for `all` and `invert`. Takes precedence over `theme.shortcuts`.                                                                                                              |
 | theme     | [See Theming](#Theming)                 | no       | Customize look of the prompt.                                                                                                                                                                         |
 
 `Separator` objects can be used in the `choices` array to render non-selectable lines in the choice list. By default it'll render a line, but you can provide the text as argument (`new Separator('-- Dependencies --')`). This option is often used to add labels to groups within long list of options.
@@ -213,7 +213,7 @@ await checkbox({
 
 Write a key the way the help line shows it: `'a'`, `'A'`, `'ctrl+a'`, `'shift+tab'`. Two shortcuts can't share a key.
 
-The `shortcuts` option is deprecated in favour of `theme.shortcuts`. It still works, and takes precedence over `theme.shortcuts` when both are set.
+The `shortcuts` option sets the same keys for a single prompt, and takes precedence over `theme.shortcuts`.
 
 ## Theming
 
