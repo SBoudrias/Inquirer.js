@@ -1,6 +1,7 @@
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
 import { useMemo } from './use-memo.ts';
+import { useRef } from './use-ref.ts';
 import { makeTheme } from './make-theme.ts';
 import { defaultTheme } from './theme.ts';
 import type { Theme, Status } from './theme.ts';
@@ -12,36 +13,42 @@ export function usePrefix({
   status?: Status;
   theme?: Theme;
 }): string {
-  const [tick, setTick] = useState<number>();
   const { prefix, spinner } = useMemo(
     () => (theme === undefined ? defaultTheme : makeTheme(theme)),
     [theme],
   );
 
-  // Delay only the start of loading. Changing the spinner should not hide it
-  // for another 300ms or leave a timer cycling through the old frames.
+  // The clock reads the latest spinner, so a new theme never restarts it.
+  const spinnerRef = useRef(spinner);
+  spinnerRef.current = spinner;
+  // Ticks since the spinner appeared; `undefined` while it is hidden.
+  const [tick, setTick] = useState<number>();
+
   useEffect((): void | (() => unknown) => {
     if (status !== 'loading') {
       setTick(undefined);
       return;
     }
-    const delay = setTimeout(() => setTick(0), 300);
-    return () => clearTimeout(delay);
+
+    let timer: ReturnType<typeof setTimeout>;
+    let count = 0;
+    const next = () => {
+      timer = setTimeout(() => {
+        setTick(count++);
+        next();
+      }, spinnerRef.current.interval);
+    };
+    // Delay displaying the spinner by 300ms, to avoid flickering.
+    timer = setTimeout(() => {
+      setTick(0);
+      next();
+    }, 300);
+
+    return () => clearTimeout(timer);
   }, [status]);
 
-  const { frames, interval } = spinner;
-  const spinning = status === 'loading' && tick !== undefined;
-  useEffect((): void | (() => unknown) => {
-    if (!spinning || frames.length < 2) return;
-    let next = 0;
-    const timer = setInterval(() => {
-      setTick(next);
-      next = (next + 1) % frames.length;
-    }, interval);
-    return () => clearInterval(timer);
-  }, [spinning, interval, frames.length]);
-
-  if (spinning && frames.length > 0) {
+  const { frames } = spinner;
+  if (status === 'loading' && tick !== undefined && frames.length > 0) {
     return frames[tick % frames.length]!;
   }
 

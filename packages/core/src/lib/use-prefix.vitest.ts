@@ -27,13 +27,13 @@ async function renderedPrefix(status: Status): Promise<string> {
 }
 
 describe('usePrefix()', () => {
-  it('uses the current frames and interval when the spinner changes while loading', async () => {
+  it('renders a frame of the new list when the frames shrink while spinning', async () => {
     vi.useFakeTimers();
     try {
       const prompt = createPrompt<string, { message: string }>((config, done) => {
         const [compact, setCompact] = useState(false);
         const spinner = compact
-          ? { frames: ['x', 'y'], interval: 40 }
+          ? { frames: ['x', 'y'], interval: 100 }
           : { frames: ['a', 'b', 'c'], interval: 100 };
         const prefix = usePrefix({ status: 'loading', theme: makeTheme({ spinner }) });
         useKeypress((key) => {
@@ -44,17 +44,95 @@ describe('usePrefix()', () => {
       });
 
       const { answer, events, getScreen } = await render(prompt, { message: 'Loading' });
-      vi.advanceTimersByTime(600);
-      const before = getScreen();
-      events.keypress('space');
-      const switched = getScreen();
-      vi.advanceTimersByTime(80);
-      events.keypress('enter');
-      const next = await answer;
 
-      expect(before).toBe('c Loading');
-      expect(switched).toBe('x Loading');
-      expect(next).toBe('y');
+      // The 300ms delay, then into the third frame: an index past the end of a
+      // two-frame list.
+      vi.advanceTimersByTime(600);
+      expect(getScreen()).toBe('c Loading');
+
+      events.keypress('space');
+      expect(getScreen()).toBe('x Loading');
+      vi.advanceTimersByTime(100);
+      expect(getScreen()).toBe('y Loading');
+      vi.advanceTimersByTime(100);
+      expect(getScreen()).toBe('x Loading');
+
+      events.keypress('enter');
+      await answer;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('cycles at the new interval from the next tick when it changes while spinning', async () => {
+    vi.useFakeTimers();
+    try {
+      const prompt = createPrompt<string, { message: string }>((config, done) => {
+        const [fast, setFast] = useState(false);
+        const spinner = { frames: ['a', 'b', 'c'], interval: fast ? 40 : 100 };
+        const prefix = usePrefix({ status: 'loading', theme: makeTheme({ spinner }) });
+        useKeypress((key) => {
+          if (isEnterKey(key)) done(prefix);
+          else setFast(true);
+        });
+        return `${prefix} ${config.message}`;
+      });
+
+      const { answer, events, getScreen } = await render(prompt, { message: 'Loading' });
+      vi.advanceTimersByTime(600);
+      expect(getScreen()).toBe('c Loading');
+
+      // The tick already scheduled keeps the old 100ms interval; the ones after
+      // it run at the new 40ms.
+      events.keypress('space');
+      vi.advanceTimersByTime(100);
+      const first = getScreen();
+      vi.advanceTimersByTime(40);
+      const second = getScreen();
+      expect(first).toBe('a Loading');
+      expect(second).toBe('b Loading');
+
+      events.keypress('enter');
+      await answer;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('hides the spinner and clears its timer when loading ends, then starts over', async () => {
+    vi.useFakeTimers();
+    try {
+      const spinnerTheme = makeTheme({
+        prefix: { idle: '>' },
+        spinner: { frames: ['a', 'b', 'c'], interval: 100 },
+      });
+      const prompt = createPrompt<string, { message: string }>((config, done) => {
+        const [status, setStatus] = useState<Status>('loading');
+        const prefix = usePrefix({ status, theme: spinnerTheme });
+        useKeypress((key) => {
+          if (isEnterKey(key)) done(prefix);
+          else setStatus(status === 'loading' ? 'idle' : 'loading');
+        });
+        return `${prefix} ${config.message}`;
+      });
+
+      const { answer, events, getScreen } = await render(prompt, { message: 'Question' });
+      vi.advanceTimersByTime(400);
+      expect(getScreen()).toBe('a Question');
+
+      events.keypress('space');
+      expect(getScreen()).toBe('> Question');
+      expect(vi.getTimerCount()).toBe(0);
+
+      events.keypress('space');
+      expect(getScreen()).toBe('> Question');
+      vi.advanceTimersByTime(299);
+      expect(getScreen()).toBe('> Question');
+      vi.advanceTimersByTime(1);
+      expect(getScreen()).toBe('a Question');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('a');
     } finally {
       vi.useRealTimers();
     }
