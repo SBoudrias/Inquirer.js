@@ -198,6 +198,10 @@ type CheckboxConfig<Value = string> = {
     choices: readonly NormalizedChoice<Value>[],
   ) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<CheckboxTheme>>;
+  /**
+   * @deprecated Use `theme.shortcuts` instead. Kept for existing callers: a
+   * value given here still wins over the theme's key for that call.
+   */
   shortcuts?: CheckboxShortcutOverrides;
 };
 
@@ -208,11 +212,15 @@ export default createPrompt(
       () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
       [config.theme],
     );
+    // `config.shortcuts` is deprecated in `theme.shortcuts`' favour; reading it
+    // through its plain shape keeps the deprecation on the public option, out
+    // of the prompt's own use of it.
+    const legacy: { shortcuts?: CheckboxShortcutOverrides } = config;
     // `config.shortcuts` wins over `theme.shortcuts`; the resolved table drives
     // both the match and the help line.
     const shortcuts = useMemo(
-      () => resolveShortcuts(theme.shortcuts, config.shortcuts),
-      [theme.shortcuts, config.shortcuts],
+      () => resolveShortcuts(theme.shortcuts, legacy.shortcuts),
+      [theme.shortcuts, legacy.shortcuts],
     );
     // A shortcut on a vim (or emacs) motion turns that binding off for the
     // whole prompt, so the shortcut works and the arrows still move.
