@@ -483,7 +483,7 @@ useKeypress((key) => {
 });
 ```
 
-A key without `ctrl` doesn't match while ctrl is held, and shift is only checked when written: `'a'` matches `a` and `A`, `'A'` only the capital. An invalid key throws a `ValidationError`.
+A key only matches with the modifiers it names: `'a'` doesn't fire on `A` or `ctrl+a`. Write `'A'` for the shifted letter and `'shift+tab'` for a named key. In the object form, `ctrl: 'any'` or `shift: 'any'` ignores that modifier. An invalid key throws a `ValidationError`.
 
 `formatKey(spec)` returns the same key as a user would write it, to label it in a help line: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, and `formatKey('enter')` is `'⏎'`.
 
