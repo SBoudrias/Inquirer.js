@@ -7,8 +7,11 @@ export {
   isNumberKey,
   isEnterKey,
   isShiftKey,
+  matchKeypress,
+  formatKey,
   type KeypressEvent,
   type Keybinding,
+  type KeySpec,
 } from './lib/key.ts';
 export * from './lib/errors.ts';
 export { usePrefix } from './lib/use-prefix.ts';

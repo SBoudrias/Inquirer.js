@@ -220,6 +220,121 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
+  it('takes the toggle chord from theme.shortcuts.toggleMask', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: 'ctrl+o' } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password ****
+      ctrl+o toggle visibility"
+    `);
+
+    // The old default chord no longer toggles.
+    events.keypress({ name: 't', ctrl: true });
+    expect(getScreen()).toContain('****');
+
+    events.keypress({ name: 'o', ctrl: true });
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password John
+      ctrl+o toggle visibility"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('writes the toggle chord in the object form too', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: { name: 'o', ctrl: true } } },
+    });
+
+    expect(getScreen()).toContain('ctrl+o toggle visibility');
+
+    events.type('John');
+    events.keypress({ name: 'o', ctrl: true });
+    expect(getScreen()).toContain('John');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('disables the toggle and its help line with theme.shortcuts.toggleMask null', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: null } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot('"? Enter your password ****"');
+
+    events.keypress({ name: 't', ctrl: true });
+    expect(getScreen()).toMatchInlineSnapshot('"? Enter your password ****"');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('drops a toggle chord on Enter, which submits first', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: 'enter' } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot('"? Enter your password ****"');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it.each([
+    { chord: 'r', label: 'a printable letter', press: 'r' as const },
+    { chord: 'tab', label: 'tab', press: 'tab' as const },
+    {
+      chord: 'ctrl+u',
+      label: 'a readline line-editing chord',
+      press: { name: 'u', ctrl: true },
+    },
+  ])(
+    'keeps the typed value when the toggle chord is $label',
+    async ({ chord, press }) => {
+      const { answer, events, getScreen } = await render(password, {
+        message: 'Enter your password',
+        mask: true,
+        theme: { shortcuts: { toggleMask: chord } },
+      });
+
+      events.type('abc');
+      events.keypress(press);
+      // The chord toggled the mask, and readline's edit of its own line (the
+      // typed letter, the tab, the wiped line) did not reach the value.
+      expect(getScreen()).toContain('abc');
+
+      events.type('d');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('abcd');
+    },
+  );
+
+  it('refuses a chord no terminal can send, with the reason', async () => {
+    const { answer } = await render(password, {
+      message: 'Enter your password',
+      theme: { shortcuts: { toggleMask: 'ctrl+m' } },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [core] "ctrl+m" can never fire as a shortcut: the terminal sends the same byte as enter.]`,
+    );
+  });
+
   it('reveals by default and toggles on ctrl+t (mask: true)', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',

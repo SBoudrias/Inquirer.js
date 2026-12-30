@@ -5,17 +5,23 @@ import {
   useKeypress,
   usePrefix,
   isDownKey,
-  isEnterKey,
   isUpKey,
+  matchKeypress,
   Separator,
   makeTheme,
   ValidationError,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeySpec } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
 
 const numberRegex = /^\d+$/;
+
+// The prompt's own key, declared once: the match reads this spec. A choice
+// key stays typed text confirmed with Enter, so it is not a keypress.
+const ownKeys = {
+  enter: { name: 'enter', ctrl: 'any' },
+} as const satisfies Record<string, KeySpec>;
 
 type RawlistTheme = {
   style: {
@@ -198,7 +204,7 @@ export default createPrompt(
     }, [choices]);
 
     useKeypress((key, rl) => {
-      if (isEnterKey(key)) {
+      if (matchKeypress(key, ownKeys.enter)) {
         const [selectedChoice] = getSelectedChoice(value, choices);
 
         if (selectedChoice != null) {

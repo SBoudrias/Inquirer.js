@@ -1509,6 +1509,159 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([]);
   });
 
+  it('reads a shortcut as a string chord, and a plain letter is not the chord', async () => {
+    // #2677: a shortcut written `ctrl+a` must not fire on a plain `a` (and the
+    // other way around: `a` must not fire on ctrl+a).
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'ctrl+a', invert: 'i' },
+    });
+
+    expect(getScreen()).toContain(
+      '↑↓ navigate • space select • ctrl+a all • i invert • ⏎ submit',
+    );
+
+    events.keypress('a');
+    expect(getScreen()).toContain('❯◯ one');
+    expect(getScreen()).not.toContain('◉');
+
+    events.keypress({ name: 'a', ctrl: true });
+    expect(getScreen()).toContain('◉ one');
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('takes the shortcut from the theme slice, with config.shortcuts winning', async () => {
+    const fromTheme = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: 'ctrl+a' } },
+    });
+
+    expect(fromTheme.getScreen()).toContain('ctrl+a all • i invert');
+    fromTheme.events.keypress({ name: 'a', ctrl: true });
+    expect(fromTheme.getScreen()).toContain('◉ one');
+    fromTheme.events.keypress('enter');
+    await expect(fromTheme.answer).resolves.toEqual(['one', 'two']);
+
+    const fromConfig = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'ctrl+b' },
+      theme: { shortcuts: { all: 'ctrl+a' } },
+    });
+
+    expect(fromConfig.getScreen()).toContain('ctrl+b all');
+    expect(fromConfig.getScreen()).not.toContain('ctrl+a');
+    fromConfig.events.keypress({ name: 'b', ctrl: true });
+    expect(fromConfig.getScreen()).toContain('◉ one');
+    fromConfig.events.keypress('enter');
+    await expect(fromConfig.answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('writes a shortcut in the object form too', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { invert: { name: 'o', ctrl: true } } },
+    });
+
+    expect(getScreen()).toContain('a all • ctrl+o invert');
+
+    events.keypress('o');
+    expect(getScreen()).not.toContain('◉');
+
+    events.keypress({ name: 'o', ctrl: true });
+    expect(getScreen()).toContain('◉ one');
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('turns one shortcut off with null in the theme slice', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { invert: null } },
+    });
+
+    expect(getScreen()).toContain('a all • ⏎ submit');
+    expect(getScreen()).not.toContain('invert');
+
+    events.keypress('i');
+    expect(getScreen()).not.toContain('◉');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
+  });
+
+  it('refuses two actions on the same key, naming both', async () => {
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'x', invert: 'x' },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [checkbox prompt] The "all" and "invert" shortcuts are both "x". Give each action its own key.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('refuses shortcuts that fire on the same key, even printed differently', async () => {
+    // `a` matches `A` too (shift is not checked on a letter), so `invert` could
+    // never fire: the two collide.
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'a', invert: 'A' },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [checkbox prompt] The "all" and "invert" shortcuts collide: "a" and "A" share a keypress. Give each action its own key.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('refuses a chord no terminal can send, with the reason', async () => {
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'ctrl+i' },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [core] "ctrl+i" can never fire as a shortcut: the terminal sends the same byte as tab.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it("drops a shortcut the prompt's own keys shadow, with its help line", async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'space', invert: 'enter' },
+    });
+
+    // Space and Enter are the prompt's own keys: it wins, and the line does
+    // not advertise a shortcut that can never run.
+    expect(getScreen()).toContain('space select • ⏎ submit');
+    expect(getScreen()).not.toContain('space all');
+    expect(getScreen()).not.toContain('enter invert');
+
+    events.keypress('space');
+    expect(getScreen()).toContain('❯◉ one');
+    expect(getScreen()).toContain('◯ two');
+
+    events.keypress('space');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
+  });
+
   it.each(['a', 'i', '1'])(
     'clears the required error when toggling with the %s shortcut',
     async (key) => {
@@ -1840,6 +1993,119 @@ describe('checkbox prompt', () => {
 
       events.keypress('enter');
       await expect(answer).resolves.toEqual([]);
+    });
+
+    it.each([
+      { name: 'J', shortcuts: { all: 'J' }, press: 'J' as const },
+      {
+        name: 'ctrl+k',
+        shortcuts: { all: 'ctrl+k' },
+        press: { name: 'k', ctrl: true },
+      },
+    ])(
+      'turns vim off for a shortcut on the $name chord of a motion',
+      async ({ shortcuts, press }) => {
+        const { answer, events, getScreen } = await render(checkbox, {
+          message: 'Select items',
+          choices: [
+            { value: 'one', name: 'One' },
+            { value: 'two', name: 'Two' },
+          ],
+          shortcuts,
+          theme: { keybindings: ['vim'] },
+        });
+
+        // The vim motion matches the letter's name whatever ctrl and shift say,
+        // so a shortcut on any chord of it would be stolen: vim is off for the
+        // prompt. The advertised shortcut fires and the arrows still move.
+        events.keypress('j');
+        expect(getScreen()).toContain('❯◯ One');
+        expect(getScreen()).not.toContain('❯◯ Two');
+
+        events.keypress(press);
+        expect(getScreen()).toContain('❯◉ One');
+        expect(getScreen()).toContain('◉ Two');
+
+        events.keypress('down');
+        expect(getScreen()).toContain('❯◉ Two');
+
+        events.keypress('enter');
+        await expect(answer).resolves.toEqual(['one', 'two']);
+      },
+    );
+
+    it('turns emacs off for a shortcut on a chord of its ctrl+p motion', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts: { all: 'ctrl+P' },
+        theme: { keybindings: ['emacs'] },
+      });
+
+      // The emacs motion matches ctrl+p on either shift, so the shortcut (which
+      // names shift) would be stolen: emacs is off for the prompt.
+      events.keypress({ name: 'p', ctrl: true });
+      expect(getScreen()).toContain('❯◯ One');
+      expect(getScreen()).not.toContain('❯◯ Two');
+
+      events.keypress({ name: 'p', ctrl: true, shift: true });
+      expect(getScreen()).toContain('❯◉ One');
+      expect(getScreen()).toContain('◉ Two');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
+    });
+
+    it('turns emacs off for a shortcut on its ctrl+p/ctrl+n motion', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts: { invert: 'ctrl+n' },
+        theme: { keybindings: ['emacs'] },
+      });
+
+      // Navigation no longer steals ctrl+n: the shortcut runs, and the other
+      // emacs motion is off with it.
+      events.keypress({ name: 'n', ctrl: true });
+      expect(getScreen()).toContain('❯◉ One');
+      expect(getScreen()).toContain('◉ Two');
+
+      events.keypress({ name: 'p', ctrl: true });
+      expect(getScreen()).toContain('❯◉ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
+    });
+
+    it('keeps emacs chords when a shortcut is a plain letter', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts: { invert: 'n' },
+        theme: { keybindings: ['emacs'] },
+      });
+
+      // A plain `n` is not emacs' ctrl+n: the chords keep moving.
+      events.keypress({ name: 'n', ctrl: true });
+      expect(getScreen()).toContain('❯◯ Two');
+
+      events.keypress({ name: 'p', ctrl: true });
+      expect(getScreen()).toContain('❯◯ One');
+
+      events.keypress('n');
+      expect(getScreen()).toContain('❯◉ One');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
     });
 
     it('keeps number keys toggling the nth choice with vim keybindings', async () => {

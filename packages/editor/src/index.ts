@@ -8,10 +8,11 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  isEnterKey,
+  formatKey,
+  matchKeypress,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeySpec } from '@inquirer/core';
 import type { PartialDeep, InquirerReadline } from '@inquirer/type';
 
 type EditorTheme = {
@@ -27,6 +28,12 @@ const editorTheme: EditorTheme = {
     validationError: 'You must provide a valid value',
   },
 };
+
+// The prompt's own key, declared once: the match and the help line read the
+// same spec, so the hint cannot promise a key the prompt ignores.
+const ownKeys = {
+  enter: { name: 'enter', ctrl: 'any' },
+} as const satisfies Record<string, KeySpec>;
 
 type EditorConfig = {
   message: string;
@@ -142,7 +149,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       return;
     }
 
-    if (isEnterKey(key)) {
+    if (matchKeypress(key, ownKeys.enter)) {
       void startEditor(rl);
     }
   });
@@ -150,7 +157,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   const message = theme.style.message(config.message, status);
   let helpTip: string | undefined;
   if (status === 'idle') {
-    helpTip = theme.style.keysHelpTip([['⏎', 'launch your editor']]);
+    helpTip = theme.style.keysHelpTip([[formatKey(ownKeys.enter), 'launch your editor']]);
   }
 
   const error = errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '';

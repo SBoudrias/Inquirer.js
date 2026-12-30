@@ -5,14 +5,19 @@ import {
   useKeypress,
   useEffect,
   usePrefix,
-  isBackspaceKey,
-  isEnterKey,
-  isTabKey,
+  matchKeypress,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeySpec } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
+
+// The prompt's own keys, declared once: the match reads these specs.
+const ownKeys = {
+  enter: { name: 'enter', ctrl: 'any' },
+  backspace: { name: 'backspace', ctrl: 'any' },
+  tab: { name: 'tab', ctrl: 'any' },
+} as const satisfies Record<string, KeySpec>;
 
 type InputTheme = {
   validationFailureMode: 'keep' | 'clear';
@@ -72,7 +77,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
       return;
     }
 
-    if (isEnterKey(key)) {
+    if (matchKeypress(key, ownKeys.enter)) {
       const answer = value || defaultValue;
       setStatus('loading');
 
@@ -94,12 +99,12 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setError(isValid);
         setStatus('idle');
       }
-    } else if (isBackspaceKey(key) && !value) {
+    } else if (matchKeypress(key, ownKeys.backspace) && !value) {
       if (defaultValue !== '') {
         setDefaultValue('');
         setError(undefined);
       }
-    } else if (isTabKey(key)) {
+    } else if (matchKeypress(key, ownKeys.tab)) {
       if (!value && defaultValue !== '') {
         setDefaultValue('');
         rl.clearLine(0); // Remove the tab character.

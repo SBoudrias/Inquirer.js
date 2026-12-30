@@ -6,8 +6,8 @@ import {
   usePrefix,
   useRef,
   useEffect,
-  isBackspaceKey,
-  isEnterKey,
+  formatKey,
+  matchKeypress,
   isUpKey,
   isDownKey,
   isNumberKey,
@@ -15,7 +15,7 @@ import {
   ValidationError,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeySpec } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
@@ -27,6 +27,15 @@ import figures from '@inquirer/figures';
 // start to finish, so JS-numeric forms like `2e1` or `0x2` don't jump the
 // cursor to a bogus index.
 const numberLineRegex = /^\d+$/;
+
+// The prompt's own keys, declared once: the match and the help line read the
+// same specs, so the hint cannot promise a key the prompt ignores.
+const ownKeys = {
+  up: { name: 'up', ctrl: 'any' },
+  down: { name: 'down', ctrl: 'any' },
+  enter: { name: 'enter', ctrl: 'any' },
+  backspace: { name: 'backspace', ctrl: 'any' },
+} as const satisfies Record<string, KeySpec>;
 
 type SelectTheme = {
   icon: { cursor: string };
@@ -116,7 +125,7 @@ export default createPrompt(
         setError(undefined);
       }
 
-      if (isEnterKey(key)) {
+      if (matchKeypress(key, ownKeys.enter)) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {
@@ -147,7 +156,7 @@ export default createPrompt(
         searchTimeoutRef.current = setTimeout(() => {
           rl.clearLine(0);
         }, 700);
-      } else if (isBackspaceKey(key)) {
+      } else if (matchKeypress(key, ownKeys.backspace)) {
         rl.clearLine(0);
       } else if (searchEnabled && rl.line !== '') {
         // An empty line matches every choice, so keys that type nothing
@@ -185,8 +194,8 @@ export default createPrompt(
     const message = theme.style.message(config.message, status);
 
     const helpLine = theme.style.keysHelpTip([
-      ['↑↓', 'navigate'],
-      ['⏎', 'select'],
+      [`${formatKey(ownKeys.up)}${formatKey(ownKeys.down)}`, 'navigate'],
+      [formatKey(ownKeys.enter), 'select'],
     ]);
 
     if (status === 'done') {

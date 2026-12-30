@@ -151,7 +151,7 @@ const answer = await checkbox({
 | loop      | `boolean`                               | no       | Defaults to `true`. When set to `false`, the cursor will be constrained to the top and bottom of the choice list without looping.                                                                     |
 | required  | `boolean`                               | no       | When set to `true`, ensures at least one choice must be selected.                                                                                                                                     |
 | validate  | `async (Choice[]) => boolean \| string` | no       | On submit, validate the choices. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
-| shortcuts | [See Shortcuts](#Shortcuts)             | no       | Customize shortcut keys for `all` and `invert`.                                                                                                                                                       |
+| shortcuts | [See Shortcuts](#Shortcuts)             | no       | Customize shortcut keys for `all` and `invert`. Wins over `theme.shortcuts`.                                                                                                                          |
 | theme     | [See Theming](#Theming)                 | no       | Customize look of the prompt.                                                                                                                                                                         |
 
 `Separator` objects can be used in the `choices` array to render non-selectable lines in the choice list. By default it'll render a line, but you can provide the text as argument (`new Separator('-- Dependencies --')`). This option is often used to add labels to groups within long list of options.
@@ -192,18 +192,57 @@ Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBI
 
 You can override the environment setting per prompt with `theme.keybindings`.
 
-With `vim`, `j` and `k` move through the list unless `shortcuts.all` or `shortcuts.invert` is `j` or `k` (in any case). Then vim motions are off for the prompt, so the shortcut works, and the arrow keys (plus `ctrl+n`/`ctrl+p` with `emacs`) still move.
+With `vim`, `j` and `k` move through the list unless a shortcut claims one of those keys. The vim motion matches the letter's name on its own, whatever ctrl and shift say, so a shortcut on any chord of `j` or `k` (`j`, `K`, `ctrl+k`) turns vim off for the prompt: the shortcut works, and the arrow keys (plus `ctrl+n`/`ctrl+p` with `emacs`) still move. The same rule applies to `emacs`' `ctrl+p`/`ctrl+n` (on either shift): a shortcut on `ctrl+n` or `ctrl+P` turns emacs off for the prompt instead of silently losing to navigation.
 
 ## Shortcuts
 
-You can customize the shortcut keys for `all` and `invert` or disable them by setting them to `null`.
+You can customize the shortcut keys for `all` and `invert`, or disable them by setting them to `null`. The per-call `shortcuts` option wins over `theme.shortcuts`, whose defaults are `all: 'a'` and `invert: 'i'`.
 
 ```ts
 type Shortcuts = {
-  all?: string | null; // default: 'a'
-  invert?: string | null; // default: 'i'
+  all?: KeySpec | string | null; // default: 'a'
+  invert?: KeySpec | string | null; // default: 'i'
 };
 ```
+
+A shortcut is either the string a user writes, or its object form (`{ name, ctrl, shift }`, the type `@inquirer/core` exports):
+
+```ts
+checkbox({ message: 'Select', choices, shortcuts: { all: 'ctrl+a', invert: null } });
+checkbox({ message: 'Select', choices, theme: { shortcuts: { invert: 'ctrl+t' } } });
+```
+
+| String             | Matches                  | Note                                        |
+| ------------------ | ------------------------ | ------------------------------------------- |
+| `a`                | `a`, `A`                 | never `ctrl+a`                              |
+| `A`                | `A`                      | readline folds shift into the letter        |
+| `ctrl+a`           | `ctrl+a`, `ctrl+shift+a` | `control+` works too                        |
+| `shift+tab`        | `shift+tab`              | chords combine: `ctrl+shift+a`              |
+| `enter`, `⏎`       | Enter                    | `return` arrives instead of `enter` on `\r` |
+| `space`, `up`, `↑` | that key                 | the glyphs the help line prints             |
+
+The help line is drawn from the same table, so it always shows the key that fires:
+
+```
+↑↓ navigate • space select • ctrl+a all • i invert • ⏎ submit
+```
+
+Five chords can never fire: the terminal sends another key's byte for them, and the prompt refuses them when it starts.
+
+| Chord        | What readline reports instead     |
+| ------------ | --------------------------------- |
+| `ctrl+i`     | `tab`                             |
+| `ctrl+j`     | Enter                             |
+| `ctrl+m`     | Enter                             |
+| `ctrl+h`     | `backspace`                       |
+| `ctrl+space` | a NUL byte, reported as `ctrl+\`` |
+
+Two rules keep the table honest, both checked when the prompt starts:
+
+- **Two shortcuts that fire on the same keypress** are a configuration error — the same string twice, or two that overlap like `a` and `A` (a letter written without shift also fires on the shifted one). The prompt rejects with a `ValidationError` naming both actions.
+- **A shortcut on one of the prompt's own keys** (`space`, `enter`, the arrows) never runs — the built-in wins. It is dropped from the table and from the help line, so the line never promises a key that does nothing.
+
+readline keeps its own line-editing chords (`ctrl+a`, `ctrl+e`, `ctrl+k`, `ctrl+u`, `ctrl+w`, `ctrl+b`, `ctrl+f`, `ctrl+d`, `ctrl+y`, `ctrl+l`); the checkbox prompt clears its line after each keypress, so they do nothing else.
 
 ## Theming
 
@@ -240,13 +279,31 @@ type Theme = {
     disabledUnchecked: string;
   };
   i18n: { disabledError: string };
+  shortcuts: {
+    all: KeySpec | string | null;
+    invert: KeySpec | string | null;
+  };
   keybindings: readonly ('emacs' | 'vim')[];
 };
 ```
 
+### `theme.shortcuts`
+
+The keys the `all` and `invert` shortcuts listen to, as strings or as `{ name, ctrl, shift }` specs; `null` turns one off. `config.shortcuts` overrides this slice for a single call, and the help line is drawn from the same table, so it shows the key that actually fires.
+
+```js
+checkbox({
+  message: 'Select',
+  choices,
+  theme: { shortcuts: { all: 'ctrl+a', invert: null } },
+});
+```
+
+A shortcut the prompt's own keys shadow is dropped with its help line, and a chord no terminal can send (`ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h`, `ctrl+space`) is refused — see [Shortcuts](#Shortcuts).
+
 ### `theme.style.keysHelpTip`
 
-This function allows you to customize the keyboard shortcuts help tip displayed below the prompt. It receives an array of key-action pairs and should return a formatted string. You can also hook here to localize the labels to different languages.
+This function allows you to customize the keyboard shortcuts help tip displayed below the prompt. It receives an array of key-action pairs and should return a formatted string. You can also hook here to localize the labels to different languages. The key cells come from `formatKey()` — the same string a user writes in `shortcuts` or `theme.shortcuts`.
 
 It can also returns `undefined` to hide the help tip entirely.
 

@@ -3,14 +3,19 @@ import {
   useMemo,
   useState,
   useKeypress,
-  isEnterKey,
-  isTabKey,
+  matchKeypress,
   usePrefix,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeySpec } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
+
+// The prompt's own keys, declared once: the match reads these specs.
+const ownKeys = {
+  enter: { name: 'enter', ctrl: 'any' },
+  tab: { name: 'tab', ctrl: 'any' },
+} as const satisfies Record<string, KeySpec>;
 
 type ConfirmConfig = {
   message: string;
@@ -159,7 +164,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
   useKeypress((key, rl) => {
     if (status !== 'idle') return;
 
-    if (isEnterKey(key)) {
+    if (matchKeypress(key, ownKeys.enter)) {
       const answer = getBooleanValue(value);
       if (answer === undefined) {
         // Reject unrecognized input instead of silently falling back on the
@@ -172,7 +177,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       setValue(transformer(answer));
       setStatus('done');
       done(answer);
-    } else if (isTabKey(key)) {
+    } else if (matchKeypress(key, ownKeys.tab)) {
       // The keyword can be styled for the answer display; the editable line
       // takes the text the user sees, so a Backspace or a keystroke edits
       // characters instead of the escape sequences.

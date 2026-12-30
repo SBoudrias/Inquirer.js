@@ -4,15 +4,20 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  isBackspaceKey,
-  isEnterKey,
-  isTabKey,
+  matchKeypress,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeySpec } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 import { isStepOf } from './is-step-of.ts';
+
+// The prompt's own keys, declared once: the match reads these specs.
+const ownKeys = {
+  enter: { name: 'enter', ctrl: 'any' },
+  backspace: { name: 'backspace', ctrl: 'any' },
+  tab: { name: 'tab', ctrl: 'any' },
+} as const satisfies Record<string, KeySpec>;
 
 // Only plain decimal forms are accepted. `Number()` alone would also parse
 // JS-only numeric literals (`0x10`, `0b11`, `0o7`, `1_000`) and `Infinity`,
@@ -95,7 +100,7 @@ export default createPrompt(
         return;
       }
 
-      if (isEnterKey(key)) {
+      if (matchKeypress(key, ownKeys.enter)) {
         const input = value.trim() || defaultValue;
         // Inputs that are not plain decimals fail as NaN below, so the user
         // sees the usual numeric-value error instead of `Number()` quietly
@@ -136,12 +141,12 @@ export default createPrompt(
           setError(isValid || 'You must provide a valid numeric value');
           setStatus('idle');
         }
-      } else if (isBackspaceKey(key) && !value) {
+      } else if (matchKeypress(key, ownKeys.backspace) && !value) {
         if (defaultValue !== '') {
           setDefaultValue('');
           setError(undefined);
         }
-      } else if (isTabKey(key)) {
+      } else if (matchKeypress(key, ownKeys.tab)) {
         if (!value && defaultValue !== '') {
           setDefaultValue('');
           rl.clearLine(0); // Remove the tab character.

@@ -163,7 +163,7 @@ type Theme = {
 };
 ```
 
-`theme.style.keysHelpTip` renders the help legend shown on the second line while the prompt waits for the user to open the editor (by default `"⏎ launch your editor"`), the same format the other prompts use for their key hints. `theme.style.validationError` returns the message shown when the validator rejects the submitted value without an explicit message.
+`theme.style.keysHelpTip` renders the help legend shown on the second line while the prompt waits for the user to open the editor (by default `"⏎ launch your editor"`), the same format the other prompts use for their key hints. The key cell comes from `formatKey()` of the key the prompt matches: `enter`, printed `⏎`. `theme.style.validationError` returns the message shown when the validator rejects the submitted value without an explicit message.
 
 `theme.style.validationError` returns the message shown when the validator rejects the submitted value without an explicit message (returning `false`). It can be used to localize the prompt.
 
