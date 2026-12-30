@@ -146,6 +146,14 @@ function isDisabledGetter(
   return typeof disabled === 'function';
 }
 
+// Choice labels can be numbers, but the prompts only render strings.
+function stringifyLabels({ name, short }: { name?: unknown; short?: unknown }) {
+  return {
+    ...(typeof name === 'number' ? { name: String(name) } : {}),
+    ...(typeof short === 'number' ? { short: String(short) } : {}),
+  };
+}
+
 export interface PromptBase {
   /**
    * Runs the prompt.
@@ -366,6 +374,7 @@ export default class PromptsRunner<A extends Answers> {
 
           choiceObj = {
             ...choice,
+            ...stringifyLabels(choice),
             value,
             // The legacy `disabled` function form receives the answers.
             ...(isDisabledGetter(disabled) ? { disabled: disabled(this.answers) } : {}),
