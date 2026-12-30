@@ -22,7 +22,7 @@ type PasswordTheme = {
   };
   /**
    * The chord that reveals the value, and the key its help line shows; `null`
-   * turns both off. `config.toggleMask: false` turns them off too.
+   * turns both off. The deprecated `config.toggleMask: false` clears it.
    */
   shortcuts: {
     toggleMask: ShortcutKey | null;
@@ -48,28 +48,39 @@ function shadowsEnter(spec: ShortcutKey): boolean {
 type PasswordConfig = {
   message: string;
   mask?: boolean | string;
+  /**
+   * @deprecated Use `theme.shortcuts.toggleMask` instead: `null` there turns
+   * the chord and its help line off, the same thing `false` means here. Kept
+   * for existing callers.
+   */
   toggleMask?: boolean;
   validate?: (value: string) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<PasswordTheme>>;
 };
 
 export default createPrompt<string, PasswordConfig>((config, done) => {
-  const { toggleMask = true, validate = () => true } = config;
-  const theme = useMemo(
-    () => makeTheme<PasswordTheme>(passwordTheme, config.theme),
-    [config.theme],
-  );
-  // `config.toggleMask: false` keeps its meaning — no chord and no help line.
-  // Otherwise the chord comes from `theme.shortcuts.toggleMask`, where `null`
-  // turns it off. Formatting parses the chord, so an unreachable one is a
-  // config error, and gives the label the help line prints.
+  const { validate = () => true } = config;
+  // `config.toggleMask` is deprecated in `theme.shortcuts.toggleMask`'s favour:
+  // `false` clears the theme's chord, so the rest of the prompt reads that one
+  // value. Reading the option through its plain shape keeps the deprecation on
+  // the public option, out of the prompt's own use of it.
+  const legacy: { toggleMask?: boolean } = config;
+  const theme = useMemo(() => {
+    const resolved = makeTheme<PasswordTheme>(passwordTheme, config.theme);
+    return legacy.toggleMask === false
+      ? { ...resolved, shortcuts: { ...resolved.shortcuts, toggleMask: null } }
+      : resolved;
+  }, [config.theme, legacy.toggleMask]);
+  // The chord comes from `theme.shortcuts.toggleMask`, where `null` turns it
+  // off. Formatting parses the chord, so an unreachable one is a config error,
+  // and gives the label the help line prints.
   const toggleChord = useMemo(() => {
-    const configured = toggleMask ? theme.shortcuts.toggleMask : null;
+    const configured = theme.shortcuts.toggleMask;
     if (configured == null) return null;
     const label = formatKey(configured);
     if (shadowsEnter(configured)) return null;
     return { spec: configured, label };
-  }, [toggleMask, theme.shortcuts]);
+  }, [theme.shortcuts]);
 
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setError] = useState<string>();
