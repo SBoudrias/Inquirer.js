@@ -28,6 +28,16 @@ function sumLinesUpTo(
   return total;
 }
 
+/** `index` wrapped into `[0, count)`: a negative index counts from the end. */
+function wrapIndex(index: number, count: number): number {
+  return ((index % count) + count) % count;
+}
+
+/** Whether `index` addresses one of the `count` items. */
+function isItemIndex(index: number, count: number): boolean {
+  return index >= 0 && index < count;
+}
+
 function usePointerPosition({
   active,
   items,
@@ -100,6 +110,69 @@ function writeLinesUp(
   return writeAt;
 }
 
+/** What a page-fill walk reads: the rows it writes and the list it walks. */
+type PageWalk = {
+  /** The page's rows; each row holds one wrapped line. */
+  buffer: string[];
+  pageSize: number;
+  /** The active item's index, which may sit outside the list's bounds. */
+  active: number;
+  itemCount: number;
+  /** The most items a walk may visit. */
+  maxItems: number;
+  /** Whether a walk keeps going past the end of the list, back to its other end. */
+  looping: boolean;
+  /** The wrapped lines of one item. */
+  itemLines: (index: number) => ReadonlyArray<string>;
+};
+
+/**
+ * Fills the page under the active item and reports where it stopped: the row
+ * below the last one written, the last item visited and how many were.
+ */
+function fillBelow(
+  page: PageWalk,
+  from: number,
+): { bottom: number; lastIndex: number; count: number } {
+  let bottom = from;
+  let count = 0;
+  let lastIndex = -1;
+  let index = wrapIndex(page.active + 1, page.itemCount);
+  const continues = (index: number) =>
+    page.looping ? index !== page.active : index > page.active;
+
+  while (bottom < page.pageSize && count < page.maxItems && continues(index)) {
+    bottom = writeLinesDown(page.buffer, bottom, page.pageSize, page.itemLines(index));
+    lastIndex = index;
+    count++;
+    index = wrapIndex(index + 1, page.itemCount);
+  }
+
+  return { bottom, lastIndex, count };
+}
+
+/**
+ * Fills the page over the active item, stopping at the top row or at the item
+ * the downward walk got to: walking backward from `wrapIndex(active - 1)`
+ * cannot overlap that walk before it reaches it.
+ */
+function fillAbove(page: PageWalk, from: number, lastIndexBelow: number): number {
+  let top = from;
+  let count = 0;
+  let index = wrapIndex(page.active - 1, page.itemCount);
+  const continues = (index: number) =>
+    index !== lastIndexBelow &&
+    (page.looping ? index !== page.active : index < page.active);
+
+  while (top > 0 && count < page.maxItems && continues(index)) {
+    top = writeLinesUp(page.buffer, top, page.itemLines(index));
+    count++;
+    index = wrapIndex(index - 1, page.itemCount);
+  }
+
+  return top;
+}
+
 export function usePagination<T>({
   items,
   active,
@@ -121,8 +194,8 @@ export function usePagination<T>({
   const itemCount = items.length;
   const isEmpty = itemCount === 0;
 
-  // Populated lazily only when `exceedsPageSize` or `usePointerPosition`
-  // needs to measure an item before the viewport fill loops run.
+  // Holds each item's wrapped lines for this render, so `exceedsPageSize`,
+  // `usePointerPosition` and the page-fill walks never render an item twice.
   let lineCache: Map<number, string[]> | undefined;
   const renderItemText = (index: number): string | undefined => {
     const item = items[index];
@@ -158,102 +231,30 @@ export function usePagination<T>({
     return '';
   }
 
-  // Fill a contiguous slice [topStart, bottomEnd) of the page buffer.
-  const pageBuffer: string[] = Array.from({ length: pageSize });
-  let topStart: number;
-  let bottomEnd: number;
+  // The page's rows, filled around the rows of the active item.
+  const buffer: string[] = Array.from({ length: pageSize });
+  const page: PageWalk = {
+    buffer,
+    pageSize,
+    active,
+    itemCount,
+    maxItems: isItemIndex(active, itemCount) ? itemCount - 1 : itemCount,
+    looping: loop && exceedsPageSize,
+    itemLines: getCachedItemLines,
+  };
 
   // Render the active item to decide its position: place it at `pointer` when
   // it fits, otherwise shift it up so it fits at the bottom of the page.
-  const cachedActive = lineCache?.get(active);
-  if (cachedActive !== undefined) {
-    const activeCount = Math.min(cachedActive.length, pageSize);
-    topStart = pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
-    bottomEnd = writeLinesDown(pageBuffer, topStart, pageSize, cachedActive);
-  } else {
-    const activeText = renderItemText(active);
-    if (activeText === undefined) {
-      topStart = Math.min(pointer, pageSize);
-      bottomEnd = topStart;
-    } else if (!activeText.includes('\n')) {
-      const activeCount = Math.min(1, pageSize);
-      topStart = pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
-      if (activeCount === 1) {
-        pageBuffer[topStart] = activeText;
-      }
-      bottomEnd = topStart + activeCount;
-    } else {
-      const activeLines = activeText.split('\n');
-      const activeCount = Math.min(activeLines.length, pageSize);
-      topStart = pointer + activeCount <= pageSize ? pointer : pageSize - activeCount;
-      bottomEnd = writeLinesDown(pageBuffer, topStart, pageSize, activeLines);
-    }
-  }
+  const activeLines = getCachedItemLines(active);
+  const activeCount = Math.min(activeLines.length, pageSize);
+  const activeTop = Math.min(pointer, pageSize - activeCount);
 
-  const canLoop = loop && exceedsPageSize;
-  const bound = (num: number) => ((num % itemCount) + itemCount) % itemCount;
-  const maxRemaining = active >= 0 && active < itemCount ? itemCount - 1 : itemCount;
+  // Write the active item, then fill the page under it, then over it.
+  const below = fillBelow(page, writeLinesDown(buffer, activeTop, pageSize, activeLines));
+  const top =
+    below.count < itemCount ? fillAbove(page, activeTop, below.lastIndex) : activeTop;
 
-  // Fill the page under the active item
-  let downCount = 0;
-  let lastDown = -1;
-  let itemPointer = bound(active + 1);
-  while (
-    bottomEnd < pageSize &&
-    downCount < maxRemaining &&
-    (canLoop ? itemPointer !== active : itemPointer > active)
-  ) {
-    const cached = lineCache?.get(itemPointer);
-    if (cached !== undefined) {
-      bottomEnd = writeLinesDown(pageBuffer, bottomEnd, pageSize, cached);
-    } else {
-      const text = renderItemText(itemPointer);
-      if (text !== undefined) {
-        if (text.includes('\n')) {
-          bottomEnd = writeLinesDown(pageBuffer, bottomEnd, pageSize, text.split('\n'));
-        } else {
-          pageBuffer[bottomEnd++] = text;
-        }
-      }
-    }
-
-    lastDown = itemPointer;
-    downCount++;
-    itemPointer = itemPointer + 1 === itemCount ? 0 : itemPointer + 1;
-  }
-
-  // Fill the page over the active item. Walking backward from `bound(active - 1)`
-  // cannot overlap the forward walk until it reaches `lastDown` (or exhausts
-  // all remaining items).
-  if (downCount < itemCount) {
-    let upCount = 0;
-    itemPointer = bound(active - 1);
-    while (
-      topStart > 0 &&
-      upCount < maxRemaining &&
-      itemPointer !== lastDown &&
-      (canLoop ? itemPointer !== active : itemPointer < active)
-    ) {
-      const cached = lineCache?.get(itemPointer);
-      if (cached !== undefined) {
-        topStart = writeLinesUp(pageBuffer, topStart, cached);
-      } else {
-        const text = renderItemText(itemPointer);
-        if (text !== undefined) {
-          if (text.includes('\n')) {
-            topStart = writeLinesUp(pageBuffer, topStart, text.split('\n'));
-          } else {
-            pageBuffer[--topStart] = text;
-          }
-        }
-      }
-
-      upCount++;
-      itemPointer = itemPointer === 0 ? itemCount - 1 : itemPointer - 1;
-    }
-  }
-
-  return topStart === 0 && bottomEnd === pageSize
-    ? pageBuffer.join('\n')
-    : pageBuffer.slice(topStart, bottomEnd).join('\n');
+  return top === 0 && below.bottom === pageSize
+    ? buffer.join('\n')
+    : buffer.slice(top, below.bottom).join('\n');
 }
