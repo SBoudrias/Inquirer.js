@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from '@inquirer/testing';
 import {
   createPrompt,
-  matchKeypress,
+  isEnterKey,
   useAsyncSource,
   useKeypress,
   useState,
@@ -27,7 +27,7 @@ function makePrompt<Value>(
     handles?.push({ value: handle.value, version: handle.version });
 
     useKeypress((key, rl) => {
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         done(handle.value);
       } else {
         setTerm(rl.line || undefined);

@@ -3,7 +3,7 @@
 // mocks intercept them, and through the package's exports map, the way
 // consumers use it.
 import { screen, wrapPrompt } from '@inquirer/testing/jest';
-import { createPrompt, matchKeypress, useKeypress, useState } from '@inquirer/core';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
 import type { Status } from '@inquirer/core';
 
 import input from '@inquirer/input';
@@ -17,7 +17,7 @@ const yesNoPrompt = createPrompt<'yes' | 'no', { message: string }>((config, don
   const [value, setValue] = useState<'yes' | 'no'>('no');
   useKeypress((key, rl) => {
     if (status !== 'idle') return;
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       setStatus('done');
       done(value);
       return;

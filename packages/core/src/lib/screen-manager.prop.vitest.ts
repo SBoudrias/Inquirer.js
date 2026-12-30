@@ -4,7 +4,7 @@ import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { cursorTo } from '@inquirer/ansi';
 import { render } from '@inquirer/testing';
-import { createPrompt, matchKeypress, useKeypress, useState } from '../index.ts';
+import { createPrompt, isEnterKey, isTabKey, useKeypress, useState } from '../index.ts';
 
 // A prompt that prefills a value into the readline line on Tab, the way a
 // prompt can with `rl.write()`: a styled prefill leaves escape sequences in
@@ -12,9 +12,9 @@ import { createPrompt, matchKeypress, useKeypress, useState } from '../index.ts'
 const prefillPrompt = createPrompt<string, { prefill: string }>((config, done) => {
   const [value, setValue] = useState('');
   useKeypress((key, rl) => {
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       done(value);
-    } else if (matchKeypress(key, 'tab')) {
+    } else if (isTabKey(key)) {
       rl.clearLine(0);
       rl.write(config.prefill);
       setValue(config.prefill);

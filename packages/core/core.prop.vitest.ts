@@ -7,7 +7,7 @@ import {
   AbortPromptError,
   ExitPromptError,
   createPrompt,
-  matchKeypress,
+  isEnterKey,
   useEffect,
   useKeypress,
   usePrefix,
@@ -92,7 +92,7 @@ function createRealPrompt(): RealPrompt {
         return;
       }
       if (status !== 'idle') return;
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         const submitted = value;
         setStatus('validating');
         void new Promise<boolean>((resolve) => {

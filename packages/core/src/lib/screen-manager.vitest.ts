@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { cursorTo } from '@inquirer/ansi';
 import { render } from '@inquirer/testing';
-import { createPrompt, matchKeypress, useKeypress, useState } from '../index.ts';
+import { createPrompt, isEnterKey, isTabKey, useKeypress, useState } from '../index.ts';
 
 const PLAIN = 'ada lovelace';
 const STYLED = '\u001b[1mada lovelace\u001b[22m';
@@ -12,9 +12,9 @@ const STYLED = '\u001b[1mada lovelace\u001b[22m';
 const prefillPrompt = createPrompt<string, { prefill: string }>((config, done) => {
   const [value, setValue] = useState('');
   useKeypress((key, rl) => {
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       done(value);
-    } else if (matchKeypress(key, 'tab')) {
+    } else if (isTabKey(key)) {
       rl.clearLine(0);
       rl.write(config.prefill);
       setValue(config.prefill);

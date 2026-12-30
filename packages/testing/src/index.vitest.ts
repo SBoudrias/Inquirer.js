@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createPrompt, matchKeypress, useKeypress, useState } from '@inquirer/core';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
 import input from '@inquirer/input';
 import { render } from './index.ts';
 
@@ -34,7 +34,7 @@ describe('render()', () => {
     const prompt = createPrompt<string, { message: string }>((config, done) => {
       useKeypress((key) => {
         presses.push(key.name);
-        if (matchKeypress(key, 'enter')) done('done');
+        if (isEnterKey(key)) done('done');
       });
       return config.message;
     });
@@ -80,7 +80,7 @@ describe('render()', () => {
     const prompt = createPrompt<string, { message: string }>((config, done) => {
       const [value, setValue] = useState('');
       useKeypress((key, rl) => {
-        if (matchKeypress(key, 'enter')) done(value);
+        if (isEnterKey(key)) done(value);
         else setValue(rl.line);
       });
       return `${config.message} ${value}`;

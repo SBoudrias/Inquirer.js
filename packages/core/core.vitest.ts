@@ -12,7 +12,11 @@ import {
   useRef,
   useMemo,
   usePrefix,
-  matchKeypress,
+  isDownKey,
+  isUpKey,
+  isEnterKey,
+  isSpaceKey,
+  isShiftKey,
   Separator,
   AbortPromptError,
   ValidationError,
@@ -36,13 +40,13 @@ describe('createPrompt()', () => {
       const [value, setValue] = useState('');
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue('down');
-        } else if (matchKeypress(key, 'up')) {
+        } else if (isUpKey(key)) {
           setValue('up');
-        } else if (key.shift) {
+        } else if (isShiftKey(key)) {
           setValue('shift');
         }
       });
@@ -73,7 +77,7 @@ describe('createPrompt()', () => {
       }, []);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(String(value));
         }
       });
@@ -104,11 +108,11 @@ describe('createPrompt()', () => {
       }, [value]);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue('down');
-        } else if (matchKeypress(key, 'up')) {
+        } else if (isUpKey(key)) {
           setValue('up');
         }
       });
@@ -152,11 +156,11 @@ describe('createPrompt()', () => {
       }, [ref.current]);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue('down');
-        } else if (matchKeypress(key, 'up')) {
+        } else if (isUpKey(key)) {
           setValue('up');
         }
       });
@@ -185,7 +189,7 @@ describe('createPrompt()', () => {
       }, []);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -211,11 +215,11 @@ describe('createPrompt()', () => {
       const [value, setValue] = useState('');
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue('down');
-        } else if (matchKeypress(key, 'up')) {
+        } else if (isUpKey(key)) {
           setValue('up');
         }
       });
@@ -245,11 +249,11 @@ describe('createPrompt()', () => {
       const [value, setValue] = useState('');
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue((current) => `${current}down`);
-        } else if (matchKeypress(key, 'up')) {
+        } else if (isUpKey(key)) {
           setValue((current) => `${current}up`);
         }
       });
@@ -277,9 +281,9 @@ describe('createPrompt()', () => {
       const [value, setValue] = useState('same');
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue((current) => current);
         }
       });
@@ -306,9 +310,9 @@ describe('createPrompt()', () => {
       const [value, setValue] = useState<number>(Number.NaN);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(`${value}`);
-        } else if (matchKeypress(key, 'down')) {
+        } else if (isDownKey(key)) {
           setValue(Number.NaN);
         }
       });
@@ -344,7 +348,7 @@ describe('createPrompt()', () => {
       }, []);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(value);
         }
       });
@@ -368,7 +372,7 @@ describe('createPrompt()', () => {
       setters.add(setCount);
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done(count);
         } else {
           setCount((n) => n + 1);
@@ -427,7 +431,7 @@ describe('createPrompt()', () => {
       const [key, setKey] = useState('key');
 
       useKeypress((event: KeypressEvent) => {
-        if (matchKeypress(event, 'enter')) {
+        if (isEnterKey(event)) {
           done(value);
         } else {
           setValue('foo');
@@ -455,7 +459,7 @@ describe('createPrompt()', () => {
       useKeypress((key: KeypressEvent) => {
         handler(key.name);
 
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -569,7 +573,7 @@ describe('createPrompt()', () => {
   it('settlement: starts the deferred initial render and answers normally', async () => {
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -597,7 +601,7 @@ describe('createPrompt()', () => {
   it('useEffect: a throwing cleanup rejects the prompt and drops the answer', async () => {
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -664,7 +668,7 @@ describe('createPrompt()', () => {
       const prefix = usePrefix({ status: 'loading' });
 
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -693,7 +697,7 @@ describe('createPrompt()', () => {
 
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -766,7 +770,7 @@ describe('createPrompt()', () => {
       const prefix = usePrefix({ status });
       triggerLoading = () => setStatus('loading');
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           setStatus('done');
           done('ok');
         }
@@ -804,7 +808,7 @@ describe('createPrompt()', () => {
       }, []);
 
       useKeypress((event: KeypressEvent) => {
-        if (matchKeypress(event, 'enter')) {
+        if (isEnterKey(event)) {
           done(value);
         }
       });
@@ -840,9 +844,9 @@ describe('createPrompt()', () => {
       }, [lastKeypress]);
 
       useKeypress((event: KeypressEvent) => {
-        if (matchKeypress(event, 'enter')) {
+        if (isEnterKey(event)) {
           done(lastKeypress);
-        } else if (matchKeypress(event, 'space')) {
+        } else if (isSpaceKey(event)) {
           // Space will just trigger a re-render
           setIndex(index + 1);
         } else {
@@ -917,10 +921,10 @@ describe('createPrompt()', () => {
       }, []);
 
       useKeypress((event: KeypressEvent) => {
-        if (matchKeypress(event, 'enter')) {
+        if (isEnterKey(event)) {
           done('');
         }
-        if (matchKeypress(event, 'space')) {
+        if (isSpaceKey(event)) {
           setStatus('unicorn');
         }
       });
@@ -968,7 +972,7 @@ describe('createPrompt()', () => {
       });
 
       useKeypress((event: KeypressEvent) => {
-        if (matchKeypress(event, 'enter')) {
+        if (isEnterKey(event)) {
           done('ok');
         }
       });
@@ -987,7 +991,7 @@ describe('createPrompt()', () => {
   it('allow cleaning the prompt after completion', async () => {
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -1049,7 +1053,7 @@ describe('createPrompt()', () => {
   it('release listeners when done', async () => {
     const Prompt = (config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('done');
         }
       });
@@ -1074,7 +1078,7 @@ describe('createPrompt()', () => {
 it('allow aborting the prompt using signals', async () => {
   const Prompt = (config: { message: string }, done: (value: string) => void) => {
     useKeypress((key: KeypressEvent) => {
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         done('done');
       }
     });
@@ -1099,7 +1103,7 @@ it('should ignore keypresses buffered before prompt creation on a TTY', async ()
   const prompt = createPrompt(
     (_config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('submitted');
         }
       });
@@ -1136,7 +1140,7 @@ it('should consume input piped into non-TTY stdin before the prompt starts', asy
   const prompt = createPrompt(
     (_config: { message: string }, done: (value: string) => void) => {
       useKeypress((key: KeypressEvent) => {
-        if (matchKeypress(key, 'enter')) {
+        if (isEnterKey(key)) {
           done('submitted');
         }
       });
@@ -1163,7 +1167,7 @@ it('should consume input piped into non-TTY stdin before the prompt starts', asy
 it('fail on aborted signals', async () => {
   const Prompt = (config: { message: string }, done: (value: string) => void) => {
     useKeypress((key: KeypressEvent) => {
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         done('done');
       }
     });
@@ -1400,7 +1404,7 @@ describe('makeTheme()', () => {
         const prefix = usePrefix({ theme });
 
         useKeypress((event: KeypressEvent) => {
-          if (matchKeypress(event, 'enter')) {
+          if (isEnterKey(event)) {
             done('done');
           }
         });
@@ -1512,6 +1516,60 @@ describe('makeTheme()', () => {
 });
 
 describe('keybindings', () => {
+  it('supports vim keybindings when vim is in the keybindings array', () => {
+    expect(isUpKey({ name: 'up', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isUpKey({ name: 'k', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isUpKey({ name: 'p', ctrl: true, shift: false }, ['vim'])).toBeFalsy(); // Ctrl+P is emacs, not vim
+
+    expect(isDownKey({ name: 'down', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isDownKey({ name: 'j', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isDownKey({ name: 'n', ctrl: true, shift: false }, ['vim'])).toBeFalsy(); // Ctrl+N is emacs, not vim
+  });
+
+  it('supports emacs keybindings when emacs is in the keybindings array', () => {
+    expect(isUpKey({ name: 'up', ctrl: false, shift: false }, ['emacs'])).toBeTruthy();
+    expect(isUpKey({ name: 'k', ctrl: false, shift: false }, ['emacs'])).toBeFalsy(); // k is vim, not emacs
+    expect(isUpKey({ name: 'p', ctrl: true, shift: false }, ['emacs'])).toBeTruthy();
+
+    expect(
+      isDownKey({ name: 'down', ctrl: false, shift: false }, ['emacs']),
+    ).toBeTruthy();
+    expect(isDownKey({ name: 'j', ctrl: false, shift: false }, ['emacs'])).toBeFalsy(); // j is vim, not emacs
+    expect(isDownKey({ name: 'n', ctrl: true, shift: false }, ['emacs'])).toBeTruthy();
+  });
+
+  it('supports both vim and emacs keybindings when both are in the keybindings array', () => {
+    expect(
+      isUpKey({ name: 'up', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isUpKey({ name: 'k', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isUpKey({ name: 'p', ctrl: true, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+
+    expect(
+      isDownKey({ name: 'down', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isDownKey({ name: 'j', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isDownKey({ name: 'n', ctrl: true, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+  });
+
+  it('does not support vim and emacs bindings by default', () => {
+    expect(isUpKey({ name: 'up', ctrl: false, shift: false })).toBeTruthy();
+    expect(isUpKey({ name: 'k', ctrl: false, shift: false })).toBeFalsy();
+    expect(isUpKey({ name: 'p', ctrl: true, shift: false })).toBeFalsy();
+
+    expect(isDownKey({ name: 'down', ctrl: false, shift: false })).toBeTruthy();
+    expect(isDownKey({ name: 'j', ctrl: false, shift: false })).toBeFalsy();
+    expect(isDownKey({ name: 'n', ctrl: true, shift: false })).toBeFalsy();
+  });
+
   it('adds default keybindings to themes', () => {
     vi.stubEnv('INQUIRER_KEYBINDINGS', 'vim emacs unknown vim');
 

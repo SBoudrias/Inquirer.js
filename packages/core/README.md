@@ -489,9 +489,9 @@ A key without `ctrl` doesn't match while ctrl is held, and shift is only checked
 
 Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally. Prompt-level `theme.keybindings` values override the environment variable. To support them, also match `'k'`/`'j'` when `theme.keybindings` includes `'vim'`, and `'ctrl+p'`/`'ctrl+n'` when it includes `'emacs'`.
 
-## Key utilities (deprecated)
+## Key utilities
 
-`isEnterKey()`, `isBackspaceKey()`, `isSpaceKey()`, `isTabKey()`, `isNumberKey()`, `isUpKey()`, `isDownKey()` and `isShiftKey()` are deprecated in favour of [`matchKeypress()`](#matching-keypresses): `isEnterKey(key)` is `matchKeypress(key, 'enter')`. `isUpKey()` and `isDownKey()` take `theme.keybindings` as a second argument to also match the vim and emacs keys.
+For the common keys, `isEnterKey()`, `isBackspaceKey()`, `isSpaceKey()`, `isTabKey()`, `isNumberKey()`, `isUpKey()`, `isDownKey()` and `isShiftKey()` are shorthands for [`matchKeypress()`](#matching-keypresses): `isEnterKey(key)` is `matchKeypress(key, 'enter')`. `isUpKey()` and `isDownKey()` take `theme.keybindings` as a second argument to also match the vim and emacs keys.
 
 ## Theming
 

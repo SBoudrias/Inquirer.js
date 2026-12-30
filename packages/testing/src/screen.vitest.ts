@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // use it. This suite drives the shared `screen` it exposes — the public
 // surface of the Screen class.
 import { screen, wrapPrompt } from '@inquirer/testing/vitest';
-import { createPrompt, matchKeypress, useKeypress, useState } from '@inquirer/core';
+import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
 
 import input from '@inquirer/input';
 import select from '@inquirer/select';
@@ -98,7 +98,7 @@ describe('screen', () => {
       createPrompt<string, { message: string }>((config, done) => {
         const [value, setValue] = useState('');
         useKeypress((key, rl) => {
-          if (matchKeypress(key, 'enter')) done(value);
+          if (isEnterKey(key)) done(value);
           else setValue(rl.line);
         });
         return `${config.message} ${value}`;
