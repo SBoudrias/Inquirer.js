@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
 
 // Import AFTER @inquirer/testing/vitest to ensure mocks are applied
@@ -38,5 +38,14 @@ describe('search (zh)', () => {
     screen.keypress('enter');
     await expect(answer).resolves.toBe('选项一');
     expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ 搜索 选项一"`);
+  });
+
+  it('keeps the literal types of the choice values', async () => {
+    const answer = search({ message: '搜索', source: () => ['1', '2'] });
+    expectTypeOf(answer).resolves.toEqualTypeOf<'1' | '2'>();
+
+    await screen.next();
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('1');
   });
 });
