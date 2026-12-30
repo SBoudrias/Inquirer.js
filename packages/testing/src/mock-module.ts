@@ -79,16 +79,18 @@ export function closeOpenEditors(): void {
  * prompts (type → enter).
  */
 export function mockExternalEditor(spies: EditorSpies): {
-  editAsync: (_text: string) => Promise<string>;
+  editAsync: (initialText?: string) => Promise<string>;
 } {
   return {
-    editAsync: (_text: string) => {
-      let buffer = '';
+    editAsync: (initialText = '') => {
+      // Saving without typing keeps the draft. The first type() replaces it,
+      // even when the replacement is an empty string.
+      let buffer: string | undefined;
 
       return new Promise<string>((resolve) => {
         const typeSpy = spies.type();
         typeSpy.mockImplementation((text: string) => {
-          buffer += text;
+          buffer = (buffer ?? '') + text;
         });
 
         const keypressSpy = spies.keypress();
@@ -103,7 +105,7 @@ export function mockExternalEditor(spies: EditorSpies): {
           const name = typeof key === 'string' ? key : key.name;
           if (name === 'enter' || name === 'return') {
             close();
-            resolve(buffer);
+            resolve(buffer ?? initialText);
           }
         });
       });
