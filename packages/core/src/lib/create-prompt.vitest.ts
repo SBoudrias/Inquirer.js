@@ -6,7 +6,7 @@ import { cursorDown, cursorTo, cursorUp, eraseLines } from '@inquirer/ansi';
 import {
   createPrompt,
   HookError,
-  isEnterKey,
+  matchKeypress,
   useKeypress,
   useRef,
   useState,
@@ -27,7 +27,7 @@ describe('createPrompt cursor sync', () => {
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       const [value, setValue] = useState('');
       useKeypress((key, rl) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(value);
         } else {
           setValue(rl.line);
@@ -77,7 +77,7 @@ describe('createPrompt cursor sync', () => {
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       const [value, setValue] = useState('');
       useKeypress((key, rl) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(value);
         } else {
           setValue(rl.line);
@@ -128,7 +128,7 @@ describe('createPrompt cursor sync', () => {
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       const [value, setValue] = useState('');
       useKeypress((key, rl) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(value);
         } else {
           setValue(rl.line);
@@ -176,7 +176,7 @@ describe('createPrompt cursor sync', () => {
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       const [label, setLabel] = useState('short');
       useKeypress((key) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(label);
         } else {
           setLabel('a much longer prompt');
@@ -213,7 +213,7 @@ describe('createPrompt cursor sync', () => {
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       const [value, setValue] = useState('');
       useKeypress((key, rl) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(value);
         } else if (rl.line.length <= 3) {
           seen.push(rl.line);
@@ -286,7 +286,7 @@ describe('createPrompt type-ahead input', () => {
   const textPrompt = createPrompt<string, Record<string, never>>((_config, done) => {
     const [value, setValue] = useState('');
     useKeypress((key, rl) => {
-      if (isEnterKey(key)) {
+      if (matchKeypress(key, 'enter')) {
         done(value);
       } else {
         setValue(rl.line);
@@ -375,7 +375,7 @@ describe('createPrompt AsyncLocalStorage isolation', () => {
 
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       useKeypress((key) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done('done');
         }
       });
@@ -408,7 +408,7 @@ describe('createPrompt promise shape and caller filename', () => {
   it('returns a plain promise without a cancel() method', async () => {
     const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
       useKeypress((key) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done('answered');
         }
       });

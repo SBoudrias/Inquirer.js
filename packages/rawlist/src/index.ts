@@ -4,24 +4,16 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  isDownKey,
-  isUpKey,
   matchKeypress,
   Separator,
   makeTheme,
   ValidationError,
 } from '@inquirer/core';
-import type { Theme, Status, KeySpec } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
 
 const numberRegex = /^\d+$/;
-
-// The prompt's own key, declared once: the match reads this spec. A choice
-// key stays typed text confirmed with Enter, so it is not a keypress.
-const ownKeys = {
-  enter: { name: 'enter' },
-} as const satisfies Record<string, KeySpec>;
 
 type RawlistTheme = {
   style: {
@@ -204,7 +196,17 @@ export default createPrompt(
     }, [choices]);
 
     useKeypress((key, rl) => {
-      if (matchKeypress(key, ownKeys.enter)) {
+      // `theme.keybindings` adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
+      const up =
+        matchKeypress(key, 'up') ||
+        (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
+        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
+      const down =
+        matchKeypress(key, 'down') ||
+        (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
+        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
+
+      if (matchKeypress(key, 'enter')) {
         const [selectedChoice] = getSelectedChoice(value, choices);
 
         if (selectedChoice != null) {
@@ -224,7 +226,7 @@ export default createPrompt(
           rl.write(value);
           setError(`"${styleText('red', value)}" isn't an available option`);
         }
-      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
+      } else if (up || down) {
         setError(undefined);
 
         // Look the new key up first: readline's line is only rewritten when
@@ -235,16 +237,16 @@ export default createPrompt(
         let nextKey;
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
-          const firstChoice = isDownKey(key, keybindings)
+          const firstChoice = down
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
           nextKey = stripVTControlCharacters(firstChoice.key);
         } else if (
           loop ||
-          (isUpKey(key, keybindings) && active !== bounds.first) ||
-          (isDownKey(key, keybindings) && active !== bounds.last)
+          (up && active !== bounds.first) ||
+          (down && active !== bounds.last)
         ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
+          const offset = up ? -1 : 1;
           let next = active;
           let nextChoice: NormalizedChoice<Value> | Separator | undefined;
           do {

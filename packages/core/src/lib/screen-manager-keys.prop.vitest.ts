@@ -5,7 +5,7 @@ import MuteStream from 'mute-stream';
 import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { render } from '@inquirer/testing';
-import { createPrompt, isEnterKey, useKeypress, useState } from '../index.ts';
+import { createPrompt, matchKeypress, useKeypress, useState } from '../index.ts';
 
 // The simplest prompt there is: it paints readline's line on one row. A key
 // that types nothing must leave that painted line, and the cursor over it,
@@ -13,7 +13,7 @@ import { createPrompt, isEnterKey, useKeypress, useState } from '../index.ts';
 const echoPrompt = createPrompt<string, { message: string }>((config, done) => {
   const [value, setValue] = useState('');
   useKeypress((key, rl) => {
-    if (isEnterKey(key)) {
+    if (matchKeypress(key, 'enter')) {
       done(value);
     } else {
       setValue(rl.line);

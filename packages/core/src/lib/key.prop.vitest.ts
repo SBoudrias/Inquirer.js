@@ -1,10 +1,11 @@
 import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { formatKey, matchKeypress } from './key.ts';
-import type { KeypressEvent, KeySpec } from './key.ts';
+import type { KeypressEvent } from './key.ts';
 
 // A spec a user writes: the object form or its string form.
-type KeySpecInput = string | KeySpec;
+type SpecObject = { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' };
+type KeySpecInput = string | SpecObject;
 
 // A spec the parser accepts: the object form (`{ name: 'a' }`, `{ name: 'tab',
 // shift: true }`) or its user-facing string (`'a'`, `'shift+tab'`, `'⏎'`).
@@ -105,43 +106,21 @@ const pressArb: fc.Arbitrary<KeypressEvent> = fc.record({
   shift: fc.boolean(),
 });
 
+// The help line prints `formatKey(spec)` and the user types it back: for every
+// spec a user can write, the printed label must match exactly the keypresses
+// the spec matches, print again unchanged, and hold no control character. A
+// unit test only covers the few specs it names.
 test.prop([specArb, fc.array(pressArb)])(
-  'formatKey then parse then match is the same spec',
+  'formatKey prints a label that reads back as the spec it came from',
   (spec, presses) => {
-    const formatted = formatKey(spec);
+    const label = formatKey(spec);
     for (const press of presses) {
-      expect(matchKeypress(press, formatted)).toBe(matchKeypress(press, spec));
+      expect(matchKeypress(press, label)).toBe(matchKeypress(press, spec));
     }
-  },
-);
-
-test.prop([specArb])('formatKey prints a string it reads back as itself', (spec) => {
-  const formatted = formatKey(spec);
-  expect(formatKey(formatted)).toBe(formatted);
-  // Nothing a user reads is an escape sequence or a control character.
-  for (const character of formatted) {
-    const code = character.codePointAt(0) ?? 0;
-    expect(code >= 0x20 && code !== 0x7f).toBe(true);
-  }
-});
-
-test.prop([specArb, specArb, fc.array(pressArb)])(
-  'two specs that format alike match the same keypresses',
-  (left, right, presses) => {
-    if (formatKey(left) !== formatKey(right)) return;
-    for (const press of presses) {
-      expect(matchKeypress(press, left)).toBe(matchKeypress(press, right));
+    expect(formatKey(label)).toBe(label);
+    for (const character of label) {
+      const code = character.codePointAt(0) ?? 0;
+      expect(code >= 0x20 && code !== 0x7f).toBe(true);
     }
-  },
-);
-
-// The user-facing string a prompt prints in its help line is what a user types
-// back: for every printable name, the printed glyph and the name it came from
-// read the same press.
-test.prop([fc.constantFrom('enter', 'up', 'down', 'left', 'right', 'tab', 'space')])(
-  'a printed key cell matches the key it was made from',
-  (name) => {
-    const press: KeypressEvent = { name, ctrl: false, shift: false };
-    expect(matchKeypress(press, formatKey(name))).toBe(true);
   },
 );

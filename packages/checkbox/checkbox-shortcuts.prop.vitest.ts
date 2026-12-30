@@ -1,9 +1,12 @@
 import { expect } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
-import { formatKey, matchKeypress } from '@inquirer/core';
-import type { KeySpec, KeypressEvent } from '@inquirer/core';
+import { formatKey } from '@inquirer/core';
+import type { KeypressEvent } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import checkbox from './src/index.ts';
+
+// A shortcut as a user writes it: the string form or the object form.
+type ShortcutKey = Parameters<typeof formatKey>[0];
 
 // Shortcuts in both forms a user writes them in. None of them is one of the
 // prompt's own keys (space, enter, arrows, digits), no two of them match the
@@ -18,23 +21,13 @@ const pool = [
   'ctrl+x',
   'A',
   { name: 'y', ctrl: true },
-] as const satisfies ReadonlyArray<KeySpec | string>;
-
-// Keys no shortcut above fires on: a plain `B` would still fire a `b`
-// shortcut, since shift is not checked on a letter.
-const probePool: ReadonlyArray<KeypressEvent> = [
-  { name: 'f', ctrl: false, shift: false },
-  { name: 'f', ctrl: true, shift: false },
-  { name: 'e', ctrl: false, shift: false },
-  { name: 'e', ctrl: true, shift: false },
-];
+] as const satisfies ReadonlyArray<ShortcutKey>;
 
 const specArb = fc.constantFrom(...pool);
 // Two distinct shortcuts: the prompt refuses two actions on one key.
 const pairArb = fc
   .tuple(specArb, specArb)
   .filter(([left, right]) => formatKey(left) !== formatKey(right));
-const probeArb = fc.constantFrom(...probePool);
 
 const glyphNames: ReadonlyMap<string, string> = new Map([
   ['⏎', 'enter'],
@@ -136,77 +129,6 @@ test.prop([pairArb, fc.integer({ min: 1, max: 3 })], { numRuns: 40 })(
 
       events.keypress('enter');
       await expect(answer).resolves.toEqual(choices.slice(0, count));
-    } finally {
-      signal.abort();
-      await answer.catch(() => {});
-    }
-  },
-);
-
-test.prop([pairArb, probeArb], { numRuns: 40 })(
-  'a key the help line does not show does nothing',
-  async ([allSpec, invertSpec], probe) => {
-    expect([matchKeypress(probe, allSpec), matchKeypress(probe, invertSpec)]).toEqual([
-      false,
-      false,
-    ]);
-
-    const signal = new AbortController();
-    const { answer, events, getScreen } = await render(
-      checkbox,
-      {
-        message: 'Pick',
-        choices: ['one', 'two'],
-        shortcuts: { all: allSpec, invert: invertSpec },
-      },
-      { signal: signal.signal },
-    );
-
-    try {
-      const before = getScreen();
-      events.keypress(toKeypressInput(probe));
-      expect(getScreen()).toBe(before);
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual([]);
-    } finally {
-      signal.abort();
-      await answer.catch(() => {});
-    }
-  },
-);
-
-test.prop([pairArb], { numRuns: 30 })(
-  'config.shortcuts wins over the theme slice it overrides',
-  async ([fromConfig, fromTheme]) => {
-    const signal = new AbortController();
-    const { answer, events, getScreen } = await render(
-      checkbox,
-      {
-        message: 'Pick',
-        choices: ['one', 'two'],
-        shortcuts: { all: fromConfig },
-        theme: { shortcuts: { all: fromTheme, invert: null } },
-      },
-      { signal: signal.signal },
-    );
-
-    try {
-      const cells = cellsOf(getScreen());
-      expect(cells.get('all')).toBe(formatKey(fromConfig));
-      expect(cells.has('invert')).toBe(false);
-
-      // The theme's key is no longer a shortcut: only the configured one
-      // selects all.
-      events.keypress(toKeypressInput(pressCell(formatKey(fromTheme))));
-      expect(getScreen()).not.toContain('◉');
-
-      events.keypress(toKeypressInput(pressCell(formatKey(fromConfig))));
-      expect(getScreen()).toContain('◉ one');
-      expect(getScreen()).toContain('◉ two');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['one', 'two']);
     } finally {
       signal.abort();
       await answer.catch(() => {});

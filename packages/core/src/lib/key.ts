@@ -9,10 +9,13 @@ export type KeypressEvent = {
 export type Keybinding = 'emacs' | 'vim';
 
 /**
- * A keystroke, as {@link matchKeypress} reads it. Prompts declare their own
- * keys in this form; users write the string form (`'a'`, `'ctrl+t'`, `'⏎'`).
+ * A keystroke, as {@link matchKeypress} reads it: `{ name, ctrl?, shift? }`.
+ * The exported functions spell this shape out in their signatures rather than
+ * export a name for it; write the object inline, or name the type off the
+ * signature (`NonNullable<Parameters<typeof matchKeypress>[1]>`, which is
+ * this shape or its string form).
  */
-export type KeySpec = {
+type KeySpec = {
   /** readline's `key.name`: `'a'`, `'tab'`, `'enter'`, `'space'`, `'up'`. */
   name: string;
   /** `true` requires ctrl, omitted requires it is not held, `'any'` ignores it. */
@@ -20,11 +23,6 @@ export type KeySpec = {
   /** `true` requires shift, omitted or `'any'` leaves it unchecked. */
   shift?: boolean | 'any';
 };
-
-// A spec as a prompt hands it over: the object above, or the string a user
-// writes — `'a'`, `'A'`, `'ctrl+t'`, `'shift+tab'`, `'⏎'`. No name of its own
-// in the public API: a spec is `KeySpec | string`.
-type KeySpecInput = string | KeySpec;
 
 const keybindings = ['emacs', 'vim'] as const satisfies ReadonlyArray<Keybinding>;
 const keybindingLookup: ReadonlySet<string> = new Set(keybindings);
@@ -176,7 +174,7 @@ function parseKeyString(source: string): KeySpec {
   return namedSpec(name, ctrl, shift);
 }
 
-function normalizeSpec(input: KeySpecInput): KeySpec {
+function normalizeSpec(input: KeySpec | string): KeySpec {
   if (typeof input === 'string') return parseKeyString(input);
 
   let name = input.name;
@@ -214,27 +212,21 @@ function specMatches(key: KeypressEvent, spec: KeySpec): boolean {
   return true;
 }
 
-function isSpecList(
-  spec: KeySpecInput | ReadonlyArray<KeySpecInput>,
-): spec is ReadonlyArray<KeySpecInput> {
-  return Array.isArray(spec);
-}
-
 /**
  * Whether a keypress is the one a spec describes.
  *
- * A spec is a {@link KeySpec} or its user-facing string form, a list of specs
- * (any of them matches), or `null`/`undefined` (nothing matches — a shortcut
- * the user turned off).
+ * A spec is a {@link KeySpec} or its user-facing string form, or
+ * `null`/`undefined` (nothing matches — a shortcut the user turned off).
  */
 export function matchKeypress(
   key: KeypressEvent,
-  spec: KeySpec | string | ReadonlyArray<KeySpec | string> | null | undefined,
+  spec:
+    | { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' }
+    | string
+    | null
+    | undefined,
 ): boolean {
   if (spec == null) return false;
-  if (isSpecList(spec)) {
-    return spec.some((entry) => specMatches(key, normalizeSpec(entry)));
-  }
   return specMatches(key, normalizeSpec(spec));
 }
 
@@ -247,12 +239,14 @@ export function matchKeypress(
  * don't-care `ctrl: 'any'`, and `shift: false` (shift must not be held, which
  * prints as the plain key and so matches the shifted one too).
  */
-export function formatKey(spec: KeySpec | string): string {
+export function formatKey(
+  spec: { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' } | string,
+): string {
   return formatSpec(normalizeSpec(spec));
 }
 
 // ---------------------------------------------------------------------------
-// The named-key helpers
+// The named-key helpers (deprecated: use `matchKeypress`)
 // ---------------------------------------------------------------------------
 
 // Each helper reads a spec with `ctrl` left strict: holding ctrl changes the
@@ -265,40 +259,48 @@ const tabSpec: KeySpec = { name: 'tab' };
 const enterSpec: KeySpec = { name: 'enter' };
 const numberSpecs: KeySpec[] = '1234567890'.split('').map((name) => ({ name }));
 
-function navigationSpecs(
-  name: string,
-  vimMotion: string,
-  emacsMotion: string,
-  keybindings: ReadonlyArray<Keybinding>,
-): KeySpec[] {
-  const specs: KeySpec[] = [{ name }];
-  // Vim keybinding: hjkl keys map to left/down/up/right
-  if (keybindings.includes('vim')) specs.push({ name: vimMotion });
-  // Emacs keybinding: Ctrl+P means "previous" and Ctrl+N "next"
-  if (keybindings.includes('emacs')) specs.push({ name: emacsMotion, ctrl: true });
-  return specs;
-}
-
+/**
+ * @deprecated Use `matchKeypress(key, 'up')` — with `theme.keybindings`, add
+ * vim's `'k'` and emacs' `'ctrl+p'`.
+ */
 export const isUpKey = (
   key: KeypressEvent,
   keybindings: ReadonlyArray<Keybinding> = [],
-): boolean => matchKeypress(key, navigationSpecs('up', 'k', 'p', keybindings));
+): boolean =>
+  matchKeypress(key, 'up') ||
+  // Vim keybinding: hjkl keys map to left/down/up/right
+  (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
+  // Emacs keybinding: Ctrl+P means "previous" and Ctrl+N "next"
+  (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
 
+/**
+ * @deprecated Use `matchKeypress(key, 'down')` — with `theme.keybindings`, add
+ * vim's `'j'` and emacs' `'ctrl+n'`.
+ */
 export const isDownKey = (
   key: KeypressEvent,
   keybindings: ReadonlyArray<Keybinding> = [],
-): boolean => matchKeypress(key, navigationSpecs('down', 'j', 'n', keybindings));
+): boolean =>
+  matchKeypress(key, 'down') ||
+  (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
+  (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
 
+/** @deprecated Use `matchKeypress(key, 'space')`. */
 export const isSpaceKey = (key: KeypressEvent): boolean => matchKeypress(key, spaceSpec);
 
+/** @deprecated Use `matchKeypress(key, 'backspace')`. */
 export const isBackspaceKey = (key: KeypressEvent): boolean =>
   matchKeypress(key, backspaceSpec);
 
+/** @deprecated Use `matchKeypress(key, 'tab')`. */
 export const isTabKey = (key: KeypressEvent): boolean => matchKeypress(key, tabSpec);
 
+/** @deprecated Use `matchKeypress(key, '1')` and its digits. */
 export const isNumberKey = (key: KeypressEvent): boolean =>
-  matchKeypress(key, numberSpecs);
+  numberSpecs.some((spec) => matchKeypress(key, spec));
 
+/** @deprecated Use `matchKeypress(key, 'enter')`. */
 export const isEnterKey = (key: KeypressEvent): boolean => matchKeypress(key, enterSpec);
 
+/** @deprecated Read `key.shift` directly. */
 export const isShiftKey = (key: KeypressEvent): boolean => key.shift;

@@ -3,14 +3,7 @@ import { setImmediate } from 'node:timers/promises';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { render } from '@inquirer/testing';
-import {
-  createPrompt,
-  isDownKey,
-  isEnterKey,
-  isUpKey,
-  useKeypress,
-  useState,
-} from '../../index.ts';
+import { createPrompt, matchKeypress, useKeypress, useState } from '../../index.ts';
 import { usePagination } from './use-pagination.ts';
 
 describe('usePagination', () => {
@@ -36,15 +29,15 @@ describe('usePagination', () => {
       });
 
       useKeypress((key) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(active);
-        } else if (isDownKey(key)) {
+        } else if (matchKeypress(key, 'down')) {
           setActive((i) =>
             config.loop
               ? (i + 1) % config.items.length
               : Math.min(i + 1, config.items.length - 1),
           );
-        } else if (isUpKey(key)) {
+        } else if (matchKeypress(key, 'up')) {
           setActive((i) =>
             config.loop
               ? (i - 1 + config.items.length) % config.items.length
@@ -91,7 +84,7 @@ describe('usePagination', () => {
       });
 
       useKeypress((key) => {
-        if (isEnterKey(key)) done(page);
+        if (matchKeypress(key, 'enter')) done(page);
       });
 
       return page;
@@ -147,9 +140,9 @@ describe('usePagination', () => {
       });
 
       useKeypress((key) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(active);
-        } else if (isDownKey(key)) {
+        } else if (matchKeypress(key, 'down')) {
           setActive((i) => Math.min(i + 1, config.items.length - 1));
         }
       });

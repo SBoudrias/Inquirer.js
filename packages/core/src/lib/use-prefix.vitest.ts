@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { render } from '@inquirer/testing';
-import { createPrompt, isEnterKey, makeTheme, useKeypress, usePrefix } from '../index.ts';
+import {
+  createPrompt,
+  makeTheme,
+  matchKeypress,
+  useKeypress,
+  usePrefix,
+} from '../index.ts';
 import type { Status } from '../index.ts';
 
 const theme = makeTheme({ prefix: { idle: '>', done: '✔' } });
@@ -9,7 +15,7 @@ async function renderedPrefix(status: Status): Promise<string> {
   const prompt = createPrompt<string, { message: string }>((config, done) => {
     const prefix = usePrefix({ status, theme });
     useKeypress((key) => {
-      if (isEnterKey(key)) done(prefix);
+      if (matchKeypress(key, 'enter')) done(prefix);
     });
     return `${prefix} ${config.message}`;
   });

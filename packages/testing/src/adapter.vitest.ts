@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPrompt, isEnterKey, useKeypress, useState } from '@inquirer/core';
+import { createPrompt, matchKeypress, useKeypress, useState } from '@inquirer/core';
 import type { Status } from '@inquirer/core';
 // The adapter must be imported BEFORE the prompt imports so its mocks
 // intercept them, and through the package's exports map, the way consumers
@@ -17,7 +17,7 @@ const yesNoPrompt = createPrompt<'yes' | 'no', { message: string }>((config, don
   const [value, setValue] = useState<'yes' | 'no'>('no');
   useKeypress((key, rl) => {
     if (status !== 'idle') return;
-    if (isEnterKey(key)) {
+    if (matchKeypress(key, 'enter')) {
       setStatus('done');
       done(value);
       return;

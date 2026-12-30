@@ -5,10 +5,7 @@ import {
   useKeypress,
   useRef,
   useState,
-  isDownKey,
-  isEnterKey,
-  isSpaceKey,
-  isUpKey,
+  matchKeypress,
   Separator,
 } from '../../index.ts';
 import { useListPrompt } from './index.ts';
@@ -48,13 +45,13 @@ describe('useListPrompt', () => {
       }
 
       useKeypress((key) => {
-        if (isEnterKey(key)) {
+        if (matchKeypress(key, 'enter')) {
           done(choices.map(({ value, checked }) => ({ value, checked })));
-        } else if (isDownKey(key)) {
+        } else if (matchKeypress(key, 'down')) {
           active.next().setActive();
-        } else if (isUpKey(key)) {
+        } else if (matchKeypress(key, 'up')) {
           active.prev().setActive();
-        } else if (isSpaceKey(key)) {
+        } else if (matchKeypress(key, 'space')) {
           if (active.isSelectable()) {
             active.update({ checked: !active.checked });
           }
@@ -126,7 +123,7 @@ describe('useListPrompt', () => {
             setBatch(['first', 'target', 'last']);
           } else if (key.name === 'b') {
             setBatch(['other1', 'other2']);
-          } else if (isEnterKey(key)) {
+          } else if (matchKeypress(key, 'enter')) {
             done(active?.value);
           }
         });
@@ -171,11 +168,11 @@ describe('useListPrompt', () => {
             // is reused (no proxy rebuild) while the cursor still resets,
             // because the choices reference change marks a new batch.
             setBatch(['first', 'target', 'last'].slice());
-          } else if (isDownKey(key)) {
+          } else if (matchKeypress(key, 'down')) {
             active?.next().setActive();
           } else if (key.name === 'u') {
             active?.update({ name: 'renamed' });
-          } else if (isEnterKey(key)) {
+          } else if (matchKeypress(key, 'enter')) {
             done(active?.value);
           }
         });
@@ -231,9 +228,9 @@ describe('useListPrompt', () => {
           } else if (key.name === 'd') {
             // A longer batch is not element-equal either: rebuild + reset.
             setBatch(['first', 'target', 'last', 'extra']);
-          } else if (isDownKey(key)) {
+          } else if (matchKeypress(key, 'down')) {
             active?.next().setActive();
-          } else if (isEnterKey(key)) {
+          } else if (matchKeypress(key, 'enter')) {
             done(active?.value);
           }
         });
@@ -281,7 +278,7 @@ describe('useListPrompt', () => {
       const [first] = choices;
 
       useKeypress((key) => {
-        if (isEnterKey(key) && first) {
+        if (matchKeypress(key, 'enter') && first) {
           let mutationThrew = false;
           try {
             first.name = 'tampered';
@@ -350,9 +347,9 @@ describe('useListPrompt', () => {
       });
 
       useKeypress((key) => {
-        if (isDownKey(key)) active?.next().setActive();
-        else if (isUpKey(key)) active?.prev().setActive();
-        else if (isEnterKey(key)) done(active?.value);
+        if (matchKeypress(key, 'down')) active?.next().setActive();
+        else if (matchKeypress(key, 'up')) active?.prev().setActive();
+        else if (matchKeypress(key, 'enter')) done(active?.value);
       });
 
       return page;
@@ -406,8 +403,8 @@ describe('useListPrompt', () => {
         if (!active) throw new Error('no choices');
 
         useKeypress((key) => {
-          if (isDownKey(key)) active.next().setActive();
-          else if (isEnterKey(key)) done(active.value);
+          if (matchKeypress(key, 'down')) active.next().setActive();
+          else if (matchKeypress(key, 'enter')) done(active.value);
         });
 
         return page;
@@ -462,7 +459,7 @@ describe('useListPrompt', () => {
       useKeypress((key) => {
         if (key.name === 'r') {
           setBatch(['x', 'y']);
-        } else if (isEnterKey(key) && active) {
+        } else if (matchKeypress(key, 'enter') && active) {
           const hasName = 'name' in active;
           const hasDescBefore = 'description' in active;
           active.update({ description: 'added' });

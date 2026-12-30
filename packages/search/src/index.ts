@@ -7,12 +7,11 @@ import {
   useEffect,
   useRef,
   useAsyncSource,
-  formatKey,
   matchKeypress,
   Separator,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status, KeySpec } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { stripVTControlCharacters, styleText } from 'node:util';
@@ -36,15 +35,6 @@ const searchTheme: SearchTheme = {
     description: (text: string) => styleText('cyan', text),
   },
 };
-
-// The prompt's own keys, declared once: the match and the help line read the
-// same specs, so the hint cannot promise a key the prompt ignores.
-const ownKeys = {
-  up: { name: 'up' },
-  down: { name: 'down' },
-  enter: { name: 'enter' },
-  tab: { name: 'tab' },
-} as const satisfies Record<string, KeySpec>;
 
 type SearchConfig<Value = string> = {
   message: string;
@@ -217,7 +207,7 @@ export default createPrompt(
         replaceLine(searchTerm);
         return;
       }
-      if (status === 'loading' && matchKeypress(key, ownKeys.tab)) {
+      if (status === 'loading' && matchKeypress(key, 'tab')) {
         // Undo just the tab readline inserted, keeping the cursor in place.
         // Shift+Tab (and other tab variants) insert nothing to undo.
         if (rl.line !== searchTerm) {
@@ -225,7 +215,7 @@ export default createPrompt(
         }
         return;
       }
-      if (matchKeypress(key, ownKeys.enter)) {
+      if (matchKeypress(key, 'enter')) {
         if (active && status === 'idle') {
           dispatch({ type: 'submit' });
           const isValid = await validate(active.value);
@@ -255,7 +245,7 @@ export default createPrompt(
           // get cleared, forcing the user to re-enter the value instead of fixing it.
           rl.write(searchTerm);
         }
-      } else if (matchKeypress(key, ownKeys.tab)) {
+      } else if (matchKeypress(key, 'tab')) {
         const completion = active && stripVTControlCharacters(active.name);
         if (completion === undefined || isSameTerm(completion, searchTerm)) {
           // Nothing to complete: undo just the tab readline inserted, keeping
@@ -268,12 +258,12 @@ export default createPrompt(
           replaceLine(completion);
           dispatch({ type: 'input', term: completion });
         }
-      } else if (matchKeypress(key, ownKeys.up) || matchKeypress(key, ownKeys.down)) {
+      } else if (matchKeypress(key, 'up') || matchKeypress(key, 'down')) {
         if (rl.line !== searchTerm) {
           replaceLine(searchTerm);
         }
         if (status !== 'loading') {
-          const target = matchKeypress(key, ownKeys.up) ? active?.prev() : active?.next();
+          const target = matchKeypress(key, 'up') ? active?.prev() : active?.next();
           if (target && target !== active) {
             target.setActive();
             dispatch({ type: 'navigate' });
@@ -290,8 +280,8 @@ export default createPrompt(
     );
 
     const helpLine = theme.style.keysHelpTip([
-      [`${formatKey(ownKeys.up)}${formatKey(ownKeys.down)}`, 'navigate'],
-      [formatKey(ownKeys.enter), 'select'],
+      ['↑↓', 'navigate'],
+      ['⏎', 'select'],
     ]);
 
     let sourceMessage: string | undefined;

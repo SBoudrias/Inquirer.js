@@ -1,10 +1,10 @@
-import { createPrompt, useKeypress, usePrefix, isEnterKey } from '@inquirer/core';
+import { createPrompt, useKeypress, usePrefix, matchKeypress } from '@inquirer/core';
 
 const loader = createPrompt((_config, done: (value: void) => void) => {
   const prefix = usePrefix({ status: 'loading' });
 
   useKeypress((key) => {
-    if (isEnterKey(key)) {
+    if (matchKeypress(key, 'enter')) {
       done();
     }
   });

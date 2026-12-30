@@ -7,13 +7,10 @@ import {
   makeTheme,
   formatKey,
   matchKeypress,
-  isUpKey,
-  isDownKey,
-  isNumberKey,
   ValidationError,
   Separator,
 } from '@inquirer/core';
-import type { Theme, Status, KeySpec, KeypressEvent } from '@inquirer/core';
+import type { Theme, Status, KeypressEvent } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
@@ -24,7 +21,7 @@ import figures from '@inquirer/figures';
 type CheckboxShortcutAction = 'all' | 'invert';
 
 // A shortcut a user writes: the string form, or the object form core matches.
-type ShortcutKey = KeySpec | string;
+type ShortcutKey = NonNullable<Parameters<typeof matchKeypress>[1]>;
 
 /** The shortcuts a user can rebind; `null` turns one off. */
 type CheckboxShortcutOverrides = {
@@ -78,20 +75,13 @@ const checkboxTheme: CheckboxTheme = {
 // (`@inquirer/i18n` translates those words by matching them).
 const shortcutActions: ReadonlyArray<CheckboxShortcutAction> = ['all', 'invert'];
 
-// The prompt's own keys, declared once: the match and the help line read the
-// same specs. A shortcut that fires on one of them is dropped — the built-in
-// wins — so the help line never advertises a key that does nothing.
-const ownKeys = {
-  up: { name: 'up' },
-  down: { name: 'down' },
-  space: { name: 'space' },
-  enter: { name: 'enter' },
-} as const satisfies Record<string, KeySpec>;
-
-const ownKeySpecs: ReadonlyArray<KeySpec> = Object.values(ownKeys);
+// The keys the prompt reads itself: a shortcut landing on one of them is
+// dropped — the built-in wins — so the help line never advertises a dead key.
+const ownKeys = ['up', 'down', 'space', 'enter'];
+const numberKeys = '1234567890'.split('');
 
 function shadowsOwnKey(spec: ShortcutKey): boolean {
-  return ownKeySpecs.some((own) => collides(own, spec));
+  return ownKeys.some((own) => collides(own, spec));
 }
 
 // The key a printed cell names: `formatKey` printed the string a user writes,
@@ -105,10 +95,10 @@ function keyNameOf(cell: string): string {
   return /^[A-Z]$/.test(name) ? name.toLowerCase() : name;
 }
 
-// Two shortcuts collide when one keypress fires both: some chord of the first
-// shortcut's key that the second matches too. Comparing the printed strings
-// would miss `a` and `A` — a letter written without shift also matches the
-// shifted one.
+// Two specs collide when one keypress fires both: some chord of the first
+// spec's key that the second matches too. Comparing the printed strings would
+// miss `a` and `A` — a letter written without shift also matches the shifted
+// one.
 function collides(left: ShortcutKey, right: ShortcutKey): boolean {
   const name = keyNameOf(formatKey(left));
   return [false, true].some((ctrl) =>
@@ -119,7 +109,10 @@ function collides(left: ShortcutKey, right: ShortcutKey): boolean {
   );
 }
 
-type ResolvedShortcuts = Partial<Record<CheckboxShortcutAction, ShortcutKey>>;
+// A shortcut kept for the prompt: the spec the match reads, and the label the
+// help line prints (formatted once here).
+type ResolvedShortcut = { spec: ShortcutKey; label: string };
+type ResolvedShortcuts = Partial<Record<CheckboxShortcutAction, ResolvedShortcut>>;
 
 // Merge the theme slice (it carries the defaults) with `config.shortcuts`, the
 // per-call value winning, then check the table: an unreachable chord is a
@@ -151,7 +144,7 @@ function resolveShortcuts(
     claimed.push({ action, input });
 
     if (shadowsOwnKey(input)) continue;
-    resolved[action] = input;
+    resolved[action] = { spec: input, label: printed };
   }
 
   return resolved;
@@ -223,7 +216,7 @@ export default createPrompt(
     // whole prompt, so the shortcut works and the arrows still move.
     const keybindings = useMemo(() => {
       const claimed = shortcutActions
-        .map((action) => shortcuts[action])
+        .map((action) => shortcuts[action]?.spec)
         .filter((spec): spec is ShortcutKey => spec !== undefined);
       let bindings = theme.keybindings;
       if (claimed.some((spec) => claimsMotion(spec, vimMotions))) {
@@ -299,7 +292,17 @@ export default createPrompt(
 
       if (status !== 'idle') return;
 
-      if (matchKeypress(key, ownKeys.enter)) {
+      // `theme.keybindings` adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
+      const up =
+        matchKeypress(key, 'up') ||
+        (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
+        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
+      const down =
+        matchKeypress(key, 'down') ||
+        (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
+        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
+
+      if (matchKeypress(key, 'enter')) {
         setStatus('loading');
         const selection = choices
           .map((choice) => choice.toData())
@@ -315,32 +318,32 @@ export default createPrompt(
         } else {
           setError(isValid || 'You must select a valid value');
         }
-      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
+      } else if (up || down) {
         if (errorMsg) {
           setError(undefined);
         }
-        if (isUpKey(key, keybindings)) {
+        if (up) {
           active.prev().setActive();
         } else {
           active.next().setActive();
         }
-      } else if (matchKeypress(key, ownKeys.space)) {
+      } else if (matchKeypress(key, 'space')) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {
           setError(undefined);
           toggle(active);
         }
-      } else if (matchKeypress(key, shortcuts.all)) {
+      } else if (matchKeypress(key, shortcuts.all?.spec)) {
         const selectAll = choices.some(
           (choice) => choice.isSelectable() && !choice.checked,
         );
         setError(undefined);
         choices.forEach(check(selectAll));
-      } else if (matchKeypress(key, shortcuts.invert)) {
+      } else if (matchKeypress(key, shortcuts.invert?.spec)) {
         setError(undefined);
         choices.forEach(toggle);
-      } else if (isNumberKey(key)) {
+      } else if (numberKeys.some((digit) => matchKeypress(key, digit))) {
         const selectedItem = choices[Number(key.name) - 1];
         if (selectedItem) {
           if (!selectedItem.isSelectable()) {
@@ -374,15 +377,15 @@ export default createPrompt(
       });
     }
 
-    // The help line reads the same keys the prompt matches: the cells come from
-    // `formatKey`, so a shortcut shows exactly the string a user would write.
+    // The help line reads the same keys the prompt matches: a shortcut shows
+    // the string the user would write for it.
     const keys: [string, string][] = [
-      [`${formatKey(ownKeys.up)}${formatKey(ownKeys.down)}`, 'navigate'],
-      [formatKey(ownKeys.space), 'select'],
+      ['↑↓', 'navigate'],
+      ['space', 'select'],
     ];
-    if (shortcuts.all) keys.push([formatKey(shortcuts.all), 'all']);
-    if (shortcuts.invert) keys.push([formatKey(shortcuts.invert), 'invert']);
-    keys.push([formatKey(ownKeys.enter), 'submit']);
+    if (shortcuts.all) keys.push([shortcuts.all.label, 'all']);
+    if (shortcuts.invert) keys.push([shortcuts.invert.label, 'invert']);
+    keys.push(['⏎', 'submit']);
 
     const helpLine = theme.style.keysHelpTip(keys);
 

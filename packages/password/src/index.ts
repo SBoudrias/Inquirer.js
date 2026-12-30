@@ -8,13 +8,13 @@ import {
   formatKey,
   matchKeypress,
 } from '@inquirer/core';
-import type { Theme, Status, KeySpec, KeypressEvent } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 
 // A shortcut a user writes: the string form, or the object form core matches.
-type ShortcutKey = KeySpec | string;
+type ShortcutKey = NonNullable<Parameters<typeof matchKeypress>[1]>;
 
 type PasswordTheme = {
   style: {
@@ -36,16 +36,13 @@ const passwordTheme: PasswordTheme = {
   shortcuts: { toggleMask: 'ctrl+t' },
 };
 
-// The prompt's own key, declared once: submit is matched before any shortcut,
-// so a chord on Enter would never fire and is dropped with its help line.
-const enterKey = { name: 'enter' } as const satisfies KeySpec;
-const enterPresses: KeypressEvent[] = [
-  { name: enterKey.name, ctrl: false, shift: false },
-  { name: enterKey.name, ctrl: false, shift: true },
-];
-
+// Submit is matched before any shortcut, so a chord on Enter would never fire:
+// it is dropped with its help line. Enter's spec leaves shift unchecked, so
+// check both shifts.
 function shadowsEnter(spec: ShortcutKey): boolean {
-  return enterPresses.some((press) => matchKeypress(press, spec));
+  return [false, true].some((shift) =>
+    matchKeypress({ name: 'enter', ctrl: false, shift }, spec),
+  );
 }
 
 type PasswordConfig = {
@@ -87,7 +84,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       return;
     }
 
-    if (matchKeypress(key, enterKey)) {
+    if (matchKeypress(key, 'enter')) {
       const answer = value;
       setStatus('loading');
       const isValid = await validate(answer);

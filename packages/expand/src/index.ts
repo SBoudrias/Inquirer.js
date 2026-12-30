@@ -8,15 +8,9 @@ import {
   makeTheme,
   Separator,
 } from '@inquirer/core';
-import type { Theme, Status, KeySpec } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
-
-// The prompt's own key, declared once: the match reads this spec. A choice
-// key stays the letter a user types and confirms with Enter.
-const ownKeys = {
-  enter: { name: 'enter' },
-} as const satisfies Record<string, KeySpec>;
 
 type Key =
   | 'a'
@@ -121,7 +115,7 @@ const expand = createPrompt(
     const prefix = usePrefix({ theme, status });
 
     useKeypress((event, rl) => {
-      if (matchKeypress(event, ownKeys.enter)) {
+      if (matchKeypress(event, 'enter')) {
         const answer = (value.trim() || defaultKey).toLowerCase().normalize();
         if (answer === 'h' && !expanded) {
           // The line event cleared readline's line, but the typed "h" would

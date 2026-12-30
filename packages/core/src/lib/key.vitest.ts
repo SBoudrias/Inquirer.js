@@ -1,3 +1,6 @@
+// This file covers the deprecated named-key helpers and the comparisons they
+// keep: calling them here is the point.
+/* oxlint-disable typescript/no-deprecated */
 import { describe, it, expect } from 'vitest';
 import {
   formatKey,
@@ -74,11 +77,6 @@ describe('matchKeypress()', () => {
   it('treats a null or undefined shortcut as nothing', () => {
     expect(matchKeypress(key('a'), null)).toBe(false);
     expect(matchKeypress(key('a'), undefined)).toBe(false);
-  });
-
-  it('matches a list of specs when any of them does', () => {
-    expect(matchKeypress(key('up'), [{ name: 'k' }, { name: 'up' }, 'enter'])).toBe(true);
-    expect(matchKeypress(key('j'), [{ name: 'k' }, 'up'])).toBe(false);
   });
 
   it('reads the string form of a spec', () => {
@@ -275,5 +273,62 @@ describe('the is*Key helpers keep their behaviour', () => {
     expect(isDownKey(key('n', true), ['emacs'])).toBe(true);
     expect(isUpKey(key('p', true), ['vim'])).toBe(false);
     expect(isUpKey(key('up'))).toBe(true);
+  });
+});
+
+// theme.keybindings adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
+describe('isUpKey/isDownKey keybindings', () => {
+  it('supports vim keybindings when vim is in the keybindings array', () => {
+    expect(isUpKey({ name: 'up', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isUpKey({ name: 'k', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isUpKey({ name: 'p', ctrl: true, shift: false }, ['vim'])).toBeFalsy(); // Ctrl+P is emacs, not vim
+
+    expect(isDownKey({ name: 'down', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isDownKey({ name: 'j', ctrl: false, shift: false }, ['vim'])).toBeTruthy();
+    expect(isDownKey({ name: 'n', ctrl: true, shift: false }, ['vim'])).toBeFalsy(); // Ctrl+N is emacs, not vim
+  });
+
+  it('supports emacs keybindings when emacs is in the keybindings array', () => {
+    expect(isUpKey({ name: 'up', ctrl: false, shift: false }, ['emacs'])).toBeTruthy();
+    expect(isUpKey({ name: 'k', ctrl: false, shift: false }, ['emacs'])).toBeFalsy(); // k is vim, not emacs
+    expect(isUpKey({ name: 'p', ctrl: true, shift: false }, ['emacs'])).toBeTruthy();
+
+    expect(
+      isDownKey({ name: 'down', ctrl: false, shift: false }, ['emacs']),
+    ).toBeTruthy();
+    expect(isDownKey({ name: 'j', ctrl: false, shift: false }, ['emacs'])).toBeFalsy(); // j is vim, not emacs
+    expect(isDownKey({ name: 'n', ctrl: true, shift: false }, ['emacs'])).toBeTruthy();
+  });
+
+  it('supports both vim and emacs keybindings when both are in the keybindings array', () => {
+    expect(
+      isUpKey({ name: 'up', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isUpKey({ name: 'k', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isUpKey({ name: 'p', ctrl: true, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+
+    expect(
+      isDownKey({ name: 'down', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isDownKey({ name: 'j', ctrl: false, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+    expect(
+      isDownKey({ name: 'n', ctrl: true, shift: false }, ['vim', 'emacs']),
+    ).toBeTruthy();
+  });
+
+  it('does not support vim and emacs bindings by default', () => {
+    expect(isUpKey({ name: 'up', ctrl: false, shift: false })).toBeTruthy();
+    expect(isUpKey({ name: 'k', ctrl: false, shift: false })).toBeFalsy();
+    expect(isUpKey({ name: 'p', ctrl: true, shift: false })).toBeFalsy();
+
+    expect(isDownKey({ name: 'down', ctrl: false, shift: false })).toBeTruthy();
+    expect(isDownKey({ name: 'j', ctrl: false, shift: false })).toBeFalsy();
+    expect(isDownKey({ name: 'n', ctrl: true, shift: false })).toBeFalsy();
   });
 });

@@ -6,16 +6,12 @@ import {
   usePrefix,
   useRef,
   useEffect,
-  formatKey,
   matchKeypress,
-  isUpKey,
-  isDownKey,
-  isNumberKey,
   Separator,
   ValidationError,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status, KeySpec } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
@@ -28,14 +24,7 @@ import figures from '@inquirer/figures';
 // cursor to a bogus index.
 const numberLineRegex = /^\d+$/;
 
-// The prompt's own keys, declared once: the match and the help line read the
-// same specs, so the hint cannot promise a key the prompt ignores.
-const ownKeys = {
-  up: { name: 'up' },
-  down: { name: 'down' },
-  enter: { name: 'enter' },
-  backspace: { name: 'backspace' },
-} as const satisfies Record<string, KeySpec>;
+const numberKeys = '1234567890'.split('');
 
 type SelectTheme = {
   icon: { cursor: string };
@@ -125,22 +114,32 @@ export default createPrompt(
         setError(undefined);
       }
 
-      if (matchKeypress(key, ownKeys.enter)) {
+      // `theme.keybindings` adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
+      const up =
+        matchKeypress(key, 'up') ||
+        (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
+        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
+      const down =
+        matchKeypress(key, 'down') ||
+        (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
+        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
+
+      if (matchKeypress(key, 'enter')) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {
           setStatus('done');
           done(active.value);
         }
-      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
+      } else if (up || down) {
         rl.clearLine(0);
-        if (isUpKey(key, keybindings)) {
+        if (up) {
           active.prev().setActive();
         } else {
           active.next().setActive();
         }
       } else if (
-        isNumberKey(key) &&
+        numberKeys.some((digit) => matchKeypress(key, digit)) &&
         numberLineRegex.test(rl.line) &&
         // Only a 1-based index selects a choice: past the last index (e.g.
         // "2025" in a list of years) or below the first ("0"), search the
@@ -156,7 +155,7 @@ export default createPrompt(
         searchTimeoutRef.current = setTimeout(() => {
           rl.clearLine(0);
         }, 700);
-      } else if (matchKeypress(key, ownKeys.backspace)) {
+      } else if (matchKeypress(key, 'backspace')) {
         rl.clearLine(0);
       } else if (searchEnabled && rl.line !== '') {
         // An empty line matches every choice, so keys that type nothing
@@ -194,8 +193,8 @@ export default createPrompt(
     const message = theme.style.message(config.message, status);
 
     const helpLine = theme.style.keysHelpTip([
-      [`${formatKey(ownKeys.up)}${formatKey(ownKeys.down)}`, 'navigate'],
-      [formatKey(ownKeys.enter), 'select'],
+      ['↑↓', 'navigate'],
+      ['⏎', 'select'],
     ]);
 
     if (status === 'done') {
