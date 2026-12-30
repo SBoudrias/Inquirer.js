@@ -49,6 +49,18 @@ describe('checkbox (zh)', () => {
     await answer;
   });
 
+  it('shows the required error in Chinese', async () => {
+    const answer = checkbox({ message: '请选择', choices, required: true });
+    screen.keypress('enter');
+    expect(screen.getScreen()).toContain('请至少选择一个选项');
+
+    screen.keypress({ name: 'space' });
+    expect(screen.getScreen()).not.toContain('请至少选择一个选项');
+
+    screen.keypress('enter');
+    await expect(answer).resolves.toEqual(['1']);
+  });
+
   it('pressing enter submits selected values', async () => {
     const answer = checkbox({ message: '请选择', choices });
     screen.keypress({ name: 'space' });

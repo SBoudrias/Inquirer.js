@@ -37,7 +37,7 @@ type CheckboxTheme = {
     ) => string;
     description: (text: string) => string;
   };
-  i18n: { disabledError: string };
+  i18n: { disabledError: string; requiredError: string };
 };
 
 type CheckboxShortcuts = {
@@ -69,7 +69,10 @@ const checkboxTheme: CheckboxTheme = {
       selectedChoices.map((choice) => choice.short).join(', '),
     description: (text: string) => styleText('cyan', text),
   },
-  i18n: { disabledError: 'This option is disabled and cannot be toggled.' },
+  i18n: {
+    disabledError: 'This option is disabled and cannot be toggled.',
+    requiredError: 'At least one choice must be selected',
+  },
 };
 
 type Choice<Value> = BaseChoice<Value> & {
@@ -192,7 +195,7 @@ export default createPrompt(
           .filter((choice) => choice.checked);
         const isValid =
           required && selection.length === 0
-            ? 'At least one choice must be selected'
+            ? theme.i18n.requiredError
             : await validate(selection);
         setStatus('idle');
         if (isValid === true) {

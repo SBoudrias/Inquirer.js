@@ -41,6 +41,7 @@ const messageKeys: ReadonlyArray<
   ['checkbox.helpAll', (locale) => locale.checkbox.helpAll],
   ['checkbox.helpInvert', (locale) => locale.checkbox.helpInvert],
   ['checkbox.disabledError', (locale) => locale.checkbox.disabledError],
+  ['checkbox.requiredError', (locale) => locale.checkbox.requiredError],
   ['search.helpNavigate', (locale) => locale.search.helpNavigate],
   ['search.helpSelect', (locale) => locale.search.helpSelect],
   ['rawlist.disabledError', (locale) => locale.rawlist.disabledError],

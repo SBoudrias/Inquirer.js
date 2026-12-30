@@ -239,7 +239,7 @@ type Theme = {
     disabledChecked: string;
     disabledUnchecked: string;
   };
-  i18n: { disabledError: string };
+  i18n: { disabledError: string; requiredError: string };
   keybindings: readonly ('emacs' | 'vim')[];
 };
 ```

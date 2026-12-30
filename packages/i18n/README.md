@@ -120,6 +120,7 @@ const deLocale: Locale = {
     helpAll: 'Alle',
     helpInvert: 'Umkehren',
     disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+    requiredError: 'Sie müssen mindestens eine Option auswählen',
   },
   search: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
   rawlist: {

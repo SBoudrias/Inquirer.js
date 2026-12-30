@@ -39,6 +39,11 @@ export interface CheckboxStrings {
    * that omits it keeps the English default.
    */
   disabledError?: string;
+  /**
+   * Message shown when submitting a required prompt with nothing selected.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  requiredError?: string;
 }
 
 /**

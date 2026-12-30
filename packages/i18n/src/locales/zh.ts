@@ -18,6 +18,7 @@ export const locale: Locale = {
     helpAll: '全选',
     helpInvert: '反选',
     disabledError: '该选项已被禁用，无法选择。',
+    requiredError: '请至少选择一个选项',
   },
   search: {
     helpNavigate: '导航',

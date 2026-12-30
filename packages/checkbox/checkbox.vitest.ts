@@ -782,6 +782,23 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([1]);
   });
 
+  it('lets the theme translate the required error', async () => {
+    const { answer, events, getScreen, nextRender } = await render(checkbox, {
+      message: 'Select a number',
+      choices: numberedChoices,
+      required: true,
+      theme: { i18n: { requiredError: 'Pick one, please' } },
+    });
+
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('> Pick one, please');
+
+    events.keypress('space');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([1]);
+  });
+
   it('does not validate an empty selection when a choice is required', async () => {
     const validate = vi.fn(
       (choices: ReadonlyArray<{ value: string }>) => choices[0]!.value === 'ham',
