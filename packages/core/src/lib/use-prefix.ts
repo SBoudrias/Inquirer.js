@@ -12,37 +12,37 @@ export function usePrefix({
   status?: Status;
   theme?: Theme;
 }): string {
-  const [showLoader, setShowLoader] = useState(false);
-  const [tick, setTick] = useState(0);
+  const [tick, setTick] = useState<number>();
   const { prefix, spinner } = useMemo(
     () => (theme === undefined ? defaultTheme : makeTheme(theme)),
     [theme],
   );
 
+  // Delay only the start of loading. Changing the spinner should not hide it
+  // for another 300ms or leave a timer cycling through the old frames.
   useEffect((): void | (() => unknown) => {
-    if (status === 'loading') {
-      let tickInterval: NodeJS.Timeout | undefined;
-      let inc = -1;
-      // Delay displaying spinner by 300ms, to avoid flickering
-      const delayTimeout = setTimeout(() => {
-        setShowLoader(true);
-
-        tickInterval = setInterval(() => {
-          inc += 1;
-          setTick(inc % spinner.frames.length);
-        }, spinner.interval);
-      }, 300);
-
-      return () => {
-        clearTimeout(delayTimeout);
-        clearInterval(tickInterval);
-      };
+    if (status !== 'loading') {
+      setTick(undefined);
+      return;
     }
-    setShowLoader(false);
+    const delay = setTimeout(() => setTick(0), 300);
+    return () => clearTimeout(delay);
   }, [status]);
 
-  if (showLoader) {
-    return spinner.frames[tick]!;
+  const { frames, interval } = spinner;
+  const spinning = status === 'loading' && tick !== undefined;
+  useEffect((): void | (() => unknown) => {
+    if (!spinning || frames.length < 2) return;
+    let next = 0;
+    const timer = setInterval(() => {
+      setTick(next);
+      next = (next + 1) % frames.length;
+    }, interval);
+    return () => clearInterval(timer);
+  }, [spinning, interval, frames.length]);
+
+  if (spinning && frames.length > 0) {
+    return frames[tick % frames.length]!;
   }
 
   // There's a delay before we show the loader. So we want to ignore `loading` here, and pass idle instead.
