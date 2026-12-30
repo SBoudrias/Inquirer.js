@@ -31,10 +31,10 @@ const numberLineRegex = /^\d+$/;
 // The prompt's own keys, declared once: the match and the help line read the
 // same specs, so the hint cannot promise a key the prompt ignores.
 const ownKeys = {
-  up: { name: 'up', ctrl: 'any' },
-  down: { name: 'down', ctrl: 'any' },
-  enter: { name: 'enter', ctrl: 'any' },
-  backspace: { name: 'backspace', ctrl: 'any' },
+  up: { name: 'up' },
+  down: { name: 'down' },
+  enter: { name: 'enter' },
+  backspace: { name: 'backspace' },
 } as const satisfies Record<string, KeySpec>;
 
 type SelectTheme = {

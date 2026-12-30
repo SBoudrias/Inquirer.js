@@ -38,12 +38,10 @@ const passwordTheme: PasswordTheme = {
 
 // The prompt's own key, declared once: submit is matched before any shortcut,
 // so a chord on Enter would never fire and is dropped with its help line.
-const enterKey = { name: 'enter', ctrl: 'any' } as const satisfies KeySpec;
+const enterKey = { name: 'enter' } as const satisfies KeySpec;
 const enterPresses: KeypressEvent[] = [
   { name: enterKey.name, ctrl: false, shift: false },
-  { name: enterKey.name, ctrl: true, shift: false },
   { name: enterKey.name, ctrl: false, shift: true },
-  { name: enterKey.name, ctrl: true, shift: true },
 ];
 
 function shadowsEnter(spec: ShortcutKey): boolean {

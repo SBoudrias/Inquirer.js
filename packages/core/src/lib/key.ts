@@ -255,17 +255,15 @@ export function formatKey(spec: KeySpec | string): string {
 // The named-key helpers
 // ---------------------------------------------------------------------------
 
-// A name-only check keeps matching the chords that share its name — shift+tab
-// in search, ctrl+backspace in the text prompts — so it passes `ctrl: 'any'`.
-function nameOnly(name: string): KeySpec {
-  return { name, ctrl: 'any' };
-}
-
-const spaceSpec = nameOnly('space');
-const backspaceSpec = nameOnly('backspace');
-const tabSpec = nameOnly('tab');
-const enterSpec = nameOnly('enter');
-const numberSpecs: KeySpec[] = '1234567890'.split('').map(nameOnly);
+// Each helper reads a spec with `ctrl` left strict: holding ctrl changes the
+// byte the terminal sends, so a chord does not fire a plain key's action (#2677).
+// `shift` stays unwritten, which leaves it unchecked — `isTabKey()` still
+// matches `shift+tab`.
+const spaceSpec: KeySpec = { name: 'space' };
+const backspaceSpec: KeySpec = { name: 'backspace' };
+const tabSpec: KeySpec = { name: 'tab' };
+const enterSpec: KeySpec = { name: 'enter' };
+const numberSpecs: KeySpec[] = '1234567890'.split('').map((name) => ({ name }));
 
 function navigationSpecs(
   name: string,
@@ -273,9 +271,9 @@ function navigationSpecs(
   emacsMotion: string,
   keybindings: ReadonlyArray<Keybinding>,
 ): KeySpec[] {
-  const specs: KeySpec[] = [nameOnly(name)];
+  const specs: KeySpec[] = [{ name }];
   // Vim keybinding: hjkl keys map to left/down/up/right
-  if (keybindings.includes('vim')) specs.push(nameOnly(vimMotion));
+  if (keybindings.includes('vim')) specs.push({ name: vimMotion });
   // Emacs keybinding: Ctrl+P means "previous" and Ctrl+N "next"
   if (keybindings.includes('emacs')) specs.push({ name: emacsMotion, ctrl: true });
   return specs;

@@ -20,7 +20,7 @@ const numberRegex = /^\d+$/;
 // The prompt's own key, declared once: the match reads this spec. A choice
 // key stays typed text confirmed with Enter, so it is not a keypress.
 const ownKeys = {
-  enter: { name: 'enter', ctrl: 'any' },
+  enter: { name: 'enter' },
 } as const satisfies Record<string, KeySpec>;
 
 type RawlistTheme = {

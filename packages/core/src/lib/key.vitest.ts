@@ -211,20 +211,22 @@ describe('the is*Key helpers keep their behaviour', () => {
   );
   const bindings: Keybinding[][] = [[], ['vim'], ['emacs'], ['vim', 'emacs']];
 
+  // Each comparison keeps ctrl strict (#2677) and leaves shift unchecked.
   const reference = {
     isUpKey: (k: KeypressEvent, kb: ReadonlyArray<Keybinding> = []): boolean =>
-      k.name === 'up' ||
-      (kb.includes('vim') && k.name === 'k') ||
+      (!k.ctrl && k.name === 'up') ||
+      (kb.includes('vim') && !k.ctrl && k.name === 'k') ||
       (kb.includes('emacs') && k.ctrl && k.name === 'p'),
     isDownKey: (k: KeypressEvent, kb: ReadonlyArray<Keybinding> = []): boolean =>
-      k.name === 'down' ||
-      (kb.includes('vim') && k.name === 'j') ||
+      (!k.ctrl && k.name === 'down') ||
+      (kb.includes('vim') && !k.ctrl && k.name === 'j') ||
       (kb.includes('emacs') && k.ctrl && k.name === 'n'),
-    isSpaceKey: (k: KeypressEvent): boolean => k.name === 'space',
-    isBackspaceKey: (k: KeypressEvent): boolean => k.name === 'backspace',
-    isTabKey: (k: KeypressEvent): boolean => k.name === 'tab',
-    isNumberKey: (k: KeypressEvent): boolean => '1234567890'.includes(k.name),
-    isEnterKey: (k: KeypressEvent): boolean => k.name === 'enter' || k.name === 'return',
+    isSpaceKey: (k: KeypressEvent): boolean => !k.ctrl && k.name === 'space',
+    isBackspaceKey: (k: KeypressEvent): boolean => !k.ctrl && k.name === 'backspace',
+    isTabKey: (k: KeypressEvent): boolean => !k.ctrl && k.name === 'tab',
+    isNumberKey: (k: KeypressEvent): boolean => !k.ctrl && '1234567890'.includes(k.name),
+    isEnterKey: (k: KeypressEvent): boolean =>
+      !k.ctrl && (k.name === 'enter' || k.name === 'return'),
     isShiftKey: (k: KeypressEvent): boolean => k.shift,
   };
 
@@ -243,10 +245,26 @@ describe('the is*Key helpers keep their behaviour', () => {
     }
   });
 
-  it('keeps matching the chords that share a name-only key', () => {
-    // search presses shift+tab to complete; the text prompts press ctrl+backspace.
+  it('leaves ctrl strict, so a chord does not fire a plain key action', () => {
+    // #2677: holding ctrl changes the byte the terminal sends; the helpers must
+    // not treat ctrl+backspace, ctrl+tab and friends as the plain key.
+    expect(isBackspaceKey(key('backspace', true))).toBe(false);
+    expect(isTabKey(key('tab', true))).toBe(false);
+    expect(isEnterKey(key('enter', true))).toBe(false);
+    expect(isSpaceKey(key('space', true))).toBe(false);
+    expect(isNumberKey(key('1', true))).toBe(false);
+    expect(isUpKey(key('up', true))).toBe(false);
+    expect(isDownKey(key('down', true))).toBe(false);
+    expect(isUpKey(key('k', true), ['vim'])).toBe(false);
+    expect(isDownKey(key('j', true), ['vim'])).toBe(false);
+    // Emacs' own chords are written with ctrl, so they still match.
+    expect(isUpKey(key('p', true), ['emacs'])).toBe(true);
+    expect(isDownKey(key('n', true), ['emacs'])).toBe(true);
+  });
+
+  it('keeps matching shift on a key whose spec leaves shift unwritten', () => {
+    // search presses shift+tab to complete.
     expect(isTabKey(key('tab', false, true))).toBe(true);
-    expect(isBackspaceKey(key('backspace', true))).toBe(true);
     expect(isShiftKey(key('tab', false, true))).toBe(true);
   });
 

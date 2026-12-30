@@ -1995,44 +1995,61 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual([]);
     });
 
-    it.each([
-      { name: 'J', shortcuts: { all: 'J' }, press: 'J' as const },
-      {
-        name: 'ctrl+k',
+    it('turns vim off for a shortcut on the J shift chord of a motion', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
+        shortcuts: { all: 'J' },
+        theme: { keybindings: ['vim'] },
+      });
+
+      // The vim motion leaves shift unchecked, so `J` is the same motion and a
+      // shortcut on it would be stolen: vim is off for the prompt. The
+      // advertised shortcut fires and the arrows still move.
+      events.keypress('j');
+      expect(getScreen()).toContain('❯◯ One');
+      expect(getScreen()).not.toContain('❯◯ Two');
+
+      events.keypress('J');
+      expect(getScreen()).toContain('❯◉ One');
+      expect(getScreen()).toContain('◉ Two');
+
+      events.keypress('down');
+      expect(getScreen()).toContain('❯◉ Two');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
+    });
+
+    it('keeps vim on for a shortcut on a ctrl chord of a motion', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Select items',
+        choices: [
+          { value: 'one', name: 'One' },
+          { value: 'two', name: 'Two' },
+        ],
         shortcuts: { all: 'ctrl+k' },
-        press: { name: 'k', ctrl: true },
-      },
-    ])(
-      'turns vim off for a shortcut on the $name chord of a motion',
-      async ({ shortcuts, press }) => {
-        const { answer, events, getScreen } = await render(checkbox, {
-          message: 'Select items',
-          choices: [
-            { value: 'one', name: 'One' },
-            { value: 'two', name: 'Two' },
-          ],
-          shortcuts,
-          theme: { keybindings: ['vim'] },
-        });
+        theme: { keybindings: ['vim'] },
+      });
 
-        // The vim motion matches the letter's name whatever ctrl and shift say,
-        // so a shortcut on any chord of it would be stolen: vim is off for the
-        // prompt. The advertised shortcut fires and the arrows still move.
-        events.keypress('j');
-        expect(getScreen()).toContain('❯◯ One');
-        expect(getScreen()).not.toContain('❯◯ Two');
+      // ctrl is strict: the vim motion no longer fires on ctrl+k, so the
+      // shortcut does not steal it and the motion keeps moving.
+      events.keypress({ name: 'k', ctrl: true });
+      expect(getScreen()).toContain('❯◉ One');
+      expect(getScreen()).toContain('◉ Two');
 
-        events.keypress(press);
-        expect(getScreen()).toContain('❯◉ One');
-        expect(getScreen()).toContain('◉ Two');
+      events.keypress('j');
+      expect(getScreen()).toContain('❯◉ Two');
 
-        events.keypress('down');
-        expect(getScreen()).toContain('❯◉ Two');
+      events.keypress('k');
+      expect(getScreen()).toContain('❯◉ One');
 
-        events.keypress('enter');
-        await expect(answer).resolves.toEqual(['one', 'two']);
-      },
-    );
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(['one', 'two']);
+    });
 
     it('turns emacs off for a shortcut on a chord of its ctrl+p motion', async () => {
       const { answer, events, getScreen } = await render(checkbox, {

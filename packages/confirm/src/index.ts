@@ -13,8 +13,8 @@ import { stripVTControlCharacters, styleText } from 'node:util';
 
 // The prompt's own keys, declared once: the match reads these specs.
 const ownKeys = {
-  enter: { name: 'enter', ctrl: 'any' },
-  tab: { name: 'tab', ctrl: 'any' },
+  enter: { name: 'enter' },
+  tab: { name: 'tab' },
 } as const satisfies Record<string, KeySpec>;
 
 type ConfirmConfig = {

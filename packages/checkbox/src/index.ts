@@ -79,26 +79,19 @@ const checkboxTheme: CheckboxTheme = {
 const shortcutActions: ReadonlyArray<CheckboxShortcutAction> = ['all', 'invert'];
 
 // The prompt's own keys, declared once: the match and the help line read the
-// same specs. A shortcut landing on one of them is dropped — the built-in wins
-// — so the help line never advertises a key that does nothing.
+// same specs. A shortcut that fires on one of them is dropped — the built-in
+// wins — so the help line never advertises a key that does nothing.
 const ownKeys = {
-  up: { name: 'up', ctrl: 'any' },
-  down: { name: 'down', ctrl: 'any' },
-  space: { name: 'space', ctrl: 'any' },
-  enter: { name: 'enter', ctrl: 'any' },
+  up: { name: 'up' },
+  down: { name: 'down' },
+  space: { name: 'space' },
+  enter: { name: 'enter' },
 } as const satisfies Record<string, KeySpec>;
 
-// Every chord of the prompt's own keys: they match on their name alone, so a
-// shortcut collides when it fires on any chord of the same key.
-const ownKeyPresses: KeypressEvent[] = Object.values(ownKeys).flatMap(({ name }) => [
-  { name, ctrl: false, shift: false },
-  { name, ctrl: true, shift: false },
-  { name, ctrl: false, shift: true },
-  { name, ctrl: true, shift: true },
-]);
+const ownKeySpecs: ReadonlyArray<KeySpec> = Object.values(ownKeys);
 
 function shadowsOwnKey(spec: ShortcutKey): boolean {
-  return ownKeyPresses.some((press) => matchKeypress(press, spec));
+  return ownKeySpecs.some((own) => collides(own, spec));
 }
 
 // The key a printed cell names: `formatKey` printed the string a user writes,
@@ -165,15 +158,14 @@ function resolveShortcuts(
 }
 
 // The vim `j`/`k` motions and emacs' `ctrl+p`/`ctrl+n` fire on every keystroke
-// of those keys — the helpers behind them match the name alone, so any ctrl and
-// shift combination arrives as the same motion. A shortcut that claims one of
-// those keypresses turns that binding off for the whole prompt: the shortcut
-// works, and the arrows (plus the other binding) still move. Exact through the
-// matcher, so a shortcut the motion cannot claim leaves the binding alone.
+// of their key: the vim letters match with no ctrl held (shift is unchecked, so
+// `J` is the same motion) and the emacs chords with ctrl held (either shift).
+// A shortcut that claims one of those keypresses turns that binding off for the
+// whole prompt: the shortcut works, and the arrows (plus the other binding)
+// still move. Exact through the matcher, so a shortcut the motion cannot claim
+// leaves the binding alone.
 const vimMotions: ReadonlyArray<KeypressEvent> = ['j', 'k'].flatMap((name) =>
-  [false, true].flatMap((ctrl) =>
-    [false, true].map((shift): KeypressEvent => ({ name, ctrl, shift })),
-  ),
+  [false, true].map((shift): KeypressEvent => ({ name, ctrl: false, shift })),
 );
 
 const emacsMotions: ReadonlyArray<KeypressEvent> = ['p', 'n'].flatMap((name) =>

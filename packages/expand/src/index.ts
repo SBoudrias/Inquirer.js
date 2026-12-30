@@ -15,7 +15,7 @@ import { stripVTControlCharacters, styleText } from 'node:util';
 // The prompt's own key, declared once: the match reads this spec. A choice
 // key stays the letter a user types and confirms with Enter.
 const ownKeys = {
-  enter: { name: 'enter', ctrl: 'any' },
+  enter: { name: 'enter' },
 } as const satisfies Record<string, KeySpec>;
 
 type Key =

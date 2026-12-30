@@ -32,7 +32,7 @@ const editorTheme: EditorTheme = {
 // The prompt's own key, declared once: the match and the help line read the
 // same spec, so the hint cannot promise a key the prompt ignores.
 const ownKeys = {
-  enter: { name: 'enter', ctrl: 'any' },
+  enter: { name: 'enter' },
 } as const satisfies Record<string, KeySpec>;
 
 type EditorConfig = {
