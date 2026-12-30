@@ -192,17 +192,20 @@ Prompts that fetch their data from an asynchronous source (an API, a database, a
 const autocomplete = createPrompt((config, done) => {
   const [query, setQuery] = useState('');
 
-  const { value, status, error } = useAsyncSource(
+  const source = useAsyncSource(
     // Runs on mount and whenever `query` changes.
     ({ signal }) => fetchSuggestions(config.url, query, signal),
     [query],
   );
 
-  // value: the latest settled results (undefined until the first fetch settles)
-  // status: 'pending' while a fetch is in flight, 'ready' or 'error' once it settled
-  // error: what the latest fetch threw or rejected with, if any
+  // source.value: the latest settled results (undefined until the first fetch settles)
+  // source.status: 'pending' while a fetch is in flight, 'ready' or 'error' once it settled
+  // source.error: what the latest fetch threw or rejected with, if any
+  // source.pending: whether a fetch for the current `query` is still in flight
   // ...
 ```
+
+The hook returns one snapshot object, mutated as fetches start and settle: read it where it matters (a keypress handler, say) and you get the live state rather than the state the last render saw. `source.pending` is `true` from the moment a fetch starts until it settles, including the single microtask a synchronous source takes — `source.status` stays `'ready'` for those, so a sync source never flashes a pending frame while `source.value` still answers an older query.
 
 ### Rendering hooks
 

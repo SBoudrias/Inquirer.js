@@ -44,6 +44,27 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 6; i++) await Promise.resolve();
 }
 
+// Answers whether the value it displays still awaits a fetch, read at the
+// keypress (the live handle) rather than at the last render.
+function makePendingPrompt(
+  subscribe: (term: string | undefined) => string | PromiseLike<string>,
+) {
+  return createPrompt<boolean, Record<string, never>>((_c, done) => {
+    const [term, setTerm] = useState<string | undefined>(undefined);
+    const handle = useAsyncSource(() => subscribe(term), [term]);
+
+    useKeypress((key, rl) => {
+      if (isEnterKey(key)) {
+        done(handle.pending);
+      } else {
+        setTerm(rl.line || undefined);
+      }
+    });
+
+    return `${String(handle.value)}|pending:${String(handle.pending)}`;
+  });
+}
+
 describe('useAsyncSource', () => {
   it('settles a sync source one microtask after mount, then on each keystroke', async () => {
     const { answer, events, getScreen, getFullOutput } = await render(
@@ -268,5 +289,51 @@ describe('useAsyncSource', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toBe(constant);
+  });
+
+  it('reports the value as pending until the fetch for the current deps settles', async () => {
+    const { answer, events, getScreen } = await render(
+      makePendingPrompt((term) => `v:${term ?? '∅'}`),
+      {},
+    );
+
+    await flush();
+    expect(getScreen()).toBe('v:∅|pending:false');
+
+    // The typed term starts a fetch whose settle is one microtask away: a
+    // keypress in the same input chunk reads the live handle, where the
+    // value on screen still answers the previous term.
+    events.type('a\r');
+    await expect(answer).resolves.toBe(true);
+  });
+
+  it('reports the value as settled once the batch of the current deps landed', async () => {
+    const { answer, events, getScreen } = await render(
+      makePendingPrompt((term) => `v:${term ?? '∅'}`),
+      {},
+    );
+
+    await flush();
+    events.type('a');
+    await flush();
+    expect(getScreen()).toBe('v:a|pending:false');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(false);
+  });
+
+  it('reports the value as pending while an async fetch is in flight', async () => {
+    const pending = Promise.withResolvers<string>();
+    const { answer, events } = await render(
+      makePendingPrompt((term) => (term === undefined ? 'initial' : pending.promise)),
+      {},
+    );
+
+    await flush();
+    events.type('a');
+    await flush();
+    // The previous batch stays displayed while the new fetch is in flight.
+    events.keypress('enter');
+    await expect(answer).resolves.toBe(true);
   });
 });
