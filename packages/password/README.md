@@ -134,7 +134,7 @@ const answer = await password({ message: 'Enter your name' });
 | ---------- | ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | message    | `string`                                                    | yes      | The question to ask                                                                                                                                                                                                     |
 | mask       | `boolean \| string`                                         | no       | Show a `*` mask over the input, use a custom mask character, or keep it transparent.                                                                                                                                    |
-| toggleMask | `boolean`                                                   | no       | Allow the user to reveal the typed value with a shortcut (`ctrl+t`, set by `theme.shortcuts.toggleMask`). Defaults to `true`; set to `false` to disable both the shortcut and its help line.                            |
+| toggleMask | `boolean`                                                   | no       | Deprecated: set `theme.shortcuts.toggleMask` to `null` instead. Defaults to `true`; `false` disables the reveal shortcut and its help line.                                                                             |
 | validate   | `string => boolean \| string \| Promise<boolean \| string>` | no       | On submit, validate the filtered answered content. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
 | theme      | [See Theming](#Theming)                                     | no       | Customize look of the prompt.                                                                                                                                                                                           |
 
@@ -168,7 +168,7 @@ type Theme = {
 
 ### `theme.shortcuts.toggleMask`
 
-The key that reveals or hides the typed value, `ctrl+t` by default. `null` disables it, like `toggleMask: false`. Use a chord rather than a plain letter, since the user types letters into the value.
+The key that reveals or hides the typed value, `ctrl+t` by default. `null` disables the shortcut and its help line. Use a chord rather than a plain letter, since the user types letters into the value.
 
 ```js
 await password({
