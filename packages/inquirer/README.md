@@ -116,8 +116,8 @@ inquirer
     // Use user feedback for... whatever!!
   })
   .catch((error) => {
-    if (error.isTtyError) {
-      // Prompt couldn't be rendered in the current environment
+    if (error.name === 'ExitPromptError') {
+      // User force closed the prompt, for example with ctrl+c
     } else {
       // Something else went wrong
     }
@@ -353,7 +353,15 @@ The `postfix` property is useful if you want to provide an extension.
 
 ### Use in Non-Interactive Environments
 
-`prompt()` requires that it is run in an interactive environment. (I.e. [One where `process.stdin.isTTY` is `true`](https://nodejs.org/docs/latest-v12.x/api/process.html#process_a_note_on_process_i_o)). If `prompt()` is invoked outside of such an environment, then `prompt()` will return a rejected promise with an error. For convenience, the error will have a `isTtyError` property to programmatically indicate the cause.
+`prompt()` doesn't check that it runs in an interactive environment (one where [`process.stdin.isTTY`](https://nodejs.org/api/tty.html#readstreamistty) is `true`). The built-in prompts also read answers from piped input. If that input ends without an answer, `prompt()` stays pending until the program exits, and only then rejects with an `ExitPromptError`. If your program can run without a terminal, check for one before calling `prompt()`:
+
+```js
+if (!process.stdin.isTTY) {
+  // Use flags or defaults instead of prompting
+}
+```
+
+Legacy class-based prompts can do this check for you. With `inquirer.createPromptModule({ skipTTYChecks: false })`, they reject with an error that has an `isTtyError` property.
 
 <a name="reactive"></a>
 
