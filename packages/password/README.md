@@ -158,7 +158,8 @@ type Theme = {
     keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
   shortcuts: {
-    toggleMask: KeySpec | string | null;
+    // A key like 'ctrl+t', or { name: 't', ctrl: true }
+    toggleMask: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
 };
 ```
@@ -167,7 +168,7 @@ type Theme = {
 
 ### `theme.shortcuts.toggleMask`
 
-The key that reveals or hides the typed value, `ctrl+t` by default. It is written as a string (`'ctrl+o'`) or as a `KeySpec` object (`{ name: 'o', ctrl: true }`), the type exported by `@inquirer/core`; see [Matching keypresses](https://github.com/SBoudrias/Inquirer.js/tree/main/packages/core#matching-keypresses) for the full syntax. `null` disables the shortcut and its help line, like `toggleMask: false`. The help line shows the configured key.
+The key that reveals or hides the typed value, `ctrl+t` by default. `null` disables it, like `toggleMask: false`. Use a chord rather than a plain letter, since the user types letters into the value.
 
 ```js
 await password({
@@ -176,16 +177,9 @@ await password({
 });
 ```
 
-Pick a chord rather than a plain letter: this prompt takes text input, so the user can't type a letter that toggles the mask. The prompt checks the key when it starts:
-
-- `ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h` and `ctrl+space` are rejected with a `ValidationError`: terminals send them as `tab`, Enter, Enter, `backspace` and a NUL byte, so they can never fire.
-- A shortcut on Enter is ignored, and left out of the help line: Enter submits the answer. `ctrl+enter` is free to use.
-
-Pressing the shortcut never changes the typed value, even when it is a key readline would otherwise type or edit with (a letter, `tab`, `ctrl+u`, `ctrl+w`).
-
 ### `theme.style.keysHelpTip`
 
-This function customizes the keyboard shortcut help displayed on the line below the prompt. It receives `[['ctrl+t', 'toggle visibility']]` while the value is hidden, with the key written the way `theme.shortcuts.toggleMask` takes it. Use it to change the formatting or localize the action, or return `undefined` to hide the help line entirely.
+This function customizes the keyboard shortcut help displayed on the line below the prompt. It receives `[['ctrl+t', 'toggle visibility']]` while the value is hidden. Use it to change the formatting or localize the action, or return `undefined` to hide the help line entirely.
 
 ```js
 theme: {

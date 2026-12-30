@@ -192,20 +192,11 @@ Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBI
 
 You can override the environment setting per prompt with `theme.keybindings`.
 
-With `vim`, `j` and `k` move through the list, in either case. If a shortcut uses one of those keys (`j`, `J`, `k` or `K`), vim navigation is turned off for that prompt, so the shortcut works and the arrow keys still move. A shortcut on `ctrl+k` leaves vim navigation on. Likewise with `emacs`: a shortcut on `ctrl+p` or `ctrl+n` (with or without shift) turns emacs navigation off for that prompt.
+With `vim`, a shortcut on `j` or `k` turns vim navigation off for that prompt, so the shortcut works and the arrow keys still move. The same goes for `emacs` and a shortcut on `ctrl+p` or `ctrl+n`.
 
 ## Shortcuts
 
-The `all` and `invert` actions have shortcut keys, `a` and `i` by default. Set them with the `shortcuts` option, or with `theme.shortcuts` to share them across prompts; `shortcuts` takes precedence. Set one to `null` to disable it.
-
-```ts
-type Shortcuts = {
-  all?: KeySpec | string | null; // default: 'a'
-  invert?: KeySpec | string | null; // default: 'i'
-};
-```
-
-A key is written as a string (`'a'`, `'ctrl+a'`, `'shift+tab'`) or as a `KeySpec` object (`{ name: 'a', ctrl: true }`), the type exported by `@inquirer/core`. See [Matching keypresses](https://github.com/SBoudrias/Inquirer.js/tree/main/packages/core#matching-keypresses) for the full syntax.
+The `all` and `invert` actions have shortcut keys, `a` and `i` by default. Change them with the `shortcuts` option, or with `theme.shortcuts` to share them across prompts (`shortcuts` takes precedence). Set one to `null` to disable it.
 
 ```ts
 await checkbox({
@@ -213,35 +204,9 @@ await checkbox({
   choices,
   shortcuts: { all: 'ctrl+a', invert: null },
 });
-await checkbox({
-  message: 'Select',
-  choices,
-  theme: { shortcuts: { invert: 'ctrl+t' } },
-});
 ```
 
-| String             | Matches                  | Notes                             |
-| ------------------ | ------------------------ | --------------------------------- |
-| `a`                | `a`, `A`                 | never `ctrl+a`                    |
-| `A`                | `A`                      | only the capital                  |
-| `ctrl+a`           | `ctrl+a`, `ctrl+shift+a` | `control+a` works too             |
-| `shift+tab`        | `shift+tab`              | modifiers combine: `ctrl+shift+a` |
-| `enter`, `⏎`       | Enter                    |                                   |
-| `space`, `up`, `↑` | that key                 | the arrows also take a glyph      |
-
-The help line shows the configured keys. With `shortcuts: { all: 'ctrl+a' }`:
-
-```
-↑↓ navigate • space select • ctrl+a all • i invert • ⏎ submit
-```
-
-The prompt checks the shortcuts when it starts:
-
-- `ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h` and `ctrl+space` are rejected with a `ValidationError`: terminals send them as `tab`, Enter, Enter, `backspace` and a NUL byte, so they can never fire.
-- Two shortcuts that fire on the same keypress are rejected with a `ValidationError` naming both actions. That covers the same key twice, and overlapping keys like `a` and `A` (`a` also matches the capital).
-- A shortcut on one of the prompt's own keys (`space`, Enter, the arrows) is ignored, and left out of the help line: the prompt's own action runs instead. With ctrl held they are free, so a shortcut on `ctrl+enter` or `ctrl+up` works.
-
-Shortcuts on readline's line-editing chords (`ctrl+a`, `ctrl+e`, `ctrl+k`, `ctrl+u`, `ctrl+w`, `ctrl+b`, `ctrl+f`, `ctrl+d`, `ctrl+y`, `ctrl+l`) work as expected: the prompt discards what readline does with them.
+Write a key the way the help line shows it: `'a'`, `'A'`, `'ctrl+a'`, `'shift+tab'`. Two shortcuts can't share a key.
 
 ## Theming
 
@@ -279,8 +244,9 @@ type Theme = {
   };
   i18n: { disabledError: string };
   shortcuts: {
-    all: KeySpec | string | null;
-    invert: KeySpec | string | null;
+    // A key like 'ctrl+a', or { name: 'a', ctrl: true }
+    all: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+    invert: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
   keybindings: readonly ('emacs' | 'vim')[];
 };
@@ -288,19 +254,11 @@ type Theme = {
 
 ### `theme.shortcuts`
 
-The keys of the `all` and `invert` shortcuts, as strings or `KeySpec` objects. `null` disables one. The `shortcuts` option overrides these for a single prompt. See [Shortcuts](#Shortcuts) for the key syntax and the checks the prompt runs.
-
-```js
-await checkbox({
-  message: 'Select',
-  choices,
-  theme: { shortcuts: { all: 'ctrl+a', invert: null } },
-});
-```
+The keys of the `all` and `invert` shortcuts; `null` disables one. See [Shortcuts](#Shortcuts).
 
 ### `theme.style.keysHelpTip`
 
-This function allows you to customize the keyboard shortcuts help tip displayed below the prompt. It receives an array of key-action pairs and should return a formatted string. You can also hook here to localize the labels to different languages. Each key is written the way `shortcuts` and `theme.shortcuts` take it (`'ctrl+a'`, `'⏎'`).
+This function allows you to customize the keyboard shortcuts help tip displayed below the prompt. It receives an array of key-action pairs and should return a formatted string. You can also hook here to localize the labels to different languages.
 
 It can also returns `undefined` to hide the help tip entirely.
 
