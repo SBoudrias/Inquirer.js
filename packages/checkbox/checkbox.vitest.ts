@@ -1386,6 +1386,46 @@ describe('checkbox prompt', () => {
   });
 
   describe('shortcuts', () => {
+    it('ignores Ctrl+A and keeps the select-all shortcut working', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Pick',
+        choices: ['One', 'Two'],
+      });
+
+      const initialScreen = getScreen();
+      events.keypress({ name: 'a', ctrl: true });
+      const screenAfterCtrlA = getScreen();
+
+      events.keypress('a');
+      const screenAfterA = getScreen();
+      events.keypress('A');
+      events.keypress('enter');
+
+      const selection = await answer;
+      expect(screenAfterCtrlA).toBe(initialScreen);
+      expect(selection).toEqual([]);
+      expect(screenAfterA).toContain('❯◉ One\n ◉ Two');
+    });
+
+    it('ignores Ctrl+E and keeps the custom invert shortcut working', async () => {
+      const { answer, events, getScreen } = await render(checkbox, {
+        message: 'Pick',
+        choices: [{ value: 'One', checked: true }, 'Two'],
+        shortcuts: { invert: 'e' },
+      });
+
+      const initialScreen = getScreen();
+      events.keypress({ name: 'e', ctrl: true });
+      const screenAfterCtrlE = getScreen();
+
+      events.keypress('e');
+      events.keypress('enter');
+
+      const selection = await answer;
+      expect(screenAfterCtrlE).toBe(initialScreen);
+      expect(selection).toEqual(['Two']);
+    });
+
     it('allow select all with customized key', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select a number',

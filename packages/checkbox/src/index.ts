@@ -217,13 +217,13 @@ export default createPrompt(
           setError(undefined);
           toggle(active);
         }
-      } else if (key.name === shortcuts.all) {
+      } else if (!key.ctrl && key.name === shortcuts.all) {
         const selectAll = choices.some(
           (choice) => choice.isSelectable() && !choice.checked,
         );
         setError(undefined);
         choices.forEach(check(selectAll));
-      } else if (key.name === shortcuts.invert) {
+      } else if (!key.ctrl && key.name === shortcuts.invert) {
         setError(undefined);
         choices.forEach(toggle);
       } else if (isNumberKey(key)) {
