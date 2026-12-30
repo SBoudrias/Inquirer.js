@@ -192,21 +192,15 @@ Here's each property:
 
 ## Keybindings
 
-Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally.
+Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation modes globally, or override them per prompt with `theme.keybindings`.
 
-When Vim keybindings are enabled, the prompt disables type-to-search so navigation keys are not interpreted as search input. You can override the environment setting per prompt with `theme.keybindings`.
-
-The prompt responds to these keys:
-
-| Key         | Action                                        |
-| ----------- | --------------------------------------------- |
-| `↑` / `↓`   | move through the list                         |
-| `⏎`         | select the active choice                      |
-| a number    | move to the choice at that position, from `1` |
-| typed text  | move to the first choice whose name matches   |
-| `backspace` | clear the search                              |
-
-With [`vim` keybindings](#keybindings) enabled, `k` and `j` also move up and down; with [`emacs` keybindings](#keybindings), `ctrl+p` and `ctrl+n` do.
+| Key         | Action                                                                     |
+| ----------- | -------------------------------------------------------------------------- |
+| `↑` / `↓`   | move through the list (`k`/`j` with `vim`, `ctrl+p`/`ctrl+n` with `emacs`) |
+| `⏎`         | select the active choice                                                   |
+| a number    | move to the choice at that position, from `1`                              |
+| typed text  | move to the first choice whose name matches (disabled with `vim`)          |
+| `backspace` | clear the search                                                           |
 
 ## Theming
 

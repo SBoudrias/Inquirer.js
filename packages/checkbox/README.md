@@ -188,11 +188,9 @@ Also note the `choices` array can contain `Separator`s to help organize long lis
 
 ## Keybindings
 
-Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally.
+Set `INQUIRER_KEYBINDINGS=vim` (`k`/`j`), `INQUIRER_KEYBINDINGS=emacs` (`ctrl+p`/`ctrl+n`), or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation modes globally, or override them per prompt with `theme.keybindings`.
 
-You can override the environment setting per prompt with `theme.keybindings`.
-
-With [`vim` keybindings](#keybindings) enabled, a shortcut on `j` or `k` turns vim navigation off for that prompt, so the shortcut works and the arrow keys still move. The same goes for [`emacs` keybindings](#keybindings) and a shortcut on `ctrl+p` or `ctrl+n`.
+A shortcut on `j` or `k` turns `vim` navigation off for that prompt, and one on `ctrl+p` or `ctrl+n` turns `emacs` navigation off, so the shortcut works while the arrow keys still move.
 
 ## Shortcuts
 
