@@ -4,6 +4,8 @@ import {
   useState,
   useKeypress,
   usePrefix,
+  isDownKey,
+  isUpKey,
   matchKeypress,
   Separator,
   makeTheme,
@@ -196,16 +198,6 @@ export default createPrompt(
     }, [choices]);
 
     useKeypress((key, rl) => {
-      // `theme.keybindings` adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
-      const up =
-        matchKeypress(key, 'up') ||
-        (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
-        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
-      const down =
-        matchKeypress(key, 'down') ||
-        (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
-        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
-
       if (matchKeypress(key, 'enter')) {
         const [selectedChoice] = getSelectedChoice(value, choices);
 
@@ -226,7 +218,7 @@ export default createPrompt(
           rl.write(value);
           setError(`"${styleText('red', value)}" isn't an available option`);
         }
-      } else if (up || down) {
+      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         setError(undefined);
 
         // Look the new key up first: readline's line is only rewritten when
@@ -237,16 +229,16 @@ export default createPrompt(
         let nextKey;
         const [selectedChoice, active] = getSelectedChoice(value, choices);
         if (!selectedChoice) {
-          const firstChoice = down
+          const firstChoice = isDownKey(key, keybindings)
             ? choices.find(isNavigableChoice)!
             : choices.findLast(isNavigableChoice)!;
           nextKey = stripVTControlCharacters(firstChoice.key);
         } else if (
           loop ||
-          (up && active !== bounds.first) ||
-          (down && active !== bounds.last)
+          (isUpKey(key, keybindings) && active !== bounds.first) ||
+          (isDownKey(key, keybindings) && active !== bounds.last)
         ) {
-          const offset = up ? -1 : 1;
+          const offset = isUpKey(key, keybindings) ? -1 : 1;
           let next = active;
           let nextChoice: NormalizedChoice<Value> | Separator | undefined;
           do {

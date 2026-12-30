@@ -1,6 +1,3 @@
-// The named-key helpers are deprecated in favour of `matchKeypress` and stay
-// exported, deprecated, for existing code.
-/* oxlint-disable typescript/no-deprecated */
 export {
   isUpKey,
   isDownKey,

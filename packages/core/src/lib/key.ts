@@ -247,7 +247,7 @@ export function formatKey(
 }
 
 // ---------------------------------------------------------------------------
-// The named-key helpers (deprecated: use `matchKeypress`)
+// The named-key helpers
 // ---------------------------------------------------------------------------
 
 // Each helper reads a spec with `ctrl` left strict: holding ctrl changes the
@@ -261,8 +261,8 @@ const enterSpec: KeySpec = { name: 'enter' };
 const numberSpecs: KeySpec[] = '1234567890'.split('').map((name) => ({ name }));
 
 /**
- * @deprecated Use `matchKeypress(key, 'up')` — with `theme.keybindings`, add
- * vim's `'k'` and emacs' `'ctrl+p'`.
+ * Whether the key moves up: the up arrow, plus vim's `k` and emacs' `ctrl+p`
+ * when `keybindings` holds them.
  */
 export const isUpKey = (
   key: KeypressEvent,
@@ -275,8 +275,8 @@ export const isUpKey = (
   (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
 
 /**
- * @deprecated Use `matchKeypress(key, 'down')` — with `theme.keybindings`, add
- * vim's `'j'` and emacs' `'ctrl+n'`.
+ * Whether the key moves down: the down arrow, plus vim's `j` and emacs'
+ * `ctrl+n` when `keybindings` holds them.
  */
 export const isDownKey = (
   key: KeypressEvent,
@@ -286,22 +286,22 @@ export const isDownKey = (
   (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
   (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
 
-/** @deprecated Use `matchKeypress(key, 'space')`. */
+/** Whether the key is `space`. */
 export const isSpaceKey = (key: KeypressEvent): boolean => matchKeypress(key, spaceSpec);
 
-/** @deprecated Use `matchKeypress(key, 'backspace')`. */
+/** Whether the key is `backspace`. */
 export const isBackspaceKey = (key: KeypressEvent): boolean =>
   matchKeypress(key, backspaceSpec);
 
-/** @deprecated Use `matchKeypress(key, 'tab')`. */
+/** Whether the key is `tab` (with or without shift). */
 export const isTabKey = (key: KeypressEvent): boolean => matchKeypress(key, tabSpec);
 
-/** @deprecated Use `matchKeypress(key, '1')` and its digits. */
+/** Whether the key is a digit: `0` to `9`. */
 export const isNumberKey = (key: KeypressEvent): boolean =>
   numberSpecs.some((spec) => matchKeypress(key, spec));
 
-/** @deprecated Use `matchKeypress(key, 'enter')`. */
+/** Whether the key submits: `enter`, which readline also reports as `return`. */
 export const isEnterKey = (key: KeypressEvent): boolean => matchKeypress(key, enterSpec);
 
-/** @deprecated Read `key.shift` directly. */
+/** Whether shift was held with the key. */
 export const isShiftKey = (key: KeypressEvent): boolean => key.shift;

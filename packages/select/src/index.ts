@@ -7,6 +7,9 @@ import {
   useRef,
   useEffect,
   matchKeypress,
+  isNumberKey,
+  isUpKey,
+  isDownKey,
   Separator,
   ValidationError,
   makeTheme,
@@ -23,8 +26,6 @@ import figures from '@inquirer/figures';
 // start to finish, so JS-numeric forms like `2e1` or `0x2` don't jump the
 // cursor to a bogus index.
 const numberLineRegex = /^\d+$/;
-
-const numberKeys = '1234567890'.split('');
 
 type SelectTheme = {
   icon: { cursor: string };
@@ -114,16 +115,6 @@ export default createPrompt(
         setError(undefined);
       }
 
-      // `theme.keybindings` adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
-      const up =
-        matchKeypress(key, 'up') ||
-        (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
-        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
-      const down =
-        matchKeypress(key, 'down') ||
-        (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
-        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
-
       if (matchKeypress(key, 'enter')) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
@@ -131,15 +122,15 @@ export default createPrompt(
           setStatus('done');
           done(active.value);
         }
-      } else if (up || down) {
+      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         rl.clearLine(0);
-        if (up) {
+        if (isUpKey(key, keybindings)) {
           active.prev().setActive();
         } else {
           active.next().setActive();
         }
       } else if (
-        numberKeys.some((digit) => matchKeypress(key, digit)) &&
+        isNumberKey(key) &&
         numberLineRegex.test(rl.line) &&
         // Only a 1-based index selects a choice: past the last index (e.g.
         // "2025" in a list of years) or below the first ("0"), search the

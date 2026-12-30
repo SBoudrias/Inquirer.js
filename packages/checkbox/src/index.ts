@@ -7,6 +7,9 @@ import {
   makeTheme,
   formatKey,
   matchKeypress,
+  isNumberKey,
+  isUpKey,
+  isDownKey,
   ValidationError,
   Separator,
 } from '@inquirer/core';
@@ -78,7 +81,6 @@ const shortcutActions: ReadonlyArray<CheckboxShortcutAction> = ['all', 'invert']
 // The keys the prompt reads itself: a shortcut landing on one of them is
 // dropped — the built-in wins — so the help line never advertises a dead key.
 const ownKeys = ['up', 'down', 'space', 'enter'];
-const numberKeys = '1234567890'.split('');
 
 function shadowsOwnKey(spec: ShortcutKey): boolean {
   return ownKeys.some((own) => collides(own, spec));
@@ -292,16 +294,6 @@ export default createPrompt(
 
       if (status !== 'idle') return;
 
-      // `theme.keybindings` adds vim's k/j and emacs' ctrl+p/ctrl+n to the arrows.
-      const up =
-        matchKeypress(key, 'up') ||
-        (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
-        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
-      const down =
-        matchKeypress(key, 'down') ||
-        (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
-        (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
-
       if (matchKeypress(key, 'enter')) {
         setStatus('loading');
         const selection = choices
@@ -318,11 +310,11 @@ export default createPrompt(
         } else {
           setError(isValid || 'You must select a valid value');
         }
-      } else if (up || down) {
+      } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         if (errorMsg) {
           setError(undefined);
         }
-        if (up) {
+        if (isUpKey(key, keybindings)) {
           active.prev().setActive();
         } else {
           active.next().setActive();
@@ -343,7 +335,7 @@ export default createPrompt(
       } else if (matchKeypress(key, shortcuts.invert?.spec)) {
         setError(undefined);
         choices.forEach(toggle);
-      } else if (numberKeys.some((digit) => matchKeypress(key, digit))) {
+      } else if (isNumberKey(key)) {
         const selectedItem = choices[Number(key.name) - 1];
         if (selectedItem) {
           if (!selectedItem.isSelectable()) {
