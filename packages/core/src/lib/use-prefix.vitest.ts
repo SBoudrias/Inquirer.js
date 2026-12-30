@@ -4,6 +4,7 @@ import {
   createPrompt,
   isEnterKey,
   makeTheme,
+  useEffect,
   useKeypress,
   usePrefix,
   useState,
@@ -133,6 +134,60 @@ describe('usePrefix()', () => {
 
       events.keypress('enter');
       await expect(answer).resolves.toBe('a');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('does not re-render on every tick for a one-frame spinner', async () => {
+    vi.useFakeTimers();
+    try {
+      let renders = 0;
+      const prompt = createPrompt<string, { message: string }>((config, done) => {
+        renders += 1;
+        const prefix = usePrefix({
+          status: 'loading',
+          theme: makeTheme({ spinner: { frames: ['*'], interval: 20 } }),
+        });
+        useKeypress((key) => {
+          if (isEnterKey(key)) done(prefix);
+        });
+        return `${prefix} ${config.message}`;
+      });
+
+      const { answer, events, getScreen } = await render(prompt, { message: 'Loading' });
+      vi.advanceTimersByTime(300);
+      expect(getScreen()).toBe('* Loading');
+
+      const shown = renders;
+      vi.advanceTimersByTime(400);
+      expect(renders).toBe(shown);
+
+      events.keypress('enter');
+      await answer;
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('stops its clock when a tick settles the prompt', async () => {
+    vi.useFakeTimers();
+    try {
+      const prompt = createPrompt<string, { message: string }>((config, done) => {
+        const prefix = usePrefix({
+          status: 'loading',
+          theme: makeTheme({ spinner: { frames: ['a', 'b'], interval: 40 } }),
+        });
+        useEffect(() => {
+          if (prefix === 'a') done(prefix);
+        }, [prefix]);
+        return `${prefix} ${config.message}`;
+      });
+
+      const { answer } = await render(prompt, { message: 'Loading' });
+      vi.advanceTimersByTime(300);
+      await expect(answer).resolves.toBe('a');
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }

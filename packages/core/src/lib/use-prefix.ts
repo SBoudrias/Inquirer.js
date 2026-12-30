@@ -30,21 +30,31 @@ export function usePrefix({
       return;
     }
 
+    // A tick renders synchronously, so it can settle the prompt or end
+    // `loading` before the chain arms its next timer.
+    let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    let count = 0;
+    let count = -1;
     const next = () => {
       timer = setTimeout(() => {
-        setTick(count++);
-        next();
+        const latest = spinnerRef.current;
+        if (latest.frames.length > 0) {
+          count = (count + 1) % latest.frames.length;
+          setTick(count);
+        }
+        if (active) next();
       }, spinnerRef.current.interval);
     };
     // Delay displaying the spinner by 300ms, to avoid flickering.
     timer = setTimeout(() => {
       setTick(0);
-      next();
+      if (active) next();
     }, 300);
 
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [status]);
 
   const { frames } = spinner;
