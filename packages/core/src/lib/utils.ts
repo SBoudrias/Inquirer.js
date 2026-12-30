@@ -9,42 +9,55 @@ import { hardWrapAnsi } from './hard-wrap.ts';
 import { readline } from './hook-engine.ts';
 
 /**
+ * Code unit ranges that are already NFC and paint as one column: printable
+ * Latin-1 but the soft hyphen (U+00AD, which terminals leave unpainted), the
+ * arrows, box drawing and block elements, and the Braille patterns the spinner
+ * frames run on. Printable ASCII has its own comparison in `isSingleWidthNfc`:
+ * it is what almost every line is made of.
+ */
+const SINGLE_WIDTH_RANGES: ReadonlyArray<readonly [number, number]> = [
+  [0xa0, 0xac],
+  [0xae, 0xff],
+  [0x2190, 0x2193],
+  [0x2500, 0x259f],
+  [0x2800, 0x28ff],
+];
+
+/**
+ * The single-width code units that no range above covers: the dashes and
+ * bullets of a page, the return symbol, the geometric check and cursor glyphs,
+ * and the filled and hollow circles.
+ */
+const SINGLE_WIDTH_POINTS = new Set([
+  0x2013, 0x2014, 0x2022, 0x2026, 0x203a, 0x23ce, 0x25c9, 0x25ce, 0x25cf, 0x25ef, 0x2714,
+  0x2716, 0x276f,
+]);
+
+/**
  * Checks whether every UTF-16 code unit in `str` is a single-column,
  * already-NFC, non-combining, non-emoji-presentation character.
  *
- * Covers printable ASCII, printable Latin-1 (excluding soft hyphen), and the
- * single-width UI symbol ranges used across prompts (bullets, arrows, return
- * symbol, box drawing, block elements, geometric check/cursor glyphs, and
- * Braille spinner frames). Any other code unit—including combining marks,
- * variation selectors (VS16), surrogates, CJK/wide glyphs, or control
- * characters—returns `false` and falls back to `normalize()` + `stringWidth()`.
+ * Printable ASCII is settled by range alone, with no lookup and no call: it is
+ * what almost every line is made of. The rest has to be one of the single-width
+ * UI symbols in `SINGLE_WIDTH_RANGES` or `SINGLE_WIDTH_POINTS`. Any other code
+ * unit—including combining marks, variation selectors (VS16), surrogates,
+ * CJK/wide glyphs, or control characters—returns `false` and falls back to
+ * `normalize()` + `stringWidth()`.
  */
 function isSingleWidthNfc(str: string): boolean {
   for (let i = 0; i < str.length; i++) {
     const code = str.charCodeAt(i);
     if (code >= 0x20 && code <= 0x7e) continue;
-    if (
-      (code >= 0xa0 && code <= 0xff && code !== 0xad) ||
-      (code >= 0x2500 && code <= 0x259f) ||
-      (code >= 0x2800 && code <= 0x28ff) ||
-      (code >= 0x2190 && code <= 0x2193) ||
-      code === 0x2022 ||
-      code === 0x2026 ||
-      code === 0x2013 ||
-      code === 0x2014 ||
-      code === 0x203a ||
-      code === 0x23ce ||
-      code === 0x25c9 ||
-      code === 0x25ce ||
-      code === 0x25cf ||
-      code === 0x25ef ||
-      code === 0x276f ||
-      code === 0x2714 ||
-      code === 0x2716
-    ) {
-      continue;
+    if (SINGLE_WIDTH_POINTS.has(code)) continue;
+
+    let singleWidth = false;
+    for (const range of SINGLE_WIDTH_RANGES) {
+      if (code >= range[0] && code <= range[1]) {
+        singleWidth = true;
+        break;
+      }
     }
-    return false;
+    if (!singleWidth) return false;
   }
   return true;
 }

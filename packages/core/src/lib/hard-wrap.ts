@@ -122,26 +122,45 @@ function escapeEffect(raw: string): EscapeEffect | undefined {
 }
 
 /**
+ * The SGR attributes that close with a code of their own, as the range of
+ * attribute codes that share it. A range of one is a single attribute.
+ */
+const SGR_CLOSE_GROUPS: ReadonlyArray<readonly [number, number, number]> = [
+  [1, 2, 22], // bold, dim
+  [3, 3, 23], // italic
+  [20, 20, 23], // fraktur
+  [4, 4, 24], // underline
+  [21, 21, 24], // double underline
+  [5, 6, 25], // slow and rapid blink
+  [7, 7, 27], // inverse
+  [8, 8, 28], // reveal
+  [9, 9, 29], // crossed-out
+  [10, 19, 10], // the other fonts
+  [30, 38, 39], // foreground
+  [40, 48, 49], // background
+  [90, 97, 39], // bright foreground
+  [100, 107, 49], // bright background
+  [51, 52, 54], // framed, encircled
+  [53, 53, 55], // overlined
+  [58, 58, 59], // underline color
+  [73, 74, 75], // superscript, subscript
+];
+
+/** `code` to the close code of its group, for every attribute `SGR_CLOSE_GROUPS` holds. */
+const SGR_CLOSE_BY_ATTRIBUTE = new Map<number, number>();
+for (const [from, to, close] of SGR_CLOSE_GROUPS) {
+  for (let code = from; code <= to; code++) {
+    SGR_CLOSE_BY_ATTRIBUTE.set(code, close);
+  }
+}
+
+/**
  * The SGR code that closes what `code` opens, when the attribute has one of its
  * own: a foreground color (`31`) is closed by `39`, underline (`4`) by `24`.
  * Attributes without one of their own (the rarely used ones) are left alone.
  */
 function sgrCloseCode(code: number): number | undefined {
-  if (code === 1 || code === 2) return 22;
-  if (code === 3 || code === 20) return 23;
-  if (code === 4 || code === 21) return 24;
-  if (code === 5 || code === 6) return 25;
-  if (code === 7) return 27;
-  if (code === 8) return 28;
-  if (code === 9) return 29;
-  if (code >= 10 && code <= 19) return 10;
-  if ((code >= 30 && code <= 38) || (code >= 90 && code <= 97)) return 39;
-  if ((code >= 40 && code <= 48) || (code >= 100 && code <= 107)) return 49;
-  if (code === 51 || code === 52) return 54;
-  if (code === 53) return 55;
-  if (code === 58) return 59;
-  if (code === 73 || code === 74) return 75;
-  return undefined;
+  return SGR_CLOSE_BY_ATTRIBUTE.get(code);
 }
 
 /** The SGR codes that close attributes rather than open one. */
