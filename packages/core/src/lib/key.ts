@@ -287,7 +287,7 @@ export const isSpaceKey = (key: KeypressEvent): boolean => matchKeypress(key, sp
 export const isBackspaceKey = (key: KeypressEvent): boolean =>
   matchKeypress(key, backspaceSpec);
 
-/** Whether the key is `tab` (with or without shift). */
+/** Whether the key is `tab`. */
 export const isTabKey = (key: KeypressEvent): boolean => matchKeypress(key, tabSpec);
 
 /** Whether the key is a digit: `0` to `9`. */

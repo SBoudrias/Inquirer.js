@@ -36,13 +36,10 @@ const passwordTheme: PasswordTheme = {
   shortcuts: { toggleMask: 'ctrl+t' },
 };
 
-// Submit is matched before any shortcut, so a chord on Enter would never fire:
-// it is dropped with its help line. Enter's spec leaves shift unchecked, so
-// check both shifts.
+// Submit is matched before any shortcut, so a chord on the Enter key it
+// matches would never fire: it is dropped with its help line.
 function shadowsEnter(spec: ShortcutKey): boolean {
-  return [false, true].some((shift) =>
-    matchKeypress({ name: 'enter', ctrl: false, shift }, spec),
-  );
+  return matchKeypress({ name: 'enter', ctrl: false, shift: false }, spec);
 }
 
 type PasswordConfig = {

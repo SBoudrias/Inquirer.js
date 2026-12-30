@@ -295,6 +295,31 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
+  it('keeps a toggle chord on shift+enter, which does not submit', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: 'shift+enter' } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password ****
+      shift+⏎ toggle visibility"
+    `);
+
+    // Enter is matched unshifted only, so the chord reveals instead of
+    // submitting.
+    events.keypress({ name: 'enter', shift: true });
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password John
+      shift+⏎ toggle visibility"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
   it.each([
     { chord: 'r', label: 'a printable letter', press: 'r' as const },
     { chord: 'tab', label: 'tab', press: 'tab' as const },
