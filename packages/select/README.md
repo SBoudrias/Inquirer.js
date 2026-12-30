@@ -206,7 +206,7 @@ The prompt responds to these keys:
 | typed text  | move to the first choice whose name matches   |
 | `backspace` | clear the search                              |
 
-With `vim`, `k` and `j` also move up and down; with `emacs`, `ctrl+p` and `ctrl+n` do.
+With [`vim` keybindings](#keybindings) enabled, `k` and `j` also move up and down; with [`emacs` keybindings](#keybindings), `ctrl+p` and `ctrl+n` do.
 
 ## Theming
 

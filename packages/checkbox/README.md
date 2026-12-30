@@ -192,7 +192,7 @@ Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBI
 
 You can override the environment setting per prompt with `theme.keybindings`.
 
-With `vim`, a shortcut on `j` or `k` turns vim navigation off for that prompt, so the shortcut works and the arrow keys still move. The same goes for `emacs` and a shortcut on `ctrl+p` or `ctrl+n`.
+With [`vim` keybindings](#keybindings) enabled, a shortcut on `j` or `k` turns vim navigation off for that prompt, so the shortcut works and the arrow keys still move. The same goes for [`emacs` keybindings](#keybindings) and a shortcut on `ctrl+p` or `ctrl+n`.
 
 ## Shortcuts
 
