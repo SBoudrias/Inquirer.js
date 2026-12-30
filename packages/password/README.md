@@ -179,7 +179,7 @@ await password({
 Pick a chord rather than a plain letter: this prompt takes text input, so the user can't type a letter that toggles the mask. The prompt checks the key when it starts:
 
 - `ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h` and `ctrl+space` are rejected with a `ValidationError`: terminals send them as `tab`, Enter, Enter, `backspace` and a NUL byte, so they can never fire.
-- A key on Enter is ignored, and left out of the help line: Enter submits the answer.
+- A shortcut on Enter is ignored, and left out of the help line: Enter submits the answer. `ctrl+enter` is free to use.
 
 Pressing the shortcut never changes the typed value, even when it is a key readline would otherwise type or edit with (a letter, `tab`, `ctrl+u`, `ctrl+w`).
 

@@ -192,7 +192,7 @@ Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBI
 
 You can override the environment setting per prompt with `theme.keybindings`.
 
-With `vim`, `j` and `k` move through the list, whatever ctrl or shift is held. If a shortcut uses any of those keys (`j`, `K`, `ctrl+k`), vim navigation is turned off for that prompt, so the shortcut works and the arrow keys still move. Likewise with `emacs`: a shortcut on `ctrl+p` or `ctrl+n` (with or without shift) turns emacs navigation off for that prompt.
+With `vim`, `j` and `k` move through the list, in either case. If a shortcut uses one of those keys (`j`, `J`, `k` or `K`), vim navigation is turned off for that prompt, so the shortcut works and the arrow keys still move. A shortcut on `ctrl+j` or `ctrl+k` leaves vim navigation on. Likewise with `emacs`: a shortcut on `ctrl+p` or `ctrl+n` (with or without shift) turns emacs navigation off for that prompt.
 
 ## Shortcuts
 
@@ -239,7 +239,7 @@ The prompt checks the shortcuts when it starts:
 
 - `ctrl+i`, `ctrl+j`, `ctrl+m`, `ctrl+h` and `ctrl+space` are rejected with a `ValidationError`: terminals send them as `tab`, Enter, Enter, `backspace` and a NUL byte, so they can never fire.
 - Two shortcuts that fire on the same keypress are rejected with a `ValidationError` naming both actions. That covers the same key twice, and overlapping keys like `a` and `A` (`a` also matches the capital).
-- A shortcut on one of the prompt's own keys (`space`, Enter, the arrows) is ignored, and left out of the help line: the prompt's own action runs instead.
+- A shortcut on one of the prompt's own keys (`space`, Enter, the arrows) is ignored, and left out of the help line: the prompt's own action runs instead. With ctrl held they are free, so a shortcut on `ctrl+enter` or `ctrl+up` works.
 
 Shortcuts on readline's line-editing chords (`ctrl+a`, `ctrl+e`, `ctrl+k`, `ctrl+u`, `ctrl+w`, `ctrl+b`, `ctrl+f`, `ctrl+d`, `ctrl+y`, `ctrl+l`) work as expected: the prompt discards what readline does with them.
 

@@ -593,7 +593,7 @@ export default createPrompt<boolean, ToggleConfig>((config, done) => {
   const [value, setValue] = useState(false);
 
   useKeypress((key) => {
-    if (matchKeypress(key, { name: 'enter', ctrl: 'any' })) {
+    if (matchKeypress(key, 'enter')) {
       done(value);
     } else if (matchKeypress(key, toggleKey)) {
       setValue(!value);
@@ -633,18 +633,18 @@ if (matchKeypress(key, upKeys)) {
 
 These helpers are deprecated in favour of [`matchKeypress()`](#matching-keypresses), and remain exported so existing prompts keep working. Each takes the keypress event and returns a boolean. The table lists the `matchKeypress()` call each one is equivalent to.
 
-| Helper                         | Matches                                                           | Equivalent `matchKeypress()` spec                                         |
-| ------------------------------ | ----------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `isEnterKey(key)`              | Enter, with or without modifiers                                  | `{ name: 'enter', ctrl: 'any' }`                                          |
-| `isBackspaceKey(key)`          | Backspace, with or without modifiers                              | `{ name: 'backspace', ctrl: 'any' }`                                      |
-| `isSpaceKey(key)`              | Space, with or without modifiers                                  | `{ name: 'space', ctrl: 'any' }`                                          |
-| `isTabKey(key)`                | Tab, including `shift+tab`                                        | `{ name: 'tab', ctrl: 'any' }`                                            |
-| `isNumberKey(key)`             | one of `0`–`9`                                                    | `{ name: '0', ctrl: 'any' }` … `{ name: '9', ctrl: 'any' }`               |
-| `isUpKey(key, keybindings?)`   | the up arrow, plus `k` with `'vim'` and `ctrl+p` with `'emacs'`   | `{ name: 'up', ctrl: 'any' }`, `{ name: 'k', ctrl: 'any' }`, `'ctrl+p'`   |
-| `isDownKey(key, keybindings?)` | the down arrow, plus `j` with `'vim'` and `ctrl+n` with `'emacs'` | `{ name: 'down', ctrl: 'any' }`, `{ name: 'j', ctrl: 'any' }`, `'ctrl+n'` |
-| `isShiftKey(key)`              | any key pressed with shift                                        | none: read `key.shift`                                                    |
+| Helper                         | Matches                                                           | Equivalent `matchKeypress()` spec |
+| ------------------------------ | ----------------------------------------------------------------- | --------------------------------- |
+| `isEnterKey(key)`              | Enter                                                             | `'enter'`                         |
+| `isBackspaceKey(key)`          | Backspace                                                         | `'backspace'`                     |
+| `isSpaceKey(key)`              | Space                                                             | `'space'`                         |
+| `isTabKey(key)`                | Tab, including `shift+tab`                                        | `'tab'`                           |
+| `isNumberKey(key)`             | one of `0`–`9`                                                    | `['1', '2', …, '9', '0']`         |
+| `isUpKey(key, keybindings?)`   | the up arrow, plus `k` with `'vim'` and `ctrl+p` with `'emacs'`   | `['up', 'k', 'ctrl+p']`           |
+| `isDownKey(key, keybindings?)` | the down arrow, plus `j` with `'vim'` and `ctrl+n` with `'emacs'` | `['down', 'j', 'ctrl+n']`         |
+| `isShiftKey(key)`              | any key pressed with shift                                        | none: read `key.shift`            |
 
-`isUpKey()` and `isDownKey()` only match the arrows unless you pass `theme.keybindings` as their second argument.
+Like the specs they stand for, the helpers check ctrl strictly and leave shift unchecked: `isTabKey()` matches `shift+tab` but not `ctrl+tab`, and `isUpKey()` with `'vim'` matches `k` and `K` but not `ctrl+k`. `isUpKey()` and `isDownKey()` only match the arrows unless you pass `theme.keybindings` as their second argument.
 
 ## Theming
 
