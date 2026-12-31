@@ -129,6 +129,12 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
     } else if (matchKeypress(key, theme.shortcuts.toggleMask)) {
       // readline has already applied the key to its line (a letter, a tab,
       // ctrl+u's wipe): put the line back so the key doesn't reach the value.
+      if (rl.line.length === value.length + 1) {
+        // A typed character: remove just it, so the cursor stays in place.
+        rl.write('', { name: 'backspace' });
+      }
+      // Anything else (ctrl+y's yank, ctrl+u's wipe) puts the whole line back,
+      // which moves the cursor to the end.
       if (rl.line !== value) {
         rl.clearLine(0);
         rl.write(value);
