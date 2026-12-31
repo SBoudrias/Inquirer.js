@@ -43,14 +43,7 @@ type CheckboxTheme = {
   };
   i18n: { disabledError: string };
   /** The keys of the `all` and `invert` shortcuts; `null` turns one off. */
-  shortcuts: Record<'all' | 'invert', ShortcutKey | null>;
-};
-
-// The deprecated `config.shortcuts` also takes a key as a string (`'ctrl+a'`),
-// which `makeTheme` and `matchKeypress` read too.
-type LegacyShortcuts = Record<'all' | 'invert', ShortcutKey | string | null>;
-type CheckboxShortcutTheme = Omit<CheckboxTheme, 'shortcuts'> & {
-  shortcuts: LegacyShortcuts;
+  shortcuts: Record<'all' | 'invert', ShortcutKey | string | null>;
 };
 
 const checkboxTheme: CheckboxTheme = {
@@ -122,7 +115,7 @@ type CheckboxConfig<Value = string> = {
    * @deprecated Use `theme.shortcuts` instead. Kept for existing callers: a
    * value given here still wins over the theme's key for that call.
    */
-  shortcuts?: Partial<LegacyShortcuts>;
+  shortcuts?: Partial<CheckboxTheme['shortcuts']>;
 };
 
 export default createPrompt(
@@ -130,7 +123,7 @@ export default createPrompt(
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
     const theme = useMemo(
       () =>
-        makeTheme<CheckboxShortcutTheme>(
+        makeTheme<CheckboxTheme>(
           checkboxTheme,
           config.theme,
           // Merged as the last theme slice, so it wins and `makeTheme` checks it.

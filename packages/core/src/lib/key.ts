@@ -56,15 +56,10 @@ const modifiers: ReadonlyMap<string, 'ctrl' | 'shift'> = new Map([
   ['shift', 'shift'],
 ]);
 
-// The terminal sends these ctrl chords as another key's byte, so no keypress
-// can ever be the chord they name.
-const unreachableChords: ReadonlyMap<string, string> = new Map([
-  ['i', 'the terminal sends the same byte as tab'],
-  ['j', 'the terminal sends the same byte as enter'],
-  ['m', 'the terminal sends the same byte as enter'],
-  ['h', 'the terminal sends the same byte as backspace'],
-  ['space', 'the terminal sends a NUL byte, which readline reports as ctrl+`'],
-]);
+// The one spelling of a key name, for a spec and a keypress alike.
+function canonicalName(name: string): string {
+  return nameAliases.get(name) ?? name;
+}
 
 function formatSpec(spec: Required<KeySpec>): string {
   // readline reports `A` as `{ name: 'a', shift: true }`: shift prints as the
@@ -80,26 +75,14 @@ function formatSpec(spec: Required<KeySpec>): string {
 }
 
 // One spelling per key, with both modifiers explicit: a capital is its
-// lowercase name with shift, and an alias is the name it stands for. A key no
-// keypress can deliver as a shortcut throws.
+// lowercase name with shift.
 function toSpec(name: string, ctrl?: boolean, shift?: boolean): Required<KeySpec> {
   const capital = /^[A-Z]$/.test(name);
-  const spec = {
-    name: capital ? name.toLowerCase() : (nameAliases.get(name) ?? name),
+  return {
+    name: capital ? name.toLowerCase() : canonicalName(name),
     ctrl: ctrl === true,
     shift: (capital ? (shift ?? true) : shift) === true,
   };
-  let reason = spec.ctrl ? unreachableChords.get(spec.name) : undefined;
-  // A prompt reads Enter to submit, so only enter with ctrl or shift is free.
-  if (spec.name === 'enter' && !spec.ctrl && !spec.shift) {
-    reason = 'the prompt reads enter to submit';
-  }
-  if (reason !== undefined) {
-    throw new ValidationError(
-      `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: ${reason}.`,
-    );
-  }
-  return spec;
 }
 
 function parseKeyString(source: string): Required<KeySpec> {
@@ -142,7 +125,7 @@ function parseKeyString(source: string): Required<KeySpec> {
   return toSpec(name, ctrl, shift);
 }
 
-function normalizeSpec(input: KeySpec | string): Required<KeySpec> {
+export function normalizeSpec(input: KeySpec | string): Required<KeySpec> {
   if (typeof input === 'string') return parseKeyString(input);
   if (typeof input.name !== 'string' || input.name === '') {
     throw new ValidationError('[@inquirer/core] A shortcut must name a key.');
@@ -153,16 +136,6 @@ function normalizeSpec(input: KeySpec | string): Required<KeySpec> {
 // A flag a hand-made event leaves undefined reads as not held.
 function isHeld(flag: boolean | undefined): boolean {
   return flag === true;
-}
-
-// Both modifiers are strict: holding one changes the key the terminal sends,
-// so `a` must not fire on `A` or `ctrl+a`.
-function specMatches(key: KeypressEvent, spec: Required<KeySpec>): boolean {
-  return (
-    (nameAliases.get(key.name) ?? key.name) === spec.name &&
-    isHeld(key.ctrl) === spec.ctrl &&
-    isHeld(key.shift) === spec.shift
-  );
 }
 
 /**
@@ -178,7 +151,14 @@ export function matchKeypress(
   spec: { name: string; ctrl?: boolean; shift?: boolean } | string | null | undefined,
 ): boolean {
   if (spec == null) return false;
-  return specMatches(key, normalizeSpec(spec));
+  const { name, ctrl, shift } = normalizeSpec(spec);
+  // Both modifiers are strict: holding one changes the key the terminal
+  // sends, so `a` must not fire on `A` or `ctrl+a`.
+  return (
+    canonicalName(key.name) === name &&
+    isHeld(key.ctrl) === ctrl &&
+    isHeld(key.shift) === shift
+  );
 }
 
 /**
@@ -242,7 +222,7 @@ export const isNumberKey = (key: KeypressEvent): boolean =>
  * this reads the key directly.
  */
 export const isEnterKey = (key: KeypressEvent): boolean =>
-  specMatches(key, { name: 'enter', ctrl: false, shift: false });
+  matchKeypress(key, { name: 'enter' });
 
 /** Whether shift was held with the key. */
 export const isShiftKey = (key: KeypressEvent): boolean => key.shift;

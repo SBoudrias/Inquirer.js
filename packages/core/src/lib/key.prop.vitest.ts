@@ -38,17 +38,6 @@ const names = [
   '?',
 ];
 
-// ctrl+i, ctrl+j, ctrl+m, ctrl+h and ctrl+space are bytes another key owns:
-// the parser refuses them, so no chord can name them.
-const unreachable = new Set(['i', 'j', 'm', 'h', 'space', 'I', 'J', 'M', 'H']);
-const chordNames = names.filter((name) => !unreachable.has(name));
-
-// A prompt reads Enter to submit, so a spec on `enter` that neither ctrl nor
-// shift qualifies is refused: the generator spells it `shift+enter` instead, the
-// way a user who wants it as a shortcut must.
-const isEnterName = (name: string): boolean =>
-  name === 'enter' || name === 'return' || name === '⏎';
-
 const modifiersArb = fc.constantFrom(
   [] as string[],
   ['ctrl'],
@@ -58,15 +47,8 @@ const modifiersArb = fc.constantFrom(
 );
 
 const specStringArb: fc.Arbitrary<string> = fc
-  .tuple(modifiersArb, fc.constantFrom(...names), fc.constantFrom(...chordNames))
-  .map(([modifiers, plain, chord]) => {
-    const hasCtrl = modifiers.some(
-      (modifier) => modifier === 'ctrl' || modifier === 'control',
-    );
-    const name = hasCtrl ? chord : plain;
-    if (modifiers.length === 0) return isEnterName(name) ? `shift+${name}` : name;
-    return `${modifiers.join('+')}+${name}`;
-  });
+  .tuple(modifiersArb, fc.constantFrom(...names))
+  .map(([modifiers, name]) => [...modifiers, name].join('+'));
 
 // Both modifiers are strict, so the object form round-trips like the string
 // one — including `ctrl: false` and `shift: false`.
@@ -74,19 +56,13 @@ const specObjectArb: fc.Arbitrary<KeySpecInput> = fc
   .tuple(
     fc.constantFrom<undefined | boolean>(undefined, true, false),
     fc.constantFrom(...names),
-    fc.constantFrom(...chordNames),
     fc.constantFrom<undefined | boolean>(undefined, true, false),
   )
-  .map(([ctrl, plain, chord, shift]) => {
-    const name = ctrl === true ? chord : plain;
-    const qualified =
-      ctrl === true || shift === true || !isEnterName(name) ? shift : true;
-    return {
-      name,
-      ...(ctrl === undefined ? {} : { ctrl }),
-      ...(qualified === undefined ? {} : { shift: qualified }),
-    };
-  });
+  .map(([ctrl, name, shift]) => ({
+    name,
+    ...(ctrl === undefined ? {} : { ctrl }),
+    ...(shift === undefined ? {} : { shift }),
+  }));
 
 const specArb = fc.oneof(specStringArb, specObjectArb);
 

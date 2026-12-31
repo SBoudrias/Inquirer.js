@@ -20,7 +20,7 @@ type PasswordTheme = {
   };
   /** The key that reveals the value; `null` turns it and its help line off. */
   shortcuts: {
-    toggleMask: { name: string; ctrl?: boolean; shift?: boolean } | null;
+    toggleMask: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
 };
 

@@ -1532,6 +1532,35 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual(['one', 'two']);
   });
 
+  it('reads a theme shortcut written as a string', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: 'ctrl+a' } },
+    });
+
+    expect(getScreen()).toContain('ctrl+a all • i invert');
+    events.keypress('a');
+    expect(getScreen()).not.toContain('◉');
+    events.keypress({ name: 'a', ctrl: true });
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('refuses a theme shortcut on enter, written as a string', async () => {
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: 'enter' } },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.]`,
+    );
+  });
+
   it('reads shortcuts from theme.shortcuts, with config.shortcuts taking precedence', async () => {
     const fromTheme = await render(checkbox, {
       message: 'Select items',

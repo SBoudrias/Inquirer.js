@@ -247,6 +247,22 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
+  it('reads a toggle chord written as a string', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: 'ctrl+o' } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toContain('ctrl+o toggle visibility');
+    events.keypress({ name: 'o', ctrl: true });
+    expect(getScreen()).toContain('? Enter your password John');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
   it('disables the toggle and its help line with theme.shortcuts.toggleMask null', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',

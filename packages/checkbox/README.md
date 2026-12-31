@@ -206,11 +206,11 @@ The `all` and `invert` actions have shortcut keys, `a` and `i` by default. Chang
 await checkbox({
   message: 'Select',
   choices,
-  theme: { shortcuts: { all: { name: 'a', ctrl: true }, invert: null } },
+  theme: { shortcuts: { all: 'ctrl+a', invert: null } },
 });
 ```
 
-A key is an object: `{ name: 'a' }` is `a`, `{ name: 'a', shift: true }` is `A`, and `ctrl: true` adds ctrl. The help line prints it the usual way (`ctrl+a`). Two shortcuts can't share a key.
+Write a key the way the help line prints it (`'a'`, `'A'`, `'ctrl+a'`, `'shift+tab'`), or as an object: `{ name: 'a', ctrl: true }` is `ctrl+a`, `{ name: 'a', shift: true }` is `A`. Two shortcuts can't share a key.
 
 ## Theming
 
@@ -248,8 +248,8 @@ type Theme = {
   };
   i18n: { disabledError: string };
   shortcuts: {
-    all: { name: string; ctrl?: boolean; shift?: boolean } | null;
-    invert: { name: string; ctrl?: boolean; shift?: boolean } | null;
+    all: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+    invert: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
   keybindings: readonly ('emacs' | 'vim')[];
 };

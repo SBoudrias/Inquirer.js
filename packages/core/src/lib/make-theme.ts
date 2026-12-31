@@ -1,6 +1,6 @@
 import type { Prettify, PartialDeep } from '@inquirer/type';
 import { ValidationError } from './errors.ts';
-import { formatKey, getDefaultKeybindings } from './key.ts';
+import { formatKey, getDefaultKeybindings, normalizeSpec } from './key.ts';
 import { defaultTheme } from './theme.ts';
 import type { Theme } from './theme.ts';
 
@@ -67,13 +67,40 @@ function isShortcutKey(
   );
 }
 
-// `formatKey` prints one label per key, so two entries with the same label are
-// the same key and one of them could never fire.
-function assertUniqueShortcuts(shortcuts: Record<string, unknown>): void {
+// The terminal sends these ctrl chords as another key's byte, so no keypress
+// can ever be the chord they name.
+const unreachableChords: ReadonlyMap<string, string> = new Map([
+  ['i', 'the terminal sends the same byte as tab'],
+  ['j', 'the terminal sends the same byte as enter'],
+  ['m', 'the terminal sends the same byte as enter'],
+  ['h', 'the terminal sends the same byte as backspace'],
+  ['space', 'the terminal sends a NUL byte, which readline reports as ctrl+`'],
+]);
+
+// Why a shortcut on this key could never fire, if it could not.
+function unreachableReason(
+  value: Parameters<typeof normalizeSpec>[0],
+): string | undefined {
+  const { name, ctrl, shift } = normalizeSpec(value);
+  // A prompt reads Enter to submit, so only enter with ctrl or shift is free.
+  if (name === 'enter' && !ctrl && !shift) return 'the prompt reads enter to submit';
+  return ctrl ? unreachableChords.get(name) : undefined;
+}
+
+// Every shortcut must be a key a keypress can reach, and `formatKey` prints
+// one label per key, so two entries with the same label are the same key and
+// one of them could never fire.
+function assertShortcuts(shortcuts: Record<string, unknown>): void {
   const claimed = new Map<string, string>();
   for (const [action, value] of Object.entries(shortcuts)) {
     if (!isShortcutKey(value)) continue;
     const printed = formatKey(value);
+    const reason = unreachableReason(value);
+    if (reason !== undefined) {
+      throw new ValidationError(
+        `[@inquirer/core] "${printed}" can never fire as a shortcut: ${reason}.`,
+      );
+    }
     const other = claimed.get(printed);
     if (other !== undefined) {
       throw new ValidationError(
@@ -100,7 +127,7 @@ export function makeTheme<SpecificTheme extends object>(
 
   const shortcuts = output['shortcuts'];
   if (isPlainObject(shortcuts)) {
-    assertUniqueShortcuts(shortcuts);
+    assertShortcuts(shortcuts);
   }
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion

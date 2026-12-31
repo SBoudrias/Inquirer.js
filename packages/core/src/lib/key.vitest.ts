@@ -102,38 +102,6 @@ describe('formatKey()', () => {
 });
 
 describe('shortcut parsing errors', () => {
-  it.each([
-    ['ctrl+i', 'tab'],
-    ['ctrl+j', 'enter'],
-    ['ctrl+m', 'enter'],
-    ['ctrl+h', 'backspace'],
-    ['ctrl+space', 'ctrl+`'],
-  ])('refuses %s, which the terminal sends as %s', (chord, reason) => {
-    expect(() => formatKey(chord)).toThrow(/can never fire/);
-    expect(() => formatKey(chord)).toThrow(reason);
-    expect(() => matchKeypress(key('a'), chord)).toThrow(/can never fire/);
-  });
-
-  it('refuses an unreachable chord written in the object form', () => {
-    expect(() => formatKey({ name: 'i', ctrl: true })).toThrow(/can never fire/);
-  });
-
-  it.each(['enter', 'return', '⏎'])('refuses the plain enter shortcut %s', (chord) => {
-    // A prompt reads Enter to submit, so a shortcut can never take it.
-    expect(() => formatKey(chord)).toThrow(
-      '[@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.',
-    );
-    expect(() => matchKeypress(key('a'), chord)).toThrow(/reads enter to submit/);
-  });
-
-  it.each([{ name: 'enter' }, { name: 'enter', ctrl: false, shift: false }])(
-    'refuses the plain enter object spec %o',
-    (spec) => {
-      expect(() => formatKey(spec)).toThrow(/reads enter to submit/);
-      expect(() => matchKeypress(key('a'), spec)).toThrow(/reads enter to submit/);
-    },
-  );
-
   it('refuses an unknown modifier or an empty name', () => {
     expect(() => formatKey('hyper+a')).toThrow(/Unknown modifier "hyper"/);
     expect(() => formatKey('ctrl+')).toThrow(/names no key/);
