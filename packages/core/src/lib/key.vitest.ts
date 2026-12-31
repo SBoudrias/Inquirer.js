@@ -1,3 +1,5 @@
+import { emitKeypressEvents } from 'node:readline';
+import { PassThrough } from 'node:stream';
 import { describe, it, expect } from 'vitest';
 import {
   formatKey,
@@ -66,6 +68,27 @@ describe('matchKeypress()', () => {
     expect(matchKeypress(key('a'), 'A')).toBe(false);
     expect(matchKeypress(key('+'), '+')).toBe(true);
     expect(matchKeypress(key('+', true), 'ctrl++')).toBe(true);
+  });
+
+  it('matches a key readline gives no name to on the character it typed', () => {
+    const typed = (sequence: string): KeypressEvent => {
+      const input = new PassThrough();
+      const events: KeypressEvent[] = [];
+      emitKeypressEvents(input);
+      input.on('keypress', (_input: string, event: KeypressEvent) => events.push(event));
+      input.emit('data', Buffer.from(sequence));
+      expect(events).toHaveLength(1);
+      return events[0]!;
+    };
+
+    for (const character of ['?', '+', 'é']) {
+      expect(matchKeypress(typed(character), character)).toBe(true);
+    }
+    // alt+* is another key.
+    expect(matchKeypress(typed('\u001B*'), '*')).toBe(false);
+    // A typed arrow glyph is text, not the arrow key.
+    expect(isUpKey(typed('↑'))).toBe(false);
+    expect(isEnterKey(typed('⏎'))).toBe(false);
   });
 });
 

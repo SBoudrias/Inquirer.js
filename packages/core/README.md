@@ -104,7 +104,9 @@ The two type arguments to `createPrompt` are the answer type and the caller’s 
 
 ## Read keys and keep state
 
-`useKeypress((key, rl) => …)` gives you the key event and Node’s readline instance. Read `rl.line` as the user edits, but submit the value you saved in state: readline clears its line on Enter. For a shortcut, use `matchKeypress(key, 'ctrl+t')`. The named modifiers must match exactly, so `'a'` won’t match `ctrl+a` or `A`. Use `formatKey('ctrl+t')` to label the same shortcut in a help line.
+`useKeypress((key, rl) => …)` gives you the key event and Node’s readline instance. Read `rl.line` while the user types, but submit the value you saved in state: readline clears its line on Enter.
+
+For shortcuts, use `matchKeypress(key, spec)`. Write keys as strings like `'a'`, `'?'`, `'ctrl+t'`, or `'shift+tab'`, or as an object like `{ name: 't', ctrl: true }`. Modifiers must match exactly: `'a'` won’t match `ctrl+a` or `A`. `null` and `undefined` never match; an invalid spec such as `'hyper+a'` throws a `ValidationError`. Use `formatKey('ctrl+t')` to label the shortcut in a help line.
 
 Call hooks in the same order on every render, before any early return. Use `useState` for values that affect what you draw; when an update depends on the previous value, use a setter like `setCount((count) => count + 1)`. Use `useRef` for a value you need to keep without redrawing, such as a timer ID. Use `useMemo` to keep a derived value until its dependencies change, and `useEffect` to start work like a timer or subscription and return its cleanup.
 

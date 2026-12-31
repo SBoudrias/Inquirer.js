@@ -2,6 +2,8 @@ import { ValidationError } from './errors.ts';
 
 export type KeypressEvent = {
   name: string;
+  /** What the terminal sent: `*`, `?` or `é` have no `name`, only this. */
+  sequence?: string;
   ctrl: boolean;
   shift: boolean;
 };
@@ -134,10 +136,14 @@ export function matchKeypress(
 ): boolean {
   if (spec == null) return false;
   const { name, ctrl, shift } = normalizeSpec(spec);
+  // Readline names letters, digits and special keys only: `*`, `?` or `é`
+  // come with no name, as the typed character in `sequence`. That one is
+  // text, not an alias, so a typed `↑` isn't the arrow key.
+  const pressed = key.name ? canonicalName(key.name) : key.sequence;
   // Both modifiers are strict: holding one changes the key the terminal
   // sends, so `a` must not fire on `A` or `ctrl+a`. A hand-made event may
   // leave a flag undefined, which `!` reads as not held.
-  return canonicalName(key.name) === name && !key.ctrl === !ctrl && !key.shift === !shift;
+  return pressed === name && !key.ctrl === !ctrl && !key.shift === !shift;
 }
 
 /**

@@ -71,10 +71,23 @@ describe('makeTheme()', () => {
     ['ctrl+j', 'ctrl+j', 'the terminal sends the same byte as enter'],
     ['ctrl+m', 'ctrl+m', 'the terminal sends the same byte as enter'],
     ['ctrl+h', 'ctrl+h', 'the terminal sends the same byte as backspace'],
+    ['ctrl+c', 'ctrl+c', 'readline reads it to close the prompt'],
+    ['ctrl+d', 'ctrl+d', 'readline reads it to end the input'],
+    ['ctrl+z', 'ctrl+z', 'readline reads it to suspend the process'],
     [
       'ctrl+space',
       'ctrl+space',
       'the terminal sends a NUL byte, which readline reports as ctrl+`',
+    ],
+    [
+      'ctrl+/',
+      'ctrl+/',
+      'terminals send "/" without ctrl or shift. Write "/" alone, or ctrl with a letter, like "ctrl+t"',
+    ],
+    [
+      { name: '?', shift: true },
+      'shift+?',
+      'terminals send the character shift types, without shift. Write that character instead, like "?" for shift+/',
     ],
     ['enter', '⏎', 'the prompt reads enter to submit'],
     ['return', '⏎', 'the prompt reads enter to submit'],
@@ -87,6 +100,10 @@ describe('makeTheme()', () => {
     expect(() => makeTheme({ shortcuts: { toggle: spec } } as object)).toThrow(
       `[@inquirer/core] "${label}" can never fire as a shortcut: ${reason}.`,
     );
+  });
+
+  it('accepts ctrl+`, which readline reports for the NUL byte', () => {
+    expect(() => makeTheme({ shortcuts: { toggle: 'ctrl+`' } } as object)).not.toThrow();
   });
 
   it.each([

@@ -15,6 +15,13 @@
     "perf": "error"
   },
   "rules": {
+    // Function-shape caps: branches, nested blocks, positional arguments.
+    // Strict on the shipped prompt source; the override below sets the same
+    // three rules as a backstop for tests, demo, examples, build tools and
+    // integration suites.
+    "complexity": ["error", { "max": 15 }],
+    "max-depth": ["error", { "max": 5 }],
+    "max-params": ["error", { "max": 4 }],
     "arrow-body-style": "error",
     "no-array-constructor": "error",
     "no-case-declarations": "error",
@@ -165,6 +172,23 @@
     "import/no-named-as-default-member": "off"
   },
   "overrides": [
+    {
+      "files": [
+        "**/*.vitest.ts",
+        "**/*.jest.ts",
+        "**/*.test.mjs",
+        "**/*.test.cjs",
+        "packages/demo/**",
+        "packages/*/examples/**",
+        "tools/**",
+        "integration/**"
+      ],
+      "rules": {
+        "complexity": ["error", { "max": 50 }],
+        "max-depth": ["error", { "max": 8 }],
+        "max-params": ["error", { "max": 8 }]
+      }
+    },
     {
       "files": ["integration/**/*.cjs", "integration/**/*.mjs"],
       "rules": {
