@@ -18,7 +18,7 @@ export const locale: Locale = {
     helpAll: 'todos',
     helpInvert: 'inverter',
     disabledError: 'Esta opção está desativada e não pode ser selecionada.',
-    requiredError: 'Você deve selecionar pelo menos uma opção',
+    requiredError: 'Pelo menos uma opção deve ser selecionada',
   },
   search: {
     helpNavigate: 'navegar',
