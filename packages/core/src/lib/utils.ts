@@ -226,58 +226,53 @@ export function wrapContent(
   }
 
   const out: string[] = [];
-  let lastRowWidth = 0;
-  let finalLineRows = 0;
-
-  for (let start = 0; ;) {
-    const end = content.indexOf('\n', start);
-    const isLastLine = end === -1;
-    const line = isLastLine ? content.slice(start) : content.slice(start, end);
-
-    if (width > 0 && isSingleWidthNfc(line)) {
-      if (line.length <= width) {
-        out.push(line.trimEnd());
-        if (isLastLine) {
-          lastRowWidth = line.length;
-          finalLineRows = 1;
-        }
-      } else {
-        const wrappedLine = pushSingleWidthWrappedRows(out, line, width);
-        if (isLastLine) {
-          lastRowWidth = wrappedLine.lastRowWidth;
-          finalLineRows = wrappedLine.rows;
-        }
-      }
-    } else {
-      const fit = fitSingleRow(line, width, isLastLine ? lastLineStripped : undefined);
-      if (fit !== null) {
-        out.push(fit.line.trimEnd());
-        if (isLastLine) {
-          lastRowWidth = fit.width;
-          finalLineRows = 1;
-        }
-      } else {
-        const wrappedRows = hardWrapAnsi(line, width).map(normalizeRow);
-        for (const row of wrappedRows) {
-          out.push(row.trimEnd());
-        }
-        if (isLastLine) {
-          lastRowWidth = stringWidth(stripVTControlCharacters(wrappedRows.at(-1) ?? ''));
-          finalLineRows = wrappedRows.length;
-        }
-      }
-    }
-
-    if (isLastLine) break;
+  let start = 0;
+  for (let end = content.indexOf('\n'); end !== -1; end = content.indexOf('\n', start)) {
+    pushLineRows(out, content.slice(start, end), width);
     start = end + 1;
   }
 
+  const rowsBefore = out.length;
+  const lastRowWidth = pushLineRows(out, content.slice(start), width, lastLineStripped);
   return {
     text: out.join('\n'),
     lastRowWidth,
-    finalLineRows,
+    finalLineRows: out.length - rowsBefore,
     totalRows: out.length,
   };
+}
+
+/**
+ * Push the physical rows of one logical line (containing no `\n`) to `out`,
+ * trimmed, and return the visible width of its untrimmed final row. A
+ * single-width NFC line is sliced on column `width`, a line that fits is one
+ * row, and anything else is hard wrapped on grapheme clusters.
+ */
+function pushLineRows(
+  out: string[],
+  line: string,
+  width: number,
+  preStripped?: string,
+): number {
+  if (width > 0 && isSingleWidthNfc(line)) {
+    if (line.length <= width) {
+      out.push(line.trimEnd());
+      return line.length;
+    }
+    return pushSingleWidthWrappedRows(out, line, width).lastRowWidth;
+  }
+
+  const fit = fitSingleRow(line, width, preStripped);
+  if (fit !== null) {
+    out.push(fit.line.trimEnd());
+    return fit.width;
+  }
+
+  const wrappedRows = hardWrapAnsi(line, width).map(normalizeRow);
+  for (const row of wrappedRows) {
+    out.push(row.trimEnd());
+  }
+  return stringWidth(stripVTControlCharacters(wrappedRows.at(-1) ?? ''));
 }
 
 /**
