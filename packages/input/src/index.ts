@@ -6,6 +6,7 @@ import {
   useEffect,
   usePrefix,
   matchKeypress,
+  isEnterKey,
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
@@ -70,7 +71,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
       return;
     }
 
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       const answer = value || defaultValue;
       setStatus('loading');
 

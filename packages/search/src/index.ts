@@ -7,6 +7,7 @@ import {
   useEffect,
   useRef,
   useAsyncSource,
+  isEnterKey,
   matchKeypress,
   Separator,
   makeTheme,
@@ -214,7 +215,7 @@ export default createPrompt(
         }
         return;
       }
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         if (active && status === 'idle') {
           dispatch({ type: 'submit' });
           const isValid = await validate(active.value);

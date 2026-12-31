@@ -5,6 +5,7 @@ import {
   useKeypress,
   usePrefix,
   matchKeypress,
+  isEnterKey,
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
@@ -93,7 +94,7 @@ export default createPrompt(
         return;
       }
 
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         const input = value.trim() || defaultValue;
         // Inputs that are not plain decimals fail as NaN below, so the user
         // sees the usual numeric-value error instead of `Number()` quietly

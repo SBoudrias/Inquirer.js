@@ -6,7 +6,7 @@ import {
   usePrefix,
   isDownKey,
   isUpKey,
-  matchKeypress,
+  isEnterKey,
   Separator,
   makeTheme,
   ValidationError,
@@ -198,7 +198,7 @@ export default createPrompt(
     }, [choices]);
 
     useKeypress((key, rl) => {
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         const [selectedChoice] = getSelectedChoice(value, choices);
 
         if (selectedChoice != null) {

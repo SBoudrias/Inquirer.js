@@ -4,6 +4,7 @@ import {
   useState,
   useKeypress,
   matchKeypress,
+  isEnterKey,
   usePrefix,
   makeTheme,
 } from '@inquirer/core';
@@ -158,7 +159,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
   useKeypress((key, rl) => {
     if (status !== 'idle') return;
 
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       const answer = getBooleanValue(value);
       if (answer === undefined) {
         // Reject unrecognized input instead of silently falling back on the

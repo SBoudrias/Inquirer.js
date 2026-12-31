@@ -9,9 +9,9 @@ import checkbox from './src/index.ts';
 type ShortcutKey = Parameters<typeof formatKey>[0];
 
 // Shortcuts in both forms a user writes them in. None of them is one of the
-// prompt's own keys (space, enter, arrows, digits), no two of them match the
-// same keypress, and none is the terminal's suspend byte (ctrl+z), which would
-// stop the test runner.
+// prompt's own keys (space, arrows, digits) nor a plain enter (core refuses it
+// as a shortcut), no two of them match the same keypress, and none is the
+// terminal's suspend byte (ctrl+z), which would stop the test runner.
 const pool = [
   'b',
   'g',

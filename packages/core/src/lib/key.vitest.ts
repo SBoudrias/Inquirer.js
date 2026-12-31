@@ -90,8 +90,7 @@ describe('matchKeypress()', () => {
     expect(matchKeypress(key('t', true), 'control+t')).toBe(true);
     expect(matchKeypress(key('t'), 'ctrl+t')).toBe(false);
     expect(matchKeypress(key('tab', false, true), 'shift+tab')).toBe(true);
-    expect(matchKeypress(key('return'), 'enter')).toBe(true);
-    expect(matchKeypress(key('enter'), '⏎')).toBe(true);
+    expect(matchKeypress(key('enter', false, true), 'shift+enter')).toBe(true);
     expect(matchKeypress(key('+'), '+')).toBe(true);
     expect(matchKeypress(key('+', true), 'ctrl++')).toBe(true);
   });
@@ -119,9 +118,8 @@ describe('formatKey()', () => {
     ['ctrl+t', 'ctrl+t'],
     ['shift+tab', 'shift+tab'],
     ['ctrl+shift+a', 'ctrl+A'],
-    ['enter', '⏎'],
-    ['return', '⏎'],
-    ['⏎', '⏎'],
+    ['shift+enter', 'shift+⏎'],
+    ['ctrl+enter', 'ctrl+⏎'],
     ['space', 'space'],
     ['tab', 'tab'],
     ['up', '↑'],
@@ -139,7 +137,7 @@ describe('formatKey()', () => {
   it('prints an object spec the way the string form reads', () => {
     expect(formatKey({ name: 't', ctrl: true })).toBe('ctrl+t');
     expect(formatKey({ name: 'tab', shift: true })).toBe('shift+tab');
-    expect(formatKey({ name: 'enter' })).toBe('⏎');
+    expect(formatKey({ name: 'enter', shift: true })).toBe('shift+⏎');
     expect(formatKey({ name: 'a', shift: true })).toBe('A');
   });
 
@@ -167,6 +165,32 @@ describe('shortcut parsing errors', () => {
   it('refuses an unreachable chord written in the object form', () => {
     expect(() => formatKey({ name: 'i', ctrl: true })).toThrow(/can never fire/);
     expect(() => formatKey({ name: 'j', ctrl: true })).toThrow(/can never fire/);
+  });
+
+  it.each(['enter', 'return', '⏎'])('refuses the plain enter shortcut %s', (chord) => {
+    // A prompt reads Enter to submit, so a shortcut can never take it.
+    expect(() => formatKey(chord)).toThrow(
+      '[@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.',
+    );
+    expect(() => matchKeypress(key('a'), chord)).toThrow(/reads enter to submit/);
+  });
+
+  it.each([
+    { name: 'enter' },
+    { name: 'enter', ctrl: false, shift: false },
+    { name: 'enter', shift: 'any' as const },
+    { name: 'enter', ctrl: 'any' as const },
+  ])('refuses the plain enter object spec %o', (spec) => {
+    expect(() => formatKey(spec)).toThrow(/reads enter to submit/);
+    expect(() => matchKeypress(key('a'), spec)).toThrow(/reads enter to submit/);
+  });
+
+  it('keeps enter with ctrl or shift as a shortcut', () => {
+    expect(formatKey('ctrl+enter')).toBe('ctrl+⏎');
+    expect(formatKey('shift+enter')).toBe('shift+⏎');
+    expect(formatKey('ctrl+shift+enter')).toBe('ctrl+shift+⏎');
+    expect(formatKey({ name: 'enter', shift: true })).toBe('shift+⏎');
+    expect(matchKeypress(key('enter', false, true), 'shift+enter')).toBe(true);
   });
 
   it('refuses an unknown modifier or an empty name', () => {

@@ -8,7 +8,7 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  matchKeypress,
+  isEnterKey,
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
@@ -142,7 +142,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       return;
     }
 
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       void startEditor(rl);
     }
   });

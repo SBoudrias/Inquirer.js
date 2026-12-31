@@ -1667,14 +1667,13 @@ describe('checkbox prompt', () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'space', invert: 'enter' },
+      shortcuts: { all: 'space' },
     });
 
-    // Space and Enter are the prompt's own keys: it wins, and the line does
-    // not advertise a shortcut that can never run.
-    expect(getScreen()).toContain('space select • ⏎ submit');
+    // Space is the prompt's own key: it wins, and the line does not advertise
+    // a shortcut that can never run.
+    expect(getScreen()).toContain('space select • i invert • ⏎ submit');
     expect(getScreen()).not.toContain('space all');
-    expect(getScreen()).not.toContain('enter invert');
 
     events.keypress('space');
     expect(getScreen()).toContain('❯◉ one');
@@ -1683,6 +1682,19 @@ describe('checkbox prompt', () => {
     events.keypress('space');
     events.keypress('enter');
     await expect(answer).resolves.toEqual([]);
+  });
+
+  it('refuses a shortcut on Enter, which submits', async () => {
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: 'enter' },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
 
   it.each(['a', 'i', '1'])(

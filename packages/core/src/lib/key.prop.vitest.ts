@@ -43,6 +43,12 @@ const names = [
 const unreachable = new Set(['i', 'j', 'm', 'h', 'space', 'I', 'J', 'M', 'H']);
 const chordNames = names.filter((name) => !unreachable.has(name));
 
+// A prompt reads Enter to submit, so a spec on `enter` that neither ctrl nor
+// shift qualifies is refused: the generator spells it `shift+enter` instead, the
+// way a user who wants it as a shortcut must.
+const isEnterName = (name: string): boolean =>
+  name === 'enter' || name === 'return' || name === '⏎';
+
 const modifiersArb = fc.constantFrom(
   [] as string[],
   ['ctrl'],
@@ -58,7 +64,8 @@ const specStringArb: fc.Arbitrary<string> = fc
       (modifier) => modifier === 'ctrl' || modifier === 'control',
     );
     const name = hasCtrl ? chord : plain;
-    return modifiers.length === 0 ? name : `${modifiers.join('+')}+${name}`;
+    if (modifiers.length === 0) return isEnterName(name) ? `shift+${name}` : name;
+    return `${modifiers.join('+')}+${name}`;
   });
 
 // Both modifiers are strict, so the object form round-trips like the string
@@ -72,11 +79,16 @@ const specObjectArb: fc.Arbitrary<KeySpecInput> = fc
     fc.constantFrom(...chordNames),
     fc.constantFrom<undefined | boolean>(undefined, true, false),
   )
-  .map(([ctrl, plain, chord, shift]) => ({
-    name: ctrl === true ? chord : plain,
-    ...(ctrl === undefined ? {} : { ctrl }),
-    ...(shift === undefined ? {} : { shift }),
-  }));
+  .map(([ctrl, plain, chord, shift]) => {
+    const name = ctrl === true ? chord : plain;
+    const qualified =
+      ctrl === true || shift === true || !isEnterName(name) ? shift : true;
+    return {
+      name,
+      ...(ctrl === undefined ? {} : { ctrl }),
+      ...(qualified === undefined ? {} : { shift: qualified }),
+    };
+  });
 
 const specArb = fc.oneof(specStringArb, specObjectArb);
 

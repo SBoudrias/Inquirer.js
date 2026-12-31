@@ -7,6 +7,7 @@ import {
   makeTheme,
   formatKey,
   matchKeypress,
+  isEnterKey,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import { cursorHide, cursorShow } from '@inquirer/ansi';
@@ -35,12 +36,6 @@ const passwordTheme: PasswordTheme = {
   },
   shortcuts: { toggleMask: 'ctrl+t' },
 };
-
-// Submit is matched before any shortcut, so a chord on the Enter key it
-// matches would never fire: it is dropped with its help line.
-function shadowsEnter(spec: ShortcutKey): boolean {
-  return matchKeypress({ name: 'enter', ctrl: false, shift: false }, spec);
-}
 
 type PasswordConfig = {
   message: string;
@@ -82,9 +77,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
   const toggleChord = useMemo(() => {
     const configured = theme.shortcuts.toggleMask;
     if (configured == null) return null;
-    const label = formatKey(configured);
-    if (shadowsEnter(configured)) return null;
-    return { spec: configured, label };
+    return { spec: configured, label: formatKey(configured) };
   }, [theme.shortcuts]);
 
   const [status, setStatus] = useState<Status>('idle');
@@ -100,7 +93,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       return;
     }
 
-    if (matchKeypress(key, 'enter')) {
+    if (isEnterKey(key)) {
       const answer = value;
       setStatus('loading');
       const isValid = await validate(answer);
@@ -135,7 +128,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
 
   const message = theme.style.message(config.message, status);
 
-  const showPlaintext = toggleChord !== null && revealed && status === 'idle';
+  const showPlaintext = revealed && status === 'idle';
 
   let formattedValue = '';
   if (showPlaintext) {

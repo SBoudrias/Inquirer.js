@@ -7,6 +7,7 @@ import {
   makeTheme,
   formatKey,
   matchKeypress,
+  isEnterKey,
   isNumberKey,
   isUpKey,
   isDownKey,
@@ -80,7 +81,7 @@ const shortcutActions: ReadonlyArray<CheckboxShortcutAction> = ['all', 'invert']
 
 // The keys the prompt reads itself: a shortcut landing on one of them is
 // dropped — the built-in wins — so the help line never advertises a dead key.
-const ownKeys = ['up', 'down', 'space', 'enter'];
+const ownKeys = ['up', 'down', 'space'];
 
 function shadowsOwnKey(spec: ShortcutKey): boolean {
   return ownKeys.some((own) => collides(own, spec));
@@ -309,7 +310,7 @@ export default createPrompt(
 
       if (status !== 'idle') return;
 
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         setStatus('loading');
         const selection = choices
           .map((choice) => choice.toData())

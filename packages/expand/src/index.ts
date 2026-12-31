@@ -4,7 +4,7 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  matchKeypress,
+  isEnterKey,
   makeTheme,
   Separator,
 } from '@inquirer/core';
@@ -115,7 +115,7 @@ const expand = createPrompt(
     const prefix = usePrefix({ theme, status });
 
     useKeypress((event, rl) => {
-      if (matchKeypress(event, 'enter')) {
+      if (isEnterKey(event)) {
         const answer = (value.trim() || defaultKey).toLowerCase().normalize();
         if (answer === 'h' && !expanded) {
           // The line event cleared readline's line, but the typed "h" would

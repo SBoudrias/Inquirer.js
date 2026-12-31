@@ -7,6 +7,7 @@ import {
   useRef,
   useEffect,
   matchKeypress,
+  isEnterKey,
   isNumberKey,
   isUpKey,
   isDownKey,
@@ -115,7 +116,7 @@ export default createPrompt(
         setError(undefined);
       }
 
-      if (matchKeypress(key, 'enter')) {
+      if (isEnterKey(key)) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {

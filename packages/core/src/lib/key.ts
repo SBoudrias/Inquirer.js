@@ -106,6 +106,14 @@ function formatSpec(spec: KeySpec): string {
 }
 
 function assertReachable(spec: KeySpec): void {
+  // A prompt reads Enter to submit, so a plain Enter — or a spec that matches
+  // a plain press through `'any'` — can never be a shortcut. ctrl or shift
+  // makes it another key, which a shortcut can take.
+  if (spec.name === 'enter' && spec.ctrl !== true && spec.shift !== true) {
+    throw new ValidationError(
+      `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: the prompt reads enter to submit.`,
+    );
+  }
   if (spec.ctrl !== true) return;
   const reason = unreachableChords.get(spec.name);
   if (reason === undefined) return;
@@ -294,8 +302,13 @@ export const isTabKey = (key: KeypressEvent): boolean => matchKeypress(key, tabS
 export const isNumberKey = (key: KeypressEvent): boolean =>
   numberSpecs.some((spec) => matchKeypress(key, spec));
 
-/** Whether the key submits: `enter`, which readline also reports as `return`. */
-export const isEnterKey = (key: KeypressEvent): boolean => matchKeypress(key, enterSpec);
+/**
+ * Whether the key submits: `enter`, which readline also reports as `return`.
+ *
+ * Reads the key instead of going through `matchKeypress`, because a plain
+ * enter spec is refused as a shortcut (the prompt reads enter to submit).
+ */
+export const isEnterKey = (key: KeypressEvent): boolean => specMatches(key, enterSpec);
 
 /** Whether shift was held with the key. */
 export const isShiftKey = (key: KeypressEvent): boolean => key.shift;
