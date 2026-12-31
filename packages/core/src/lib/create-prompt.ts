@@ -158,6 +158,7 @@ export function createPrompt<Value, Config>(
         runAllCleanups(cleanups, () => {
           cleanups.clear();
           screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
+          rl.close();
           output.end();
           disposeEffects();
         });
@@ -196,8 +197,7 @@ export function createPrompt<Value, Config>(
     // answer is validating, which cancels that answer. Piped stdin closes
     // as soon as the pipe drains, possibly mid-validation too, so there
     // only clear the effect timers and let the prompt settle on its own.
-    // Settlement removes this listener before screen.done() closes
-    // readline.
+    // Settlement removes this listener before it closes readline.
     const isTTY = 'isTTY' in input && input.isTTY;
     const onReadlineClose = isTTY
       ? () => rejectPrompt(new ExitPromptError('User force closed the prompt with EOF'))
