@@ -48,22 +48,23 @@ function normalize(value: string): string {
   return lang.toLowerCase();
 }
 
+// An empty code (an unset or blank variable) never matches, even if a locale
+// was registered under the empty string.
+function isKnownLocale(lang: string): boolean {
+  return lang !== '' && localeMap.has(lang);
+}
+
 function detectLocale(): string {
-  const posixLocale =
-    process.env['LC_ALL'] || process.env['LC_MESSAGES'] || process.env['LANG'];
+  const { LANGUAGE = '', LC_ALL, LC_MESSAGES, LANG } = process.env;
+  const posixLocale = LC_ALL || LC_MESSAGES || LANG;
   if (posixLocale && ['c', 'posix'].includes(normalize(posixLocale))) return 'en';
 
   // 1. LANGUAGE (GNU/Linux colon-separated preference list)
-  for (const seg of (process.env['LANGUAGE'] ?? '').split(':')) {
-    const lang = normalize(seg);
-    if (lang && localeMap.has(lang)) return lang;
-  }
-
   // 2–4. LC_ALL, LC_MESSAGES, LANG
-  for (const key of ['LC_ALL', 'LC_MESSAGES', 'LANG'] as const) {
-    const lang = normalize(process.env[key] ?? '');
-    if (lang && localeMap.has(lang)) return lang;
-  }
+  const envLocale = [...LANGUAGE.split(':'), LC_ALL ?? '', LC_MESSAGES ?? '', LANG ?? '']
+    .map(normalize)
+    .find(isKnownLocale);
+  if (envLocale) return envLocale;
 
   // When a POSIX locale env var is explicitly set to an unsupported locale,
   // fall back to English directly instead of consulting Intl.DateTimeFormat()
@@ -73,7 +74,7 @@ function detectLocale(): string {
   // 5. Intl API (cross-platform / primary Windows path)
   try {
     const lang = normalize(Intl.DateTimeFormat().resolvedOptions().locale);
-    if (lang && localeMap.has(lang)) return lang;
+    if (isKnownLocale(lang)) return lang;
   } catch {
     // ignore
   }
