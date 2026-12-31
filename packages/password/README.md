@@ -157,8 +157,7 @@ type Theme = {
     keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
   shortcuts: {
-    // A key like 'ctrl+t', or { name: 't', ctrl: true }
-    toggleMask: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+    toggleMask: { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
 };
 ```
@@ -167,12 +166,12 @@ type Theme = {
 
 ### `theme.shortcuts.toggleMask`
 
-The key that reveals or hides the typed value, `ctrl+t` by default. `null` disables the shortcut and its help line. Use a chord rather than a plain letter, since the user types letters into the value.
+The key that reveals or hides the typed value, `{ name: 't', ctrl: true }` (`ctrl+t`) by default. `null` disables the shortcut and its help line. Use a chord rather than a plain letter, since the user types letters into the value.
 
 ```js
 await password({
   message: 'Password',
-  theme: { shortcuts: { toggleMask: 'ctrl+o' } },
+  theme: { shortcuts: { toggleMask: { name: 'o', ctrl: true } } },
 });
 ```
 
