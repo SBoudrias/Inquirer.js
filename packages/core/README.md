@@ -543,6 +543,8 @@ export default createPrompt<string, PromptConfig>((config, done) => {
 });
 ```
 
+A theme's `shortcuts` record holds keys, merged whole: a later theme's `{ name: 'r' }` replaces `{ name: 't', ctrl: true }` rather than keeping its `ctrl`. `makeTheme` throws a `ValidationError` when two shortcuts are on the same key.
+
 The [default theme keys cover](https://github.com/SBoudrias/Inquirer.js/blob/main/packages/core/src/lib/theme.ts):
 
 ```ts
