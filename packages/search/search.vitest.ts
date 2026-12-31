@@ -110,6 +110,20 @@ describe('search prompt', () => {
     },
   );
 
+  it('submits a typed term that names the active choice before its batch settles', async () => {
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a Canadian province',
+      source: getListSearch(PROVINCES),
+    });
+
+    // Alberta is still active from the initial batch, and the term names it:
+    // whatever the pending lookup returns, the answer is the same.
+    events.type('Alberta\r');
+
+    await expect(answer).resolves.toEqual('AB');
+    expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
+  });
+
   it('waits for a refreshed batch after editing back to the previous query', async () => {
     let results = ['Alberta'];
     const { answer, events, nextRender } = await render(search, {

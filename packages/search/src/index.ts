@@ -175,14 +175,15 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
 }
 
 // Whether Enter may submit the active choice: the shown batch answers the
-// term, or the last Tab completed the term to the active choice's name, whose
-// lookup has not settled yet.
+// term, or the term already is the active choice's name (Tab completed it, or
+// it was typed out), so the answer is the same whatever the pending lookup
+// returns.
 function canSubmit(
   source: { pending: boolean },
-  tabCompleted: string | undefined,
+  active: { name: string },
   term: string,
 ): boolean {
-  return !source.pending || tabCompleted === term;
+  return !source.pending || isSameTerm(stripVTControlCharacters(active.name), term);
 }
 
 // The prompt's status: the state's own status, except that an idle prompt
@@ -252,9 +253,6 @@ export default createPrompt(
     );
 
     const defaultApplied = useRef(false);
-    // The choice name the last Tab completed to. Any edit or arrow key clears
-    // it, so it only matches the term when Tab is the last key that shaped it.
-    const tabCompleted = useRef<string | undefined>(undefined);
 
     const status = promptStatus(state, source);
     // The search settled on a non-empty term with nothing to show.
@@ -346,12 +344,7 @@ export default createPrompt(
         return;
       }
       if (isEnterKey(key)) {
-        if (
-          active &&
-          status === 'idle' &&
-          canSubmit(source, tabCompleted.current, searchTerm)
-        ) {
-          tabCompleted.current = undefined;
+        if (active && status === 'idle' && canSubmit(source, active, searchTerm)) {
           await submitChoice(active);
         } else {
           // Reset the readline line value to the previous value. On line event, the value
@@ -365,12 +358,10 @@ export default createPrompt(
           restoreLine(rl, searchTerm);
         } else {
           restoreLine(rl, completion);
-          tabCompleted.current = completion;
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
         restoreLine(rl, searchTerm);
-        tabCompleted.current = undefined;
         if (!source.pending) {
           const target = adjacentChoice(active, key);
           if (target) {
@@ -379,7 +370,6 @@ export default createPrompt(
           }
         }
       } else {
-        if (rl.line !== searchTerm) tabCompleted.current = undefined;
         dispatch({ type: 'input', term: rl.line });
       }
     });

@@ -201,11 +201,11 @@ const autocomplete = createPrompt((config, done) => {
   // source.value: the latest settled results (undefined until the first fetch settles)
   // source.status: 'pending' while a fetch is in flight, 'ready' or 'error' once it settled
   // source.error: what the latest fetch threw or rejected with, if any
-  // source.pending: whether a fetch for the current `query` is still in flight
+  // source.pending: whether source.value answers an older `query` than this render's
   // ...
 ```
 
-The hook returns one snapshot object, mutated as fetches start and settle: read it where it matters (a keypress handler, say) and you get the live state rather than the state the last render saw. `source.pending` is `true` from the moment a fetch starts until it settles, including the single microtask a synchronous source takes — `source.status` stays `'ready'` for those, so a sync source never flashes a pending frame while `source.value` still answers an older query.
+`source.pending` is `true` from the render that changes `query` until the fetch for it settles, including the single microtask a synchronous source takes. `source.status` stays `'ready'` for those, so a sync source never flashes a pending frame; `source.pending` is how the prompt knows the results it shows don't answer the current query yet.
 
 ### Rendering hooks
 
