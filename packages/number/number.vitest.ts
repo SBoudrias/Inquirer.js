@@ -22,6 +22,27 @@ describe('number prompt', () => {
     await expect(answer).resolves.toBe(123);
   });
 
+  it('accepts keys typed right after an answer fails the number checks', async () => {
+    const { answer, events, getScreen } = await render(number, {
+      message: 'Value',
+    });
+
+    events.type('abc');
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Value abc
+      > You must provide a valid numeric value"
+    `);
+
+    events.keypress('backspace');
+    events.keypress('backspace');
+    events.keypress('backspace');
+    events.type('5');
+    events.keypress('enter');
+
+    await expect(answer).resolves.toBe(5);
+  });
+
   it('handle simple use case', async () => {
     const { answer, events, getScreen } = await render(number, {
       message: 'What is your age',

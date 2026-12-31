@@ -57,7 +57,7 @@ describe('applyMetadataRules', () => {
         dir: 'packages/app',
         editor: noFiles,
       });
-      return pkg.engines?.['node'];
+      return pkg.engines?.node;
     };
 
     expect(engines('>=22.0.0')).toBe('>=22.0.0');
