@@ -208,4 +208,31 @@ describe('usePagination', () => {
     await expect(answer).resolves.toBe(1);
     stdout.destroy();
   });
+
+  it.each([0, -1, 2.5, Number.NaN])(
+    'rejects a pageSize that is not a positive integer (%s)',
+    async (pageSize) => {
+      const listPrompt = createPrompt<string, { pageSize: number }>((config, done) => {
+        const page = usePagination({
+          items: ['a', 'b', 'c'],
+          active: 0,
+          pageSize: config.pageSize,
+          renderItem({ item }) {
+            return item;
+          },
+        });
+
+        useKeypress((key) => {
+          if (isEnterKey(key)) done(page);
+        });
+
+        return page;
+      });
+
+      const { answer } = await render(listPrompt, { pageSize });
+      await expect(answer).rejects.toThrow(
+        `[@inquirer/core] pageSize must be a positive integer, got ${pageSize}.`,
+      );
+    },
+  );
 });

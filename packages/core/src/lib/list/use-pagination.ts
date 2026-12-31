@@ -1,3 +1,4 @@
+import { ValidationError } from '../errors.ts';
 import { readlineWidth, breakLines } from '../utils.ts';
 
 function hasAtLeastNonNullItems(
@@ -190,6 +191,12 @@ export function usePagination<T>({
   /** Allows creating an infinitely looping list. `true` if unspecified. */
   loop?: boolean;
 }): string {
+  if (!Number.isInteger(pageSize) || pageSize < 1) {
+    throw new ValidationError(
+      `[@inquirer/core] pageSize must be a positive integer, got ${pageSize}.`,
+    );
+  }
+
   const width = readlineWidth();
   const itemCount = items.length;
   const isEmpty = itemCount === 0;
