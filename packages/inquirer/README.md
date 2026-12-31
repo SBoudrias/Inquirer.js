@@ -353,7 +353,7 @@ The `postfix` property is useful if you want to provide an extension.
 
 ### Use in Non-Interactive Environments
 
-`prompt()` doesn't check that it runs in an interactive environment (one where [`process.stdin.isTTY`](https://nodejs.org/api/tty.html#readstreamistty) is `true`). The built-in prompts also read answers from piped input. If that input ends without an answer, `prompt()` stays pending until the program exits, and only then rejects with an `ExitPromptError`. If your program can run without a terminal, check for one before calling `prompt()`:
+`prompt()` doesn't check that it runs in an interactive environment (one where [`process.stdin.isTTY`](https://nodejs.org/api/tty.html#readstreamistty) is `true`), and the built-in prompts read their answers from piped input too. If that input ends before every question is answered, `prompt()` stays pending until the program exits, and only then, as the process exits, rejects with an `ExitPromptError`. If your program can run without a terminal, check for one before calling `prompt()`:
 
 ```js
 if (!process.stdin.isTTY) {
