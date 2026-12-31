@@ -469,13 +469,13 @@ If your program knows that buffered input is intentional type-ahead — for exam
 
 ## Matching keypresses
 
-`matchKeypress(key, spec)` returns `true` when a keypress is the key `spec` describes. Write the key the way a user would (`'enter'`, `'a'`, `'ctrl+t'`, `'shift+tab'`), or as an object (`{ name: 't', ctrl: true }`). `null` and `undefined` never match, so a shortcut the user turned off needs no special case.
+`matchKeypress(key, spec)` returns `true` when a keypress is the key `spec` describes. Write the key the way a user would (`'a'`, `'ctrl+t'`, `'shift+tab'`), or as an object (`{ name: 't', ctrl: true }`). `null` and `undefined` never match, so a shortcut the user turned off needs no special case.
 
 ```ts
-import { matchKeypress } from '@inquirer/core';
+import { isEnterKey, matchKeypress } from '@inquirer/core';
 
 useKeypress((key) => {
-  if (matchKeypress(key, 'enter')) {
+  if (isEnterKey(key)) {
     done(value);
   } else if (matchKeypress(key, 'ctrl+t')) {
     setRevealed(!revealed);
@@ -483,15 +483,15 @@ useKeypress((key) => {
 });
 ```
 
-A key only matches with the modifiers it names: `'a'` doesn't fire on `A` or `ctrl+a`. Write `'A'` for the shifted letter and `'shift+tab'` for a named key. In the object form, `ctrl: 'any'` or `shift: 'any'` ignores that modifier. An invalid key throws a `ValidationError`.
+A key only matches with the modifiers it names: `'a'` doesn't fire on `A` or `ctrl+a`. Write `'A'` for the shifted letter and `'shift+tab'` for a named key. In the object form, `ctrl: 'any'` or `shift: 'any'` ignores that modifier. An invalid key throws a `ValidationError`, and so does a plain Enter, which prompts read to submit: use `'ctrl+enter'` or `'shift+enter'` instead.
 
-`formatKey(spec)` returns the same key as a user would write it, to label it in a help line: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, and `formatKey('enter')` is `'⏎'`.
+`formatKey(spec)` returns the same key as a user would write it, to label it in a help line: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, and `formatKey('shift+enter')` is `'shift+⏎'`.
 
 Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally. Prompt-level `theme.keybindings` values override the environment variable. To support them, also match `'k'`/`'j'` when `theme.keybindings` includes `'vim'`, and `'ctrl+p'`/`'ctrl+n'` when it includes `'emacs'`.
 
 ## Key utilities
 
-For the common keys, `isEnterKey()`, `isBackspaceKey()`, `isSpaceKey()`, `isTabKey()`, `isNumberKey()`, `isUpKey()`, `isDownKey()` and `isShiftKey()` are shorthands for [`matchKeypress()`](#matching-keypresses): `isEnterKey(key)` is `matchKeypress(key, 'enter')`. `isUpKey()` and `isDownKey()` take `theme.keybindings` as a second argument to also match the vim and emacs keys.
+For the common keys, `isBackspaceKey()`, `isSpaceKey()`, `isTabKey()`, `isNumberKey()`, `isUpKey()` and `isDownKey()` are shorthands for [`matchKeypress()`](#matching-keypresses): `isTabKey(key)` is `matchKeypress(key, 'tab')`. `isUpKey()` and `isDownKey()` take `theme.keybindings` as a second argument to also match the vim and emacs keys. `isEnterKey()` matches the Enter that submits a prompt, and `isShiftKey()` tells whether shift is held.
 
 ## Theming
 
