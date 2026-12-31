@@ -121,6 +121,13 @@ function isSameTerm(name: string, term: string): boolean {
   return name.normalize() === term.normalize();
 }
 
+// Rewrite readline's line when a key landed in it that does not belong to the
+// term: the tab character, or any key pressed while validating.
+function replaceLine(rl: InquirerReadline, line: string): void {
+  rl.clearLine(0);
+  rl.write(line);
+}
+
 // Undo just the tab readline inserted, keeping the cursor in place.
 function removeInsertedTab(rl: InquirerReadline, term: string): void {
   if (rl.line !== term) {
@@ -153,13 +160,12 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
 
 // The styled error shown in place of the choices, by precedence: a rejected
 // choice's error (only the idle state carries one), then a failed source, then
-// an empty result list for an idle prompt whose source settled on a non-empty
-// term.
+// a search that came back empty.
 function errorMessage(
   theme: Theme<SearchTheme>,
   state: SearchState,
   source: { status: string; error: unknown },
-  results: ReadonlyArray<unknown>,
+  isEmptyResult: boolean,
 ): string | undefined {
   if (state.status === 'idle' && state.error !== undefined) {
     return theme.style.error(state.error);
@@ -171,12 +177,7 @@ function errorMessage(
         : 'Search failed',
     );
   }
-  if (
-    results.length === 0 &&
-    state.term !== '' &&
-    state.status === 'idle' &&
-    source.status === 'ready'
-  ) {
+  if (isEmptyResult) {
     return theme.style.error('No results found');
   }
   return undefined;
@@ -217,9 +218,13 @@ export default createPrompt(
 
     const status: Status =
       state.status === 'idle' && source.status === 'pending' ? 'loading' : state.status;
+    // A validating prompt shows the loading spinner and message style.
+    const displayStatus = status === 'validating' ? 'loading' : status;
+    // The search settled on a non-empty term with nothing to show.
+    const isEmptyResult = batch.length === 0 && searchTerm !== '' && status === 'idle';
 
     const prefix = usePrefix({
-      status: status === 'validating' ? 'loading' : status,
+      status: displayStatus,
       theme,
     });
 
@@ -261,13 +266,6 @@ export default createPrompt(
     }, []);
 
     useKeypress(async (key, rl) => {
-      // Rewrite readline's line when a key landed in it that does not belong to the
-      // term: the tab character, or any key pressed while validating.
-      const replaceLine = (next: string) => {
-        rl.clearLine(0);
-        rl.write(next);
-      };
-
       // Validate the choice, then complete the prompt with it, or put a term
       // back on readline's line: the rejected term with its error, or the
       // choice's name as a new term.
@@ -278,11 +276,15 @@ export default createPrompt(
         if (isValid === true) {
           dispatch({ type: 'accept' });
           done(choice.value);
-        } else if (isSameTerm(stripVTControlCharacters(choice.name), searchTerm)) {
-          // The line event cleared readline's line, unless keys pressed while
-          // validating restored it; clear first so restoring the rejected term
-          // does not duplicate it.
-          rl.clearLine(0);
+          return;
+        }
+
+        const name = stripVTControlCharacters(choice.name);
+        // The line event cleared readline's line, unless keys pressed while
+        // validating restored it; clear first so writing a term back does not
+        // duplicate it.
+        rl.clearLine(0);
+        if (isSameTerm(name, searchTerm)) {
           rl.write(searchTerm);
           dispatch({
             type: 'reject',
@@ -290,15 +292,13 @@ export default createPrompt(
           });
         } else {
           // Reset line with new search term
-          const name = stripVTControlCharacters(choice.name);
-          rl.clearLine(0);
           rl.write(name);
           dispatch({ type: 'input', term: name });
         }
       };
 
       if (state.status === 'validating') {
-        replaceLine(searchTerm);
+        replaceLine(rl, searchTerm);
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
@@ -319,12 +319,12 @@ export default createPrompt(
           // Nothing to complete.
           removeInsertedTab(rl, searchTerm);
         } else {
-          replaceLine(completion);
+          replaceLine(rl, completion);
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
         if (rl.line !== searchTerm) {
-          replaceLine(searchTerm);
+          replaceLine(rl, searchTerm);
         }
         if (status !== 'loading') {
           const target = adjacentChoice(active, key);
@@ -338,17 +338,14 @@ export default createPrompt(
       }
     });
 
-    const message = theme.style.message(
-      config.message,
-      status === 'validating' ? 'loading' : status,
-    );
+    const message = theme.style.message(config.message, displayStatus);
 
     const helpLine = theme.style.keysHelpTip([
       ['↑↓', 'navigate'],
       ['⏎', 'select'],
     ]);
 
-    const error = errorMessage(theme, state, source, batch);
+    const error = errorMessage(theme, state, source, isEmptyResult);
 
     if (status === 'done' && active) {
       return theme.style.statusLine({
