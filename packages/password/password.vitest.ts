@@ -334,6 +334,23 @@ describe('password prompt', () => {
     },
   );
 
+  it('keeps the cursor in place when the toggle key types a character', async () => {
+    const { answer, events } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: 'r' } },
+    });
+
+    events.type('John');
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('r');
+    events.type('X');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('JoXhn');
+  });
+
   it('refuses a chord no terminal can send, with the reason', async () => {
     const { answer } = await render(password, {
       message: 'Enter your password',
