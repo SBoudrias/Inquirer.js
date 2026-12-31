@@ -151,25 +151,33 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
   return target === active ? undefined : target;
 }
 
-// The error shown in place of the choices, by precedence: a rejected choice's
-// error (only the idle state carries one), then a failed source, then an
-// empty result list for a settled, non-empty term.
+// The styled error shown in place of the choices, by precedence: a rejected
+// choice's error (only the idle state carries one), then a failed source, then
+// an empty result list for an idle prompt whose source settled on a non-empty
+// term.
 function errorMessage(
+  theme: Theme<SearchTheme>,
   state: SearchState,
-  status: Status,
   source: { status: string; error: unknown },
   results: ReadonlyArray<unknown>,
 ): string | undefined {
   if (state.status === 'idle' && state.error !== undefined) {
-    return state.error;
+    return theme.style.error(state.error);
   }
   if (source.status === 'error') {
-    return source.error instanceof Error && source.error.message
-      ? source.error.message
-      : 'Search failed';
+    return theme.style.error(
+      source.error instanceof Error && source.error.message
+        ? source.error.message
+        : 'Search failed',
+    );
   }
-  if (results.length === 0 && state.term !== '' && status === 'idle') {
-    return 'No results found';
+  if (
+    results.length === 0 &&
+    state.term !== '' &&
+    state.status === 'idle' &&
+    source.status === 'ready'
+  ) {
+    return theme.style.error('No results found');
   }
   return undefined;
 }
@@ -340,8 +348,7 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    const errorText = errorMessage(state, status, source, batch);
-    const error = errorText === undefined ? undefined : theme.style.error(errorText);
+    const error = errorMessage(theme, state, source, batch);
 
     if (status === 'done' && active) {
       return theme.style.statusLine({
