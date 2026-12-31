@@ -263,6 +263,39 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
+  it('keeps a punctuation toggle key out of the value', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: '?' } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toContain('? toggle visibility');
+    events.keypress('?');
+    expect(getScreen()).toContain('? Enter your password John');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('keeps the cursor in place when the toggle key is a character', async () => {
+    const { answer, events } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: '?' } },
+    });
+
+    events.type('John');
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('?');
+    events.type('X');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('JoXhn');
+  });
+
   it('disables the toggle and its help line with theme.shortcuts.toggleMask null', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',
