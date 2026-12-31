@@ -1,6 +1,11 @@
 import type { Prettify, PartialDeep } from '@inquirer/type';
 import { ValidationError } from './errors.ts';
-import { formatKey, getDefaultKeybindings, normalizeSpec } from './key.ts';
+import {
+  claimsNavigationKey,
+  formatKey,
+  getDefaultKeybindings,
+  normalizeSpec,
+} from './key.ts';
 import { defaultTheme } from './theme.ts';
 import type { Theme } from './theme.ts';
 
@@ -125,9 +130,18 @@ export function makeTheme<SpecificTheme extends object>(
     }
   }
 
-  const shortcuts = output['shortcuts'];
+  const { shortcuts, keybindings } = output;
   if (isPlainObject(shortcuts)) {
     assertShortcuts(shortcuts);
+    // A shortcut on a key a navigation binding reads (vim's `j`, emacs'
+    // `ctrl+n`) turns that binding off, so the shortcut fires and the arrows
+    // still move.
+    const keys = Object.values(shortcuts).filter(isShortcutKey);
+    if (Array.isArray(keybindings)) {
+      output['keybindings'] = keybindings.filter(
+        (binding: unknown) => !keys.some((key) => claimsNavigationKey(binding, key)),
+      );
+    }
   }
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion

@@ -15,7 +15,7 @@ import {
   ValidationError,
   Separator,
 } from '@inquirer/core';
-import type { Theme, Status, KeypressEvent, Keybinding } from '@inquirer/core';
+import type { Theme, Status } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
@@ -70,20 +70,6 @@ const ownKeyLabels: ReadonlySet<string> = new Set(
   ['up', 'down', 'space'].map((name) => formatKey({ name })),
 );
 
-// The keypresses each navigation binding reads. A shortcut on one of them
-// turns that binding off for the prompt, so the shortcut fires and the arrows
-// still move.
-const motions: Record<Keybinding, ReadonlyArray<KeypressEvent>> = {
-  vim: [
-    { name: 'j', ctrl: false, shift: false },
-    { name: 'k', ctrl: false, shift: false },
-  ],
-  emacs: [
-    { name: 'n', ctrl: true, shift: false },
-    { name: 'p', ctrl: true, shift: false },
-  ],
-};
-
 type Choice<Value> = BaseChoice<Value> & {
   checkedName?: string;
   checked?: boolean;
@@ -136,28 +122,7 @@ export default createPrompt(
         config.shortcuts,
       ],
     );
-    // Each live shortcut with the label its help line prints.
-    const shortcuts = useMemo(() => {
-      const live: Partial<
-        Record<'all' | 'invert', { spec: string | ShortcutKey; label: string }>
-      > = {};
-      for (const action of ['all', 'invert'] as const) {
-        const spec = theme.shortcuts[action];
-        if (spec == null) continue;
-        const label = formatKey(spec);
-        if (!ownKeyLabels.has(label)) live[action] = { spec, label };
-      }
-      return live;
-    }, [theme.shortcuts]);
-    const keybindings = useMemo(() => {
-      const specs = [shortcuts.all?.spec, shortcuts.invert?.spec];
-      return theme.keybindings.filter(
-        (binding) =>
-          !motions[binding].some((motion) =>
-            specs.some((spec) => matchKeypress(motion, spec)),
-          ),
-      );
-    }, [shortcuts, theme.keybindings]);
+    const { keybindings } = theme;
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
     const { choices, active, page } = useListPrompt({
@@ -255,13 +220,13 @@ export default createPrompt(
           setError(undefined);
           toggle(active);
         }
-      } else if (matchKeypress(key, shortcuts.all?.spec)) {
+      } else if (matchKeypress(key, theme.shortcuts.all)) {
         const selectAll = choices.some(
           (choice) => choice.isSelectable() && !choice.checked,
         );
         setError(undefined);
         choices.forEach(check(selectAll));
-      } else if (matchKeypress(key, shortcuts.invert?.spec)) {
+      } else if (matchKeypress(key, theme.shortcuts.invert)) {
         setError(undefined);
         choices.forEach(toggle);
       } else if (isNumberKey(key)) {
@@ -298,14 +263,16 @@ export default createPrompt(
       });
     }
 
-    // The help line reads the same keys the prompt matches: a shortcut shows
-    // the string the user would write for it.
     const keys: [string, string][] = [
       ['↑↓', 'navigate'],
       ['space', 'select'],
     ];
-    if (shortcuts.all) keys.push([shortcuts.all.label, 'all']);
-    if (shortcuts.invert) keys.push([shortcuts.invert.label, 'invert']);
+    for (const action of ['all', 'invert'] as const) {
+      const spec = theme.shortcuts[action];
+      if (spec == null) continue;
+      const label = formatKey(spec);
+      if (!ownKeyLabels.has(label)) keys.push([label, action]);
+    }
     keys.push(['⏎', 'submit']);
 
     const helpLine = theme.style.keysHelpTip(keys);

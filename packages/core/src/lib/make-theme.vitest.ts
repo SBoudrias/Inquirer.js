@@ -89,6 +89,29 @@ describe('makeTheme()', () => {
     );
   });
 
+  it.each([
+    { shortcuts: { all: { name: 'k' } }, from: ['vim', 'emacs'], to: ['emacs'] },
+    { shortcuts: { invert: 'j' }, from: ['vim'], to: [] },
+    {
+      shortcuts: { invert: { name: 'n', ctrl: true } },
+      from: ['vim', 'emacs'],
+      to: ['vim'],
+    },
+    { shortcuts: { all: 'ctrl+p' }, from: ['emacs'], to: [] },
+    // Both modifiers are strict, so these are other keys than the motions.
+    { shortcuts: { all: { name: 'J' } }, from: ['vim'], to: ['vim'] },
+    { shortcuts: { invert: { name: 'n' } }, from: ['emacs'], to: ['emacs'] },
+    { shortcuts: { invert: { name: 'backspace' } }, from: ['vim'], to: ['vim'] },
+    {
+      shortcuts: { all: null, invert: null },
+      from: ['vim', 'emacs'],
+      to: ['vim', 'emacs'],
+    },
+  ])('turns $from into $to with the shortcuts $shortcuts', ({ shortcuts, from, to }) => {
+    const theme = makeTheme({ shortcuts, keybindings: from } as object);
+    expect(theme.keybindings).toEqual(to);
+  });
+
   it('keeps a shortcut on enter with ctrl or shift', () => {
     expect(() =>
       makeTheme({

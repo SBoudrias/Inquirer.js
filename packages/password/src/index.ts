@@ -14,13 +14,15 @@ import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 
+type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
+
 type PasswordTheme = {
   style: {
     maskedText: string;
   };
   /** The key that reveals the value; `null` turns it and its help line off. */
   shortcuts: {
-    toggleMask: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+    toggleMask: ShortcutKey | string | null;
   };
 };
 

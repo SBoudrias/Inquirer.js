@@ -543,7 +543,7 @@ export default createPrompt<string, PromptConfig>((config, done) => {
 });
 ```
 
-A theme's `shortcuts` record holds keys, merged whole: a later theme's `{ name: 'r' }` replaces `{ name: 't', ctrl: true }` rather than keeping its `ctrl`. `makeTheme` throws a `ValidationError` when two shortcuts are on the same key, or when a shortcut is on a key it could never receive: a plain Enter, which prompts read to submit (use `'ctrl+enter'` or `'shift+enter'`), or a chord the terminal sends as another key (`ctrl+i` is tab, `ctrl+m` is enter).
+A theme's `shortcuts` record holds keys, merged whole: a later theme's `{ name: 'r' }` replaces `{ name: 't', ctrl: true }` rather than keeping its `ctrl`. `makeTheme` throws a `ValidationError` when two shortcuts are on the same key, or when a shortcut is on a key it could never receive: a plain Enter, which prompts read to submit (use `'ctrl+enter'` or `'shift+enter'`), or a chord the terminal sends as another key (`ctrl+i` is tab, `ctrl+m` is enter). A shortcut on a key a navigation mode reads (`j`/`k` for `vim`, `ctrl+n`/`ctrl+p` for `emacs`) drops that mode from the theme's `keybindings`, so the shortcut fires and the arrow keys still move.
 
 The [default theme keys cover](https://github.com/SBoudrias/Inquirer.js/blob/main/packages/core/src/lib/theme.ts):
 

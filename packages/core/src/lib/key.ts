@@ -61,19 +61,6 @@ function canonicalName(name: string): string {
   return nameAliases.get(name) ?? name;
 }
 
-function formatSpec(spec: Required<KeySpec>): string {
-  // readline reports `A` as `{ name: 'a', shift: true }`: shift prints as the
-  // capital on a letter, and as `shift+` on a named key.
-  const shiftedLetter = spec.shift && /^[a-z]$/.test(spec.name);
-  const parts: string[] = [];
-  if (spec.ctrl) parts.push('ctrl');
-  if (spec.shift && !shiftedLetter) parts.push('shift');
-  parts.push(
-    shiftedLetter ? spec.name.toUpperCase() : (glyphs.get(spec.name) ?? spec.name),
-  );
-  return parts.join('+');
-}
-
 // One spelling per key, with both modifiers explicit: a capital is its
 // lowercase name with shift.
 function toSpec(name: string, ctrl?: boolean, shift?: boolean): Required<KeySpec> {
@@ -133,11 +120,6 @@ export function normalizeSpec(input: KeySpec | string): Required<KeySpec> {
   return toSpec(input.name, input.ctrl, input.shift);
 }
 
-// A flag a hand-made event leaves undefined reads as not held.
-function isHeld(flag: boolean | undefined): boolean {
-  return flag === true;
-}
-
 /**
  * Whether a keypress is the one a spec describes.
  *
@@ -153,12 +135,9 @@ export function matchKeypress(
   if (spec == null) return false;
   const { name, ctrl, shift } = normalizeSpec(spec);
   // Both modifiers are strict: holding one changes the key the terminal
-  // sends, so `a` must not fire on `A` or `ctrl+a`.
-  return (
-    canonicalName(key.name) === name &&
-    isHeld(key.ctrl) === ctrl &&
-    isHeld(key.shift) === shift
-  );
+  // sends, so `a` must not fire on `A` or `ctrl+a`. A hand-made event may
+  // leave a flag undefined, which `!` reads as not held.
+  return canonicalName(key.name) === name && !key.ctrl === !ctrl && !key.shift === !shift;
 }
 
 /**
@@ -168,11 +147,26 @@ export function matchKeypress(
 export function formatKey(
   spec: { name: string; ctrl?: boolean; shift?: boolean } | string,
 ): string {
-  return formatSpec(normalizeSpec(spec));
+  const { name, ctrl, shift } = normalizeSpec(spec);
+  // readline reports `A` as `{ name: 'a', shift: true }`: shift prints as the
+  // capital on a letter, and as `shift+` on a named key.
+  const shiftedLetter = shift && /^[a-z]$/.test(name);
+  const parts: string[] = [];
+  if (ctrl) parts.push('ctrl');
+  if (shift && !shiftedLetter) parts.push('shift');
+  parts.push(shiftedLetter ? name.toUpperCase() : (glyphs.get(name) ?? name));
+  return parts.join('+');
 }
 
 // Each helper below is `matchKeypress` on its key, so both modifiers are
 // strict: `isTabKey()` matches tab, not `shift+tab`.
+
+// The keys each navigation binding adds to the arrows: vim's `k`/`j`, and
+// emacs' `ctrl+p` ("previous") and `ctrl+n` ("next").
+const navigationKeys: Record<Keybinding, { up: string; down: string }> = {
+  vim: { up: 'k', down: 'j' },
+  emacs: { up: 'ctrl+p', down: 'ctrl+n' },
+};
 
 /**
  * Whether the key moves up: the up arrow, plus vim's `k` and emacs' `ctrl+p`
@@ -183,10 +177,8 @@ export const isUpKey = (
   keybindings: ReadonlyArray<Keybinding> = [],
 ): boolean =>
   matchKeypress(key, 'up') ||
-  // Vim keybinding: hjkl keys map to left/down/up/right
-  (keybindings.includes('vim') && matchKeypress(key, 'k')) ||
-  // Emacs keybinding: Ctrl+P means "previous" and Ctrl+N "next"
-  (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+p'));
+  (keybindings.includes('vim') && matchKeypress(key, navigationKeys.vim.up)) ||
+  (keybindings.includes('emacs') && matchKeypress(key, navigationKeys.emacs.up));
 
 /**
  * Whether the key moves down: the down arrow, plus vim's `j` and emacs'
@@ -197,8 +189,21 @@ export const isDownKey = (
   keybindings: ReadonlyArray<Keybinding> = [],
 ): boolean =>
   matchKeypress(key, 'down') ||
-  (keybindings.includes('vim') && matchKeypress(key, 'j')) ||
-  (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
+  (keybindings.includes('vim') && matchKeypress(key, navigationKeys.vim.down)) ||
+  (keybindings.includes('emacs') && matchKeypress(key, navigationKeys.emacs.down));
+
+/**
+ * Whether a shortcut is on a key the `binding` navigation reads. A theme drops
+ * such a binding, so the shortcut fires and the arrows still move.
+ */
+export function claimsNavigationKey(
+  binding: unknown,
+  shortcut: { name: string; ctrl?: boolean; shift?: boolean } | string,
+): boolean {
+  if (typeof binding !== 'string' || !isKeybinding(binding)) return false;
+  const { up, down } = navigationKeys[binding];
+  return [up, down].some((key) => matchKeypress(normalizeSpec(key), shortcut));
+}
 
 /** Whether the key is `space`. */
 export const isSpaceKey = (key: KeypressEvent): boolean =>
