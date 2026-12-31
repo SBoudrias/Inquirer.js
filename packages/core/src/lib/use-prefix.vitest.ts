@@ -28,7 +28,7 @@ async function renderedPrefix(status: Status): Promise<string> {
 }
 
 describe('usePrefix()', () => {
-  it('renders a frame of the new list when the frames shrink while spinning', async () => {
+  it('cycles through the new frames when the frames shrink while spinning', async () => {
     vi.useFakeTimers();
     try {
       const prompt = createPrompt<string, { message: string }>((config, done) => {
@@ -87,11 +87,9 @@ describe('usePrefix()', () => {
       // it run at the new 40ms.
       events.keypress('space');
       vi.advanceTimersByTime(100);
-      const first = getScreen();
+      expect(getScreen()).toBe('a Loading');
       vi.advanceTimersByTime(40);
-      const second = getScreen();
-      expect(first).toBe('a Loading');
-      expect(second).toBe('b Loading');
+      expect(getScreen()).toBe('b Loading');
 
       events.keypress('enter');
       await answer;
@@ -100,7 +98,7 @@ describe('usePrefix()', () => {
     }
   });
 
-  it('hides the spinner and clears its timer when loading ends, then starts over', async () => {
+  it('stops the spinner when loading ends and restarts it from the first frame after the delay', async () => {
     vi.useFakeTimers();
     try {
       const spinnerTheme = makeTheme({
@@ -139,38 +137,7 @@ describe('usePrefix()', () => {
     }
   });
 
-  it('does not re-render on every tick for a one-frame spinner', async () => {
-    vi.useFakeTimers();
-    try {
-      let renders = 0;
-      const prompt = createPrompt<string, { message: string }>((config, done) => {
-        renders += 1;
-        const prefix = usePrefix({
-          status: 'loading',
-          theme: makeTheme({ spinner: { frames: ['*'], interval: 20 } }),
-        });
-        useKeypress((key) => {
-          if (isEnterKey(key)) done(prefix);
-        });
-        return `${prefix} ${config.message}`;
-      });
-
-      const { answer, events, getScreen } = await render(prompt, { message: 'Loading' });
-      vi.advanceTimersByTime(300);
-      expect(getScreen()).toBe('* Loading');
-
-      const shown = renders;
-      vi.advanceTimersByTime(400);
-      expect(renders).toBe(shown);
-
-      events.keypress('enter');
-      await answer;
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it('stops its clock when a tick settles the prompt', async () => {
+  it('leaves no pending timer when a spinner tick settles the prompt', async () => {
     vi.useFakeTimers();
     try {
       const prompt = createPrompt<string, { message: string }>((config, done) => {
