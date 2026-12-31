@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
 
 // Import AFTER @inquirer/testing/vitest to ensure mocks are applied
@@ -30,6 +30,15 @@ describe('rawlist (zh)', () => {
 
     screen.keypress('enter');
     await answer;
+  });
+
+  it('keeps the literal types of the choice values', async () => {
+    const answer = rawlist({ message: '请选择', choices: ['1', '2'] });
+    expectTypeOf(answer).resolves.toEqualTypeOf<'1' | '2'>();
+
+    screen.type('1');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('1');
   });
 
   it('pressing enter selects the typed choice', async () => {

@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
 
 // Import AFTER @inquirer/testing/vitest to ensure mocks are applied
@@ -36,6 +36,14 @@ describe('select (zh)', () => {
     screen.keypress('enter');
     await expect(answer).resolves.toBe('1');
     expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ 请选择 选项一"`);
+  });
+
+  it('keeps the literal types of the choice values', async () => {
+    const answer = select({ message: '请选择', choices: ['1', '2'] });
+    expectTypeOf(answer).resolves.toEqualTypeOf<'1' | '2'>();
+
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('1');
   });
 
   it('lets the theme hide the help tip', async () => {
