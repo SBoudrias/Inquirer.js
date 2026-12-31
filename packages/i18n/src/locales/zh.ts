@@ -5,7 +5,7 @@ export const locale: Locale = {
   confirm: {
     yesLabel: '是',
     noLabel: '否',
-    invalidAnswer: (yes, no) => `请输入“${yes}”或“${no}”`,
+    invalidAnswer: (yes, no) => `回答必须是“${yes}”或“${no}”`,
   },
   select: {
     helpNavigate: '导航',
@@ -29,7 +29,7 @@ export const locale: Locale = {
   },
   editor: {
     helpLaunch: '启动编辑器',
-    validationError: '您必须提供有效的值',
+    validationError: '必须提供有效的值',
   },
   password: {
     maskedText: '[输入已隐藏]',

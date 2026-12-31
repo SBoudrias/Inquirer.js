@@ -157,7 +157,7 @@ describe('confirm prompt', () => {
     // error is shown instead of silently falling back on the default.
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Do you want to proceed? (Y/n) foobar
-      > You must answer with "Yes" or "No""
+      > The answer must be "Yes" or "No""
     `);
 
     // The user can edit the rejected input and answer again.
@@ -258,7 +258,7 @@ describe('confirm prompt', () => {
     events.type('peut-être');
     events.keypress('enter');
 
-    expect(getScreen()).toContain('You must answer with "Oui" or "Non"');
+    expect(getScreen()).toContain('The answer must be "Oui" or "Non"');
 
     for (const _ of 'peut-être') events.keypress('backspace');
     events.type('non');
@@ -424,7 +424,7 @@ describe('confirm prompt', () => {
 
     events.type('x');
     events.keypress('enter');
-    expect(getScreen()).toContain('You must answer with "Yes" or "No"');
+    expect(getScreen()).toContain('The answer must be "Yes" or "No"');
 
     events.keypress('tab');
     expect(getScreen()).toMatchInlineSnapshot('"? Do you want to proceed? (Y/n) No"');
