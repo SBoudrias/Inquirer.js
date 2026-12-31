@@ -71,15 +71,6 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       config.toggleMask,
     ],
   );
-  // The chord comes from `theme.shortcuts.toggleMask`, where `null` turns it
-  // off. Formatting parses the chord, so an unreachable one is a config error,
-  // and gives the label the help line prints.
-  const toggleChord = useMemo(() => {
-    const configured = theme.shortcuts.toggleMask;
-    if (configured == null) return null;
-    return { spec: configured, label: formatKey(configured) };
-  }, [theme.shortcuts]);
-
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setError] = useState<string>();
   const [value, setValue] = useState<string>('');
@@ -110,7 +101,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
         setError(isValid || 'You must provide a valid value');
         setStatus('idle');
       }
-    } else if (matchKeypress(key, toggleChord?.spec)) {
+    } else if (matchKeypress(key, theme.shortcuts.toggleMask)) {
       // readline edits its line before the prompt sees the key: a chord bound
       // to a printable key, to tab, or to one of readline's line-editing chords
       // (ctrl+u, ctrl+w) would otherwise leak into the value on the next
@@ -155,10 +146,15 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       ? undefined
       : formattedValue;
   const content = theme.style.statusLine({ prefix, message, answer });
+  // The chord comes from `theme.shortcuts.toggleMask`, where `null` turns it
+  // off. `formatKey` parses the chord, so an unreachable one is a config error
+  // on the first frame, and gives the label the help line prints.
   const bottomContent = [
     errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '',
-    toggleChord && status === 'idle'
-      ? theme.style.keysHelpTip([[toggleChord.label, 'toggle visibility']])
+    status === 'idle' && theme.shortcuts.toggleMask !== null
+      ? theme.style.keysHelpTip([
+          [formatKey(theme.shortcuts.toggleMask), 'toggle visibility'],
+        ])
       : '',
   ]
     .filter(Boolean)
