@@ -1,54 +1,40 @@
 # Repository Guidelines
 
-## Project Structure & Module Organization
+Yarn workspaces monorepo: `packages/core` is the prompt framework (hooks, theme, keys), each prompt lives in `packages/<prompt>/src`, `packages/inquirer` is the legacy `inquirer` package, `packages/testing` the test utilities, `integration/*` runs the built packages under cjs, esm, deno, jest and vitest, `tools/*` is repo tooling. `dist/` is generated. Releases: the `inquirer-release` skill.
 
-The repo is a Yarn workspaces monorepo. Core runtime logic shared primitives and shared primitives live in `packages/core/src`, and individual prompt implementations under `packages/<prompt>/src`. Testing utilities sit in `packages/testing`, while `packages/demo` provides the interactive showcase. Integration suites reside in `integration/cjs` and `integration/esm` to verify bundling. Tooling scripts and repo wiring (tsconfig, release helpers) live in `tools/`. Treat `packages/*/dist` and `tools/*/dist` as generated output.
+## Commands and hooks
 
-## Build, Test, and Development Commands
+- Iterate with `yarn vitest --run packages` (`-u` updates snapshots); the pre-push hook runs commitlint, then `yarn pretest && yarn test`.
+- The pre-commit hook runs oxfmt and `oxlint --fix` on staged files: don't format by hand.
+- After adding or moving a workspace, run `yarn setup`.
 
-Install deps with `yarn install`. Use `yarn dev` for Turbo-powered incremental TypeScript builds. Launch the playground with `yarn demo`. Run `yarn tsc` for a project-wide compile. Execute `yarn pretest` for lint, format, and type gates, then `yarn test` for Vitest unit coverage followed by Node integration tests. After adding or moving workspaces, run `yarn setup` to refresh shared TS references.
+## Code
 
-## Coding Style & Naming Conventions
+- `type`, not `interface`, for object shapes; no `I` prefix (`EditorParams`).
+- Reuse the codebase's types (`Question<A>` from `packages/inquirer/src/types.ts`, `<A extends Answers>`) over `Record<string, unknown>`; `unknown` over `any`; extend with intersections (`Type & { prop: T }`), never a cast.
+- Fix the type rather than add an `oxlint-disable` comment.
+- Async is Promise-based: no `(err, result)` callbacks, no `setImmediate` to defer; wrap event emitters (`child_process.spawn`) in `new Promise(...)`.
+- Error classes: `override name = 'ErrorName'` as a class field, `{ cause }` passed to `super()`, no `originalError` field, no copyright header.
 
-Code is ESM-first TypeScript targeting Node ≥ 18. Prettier enforces two-space indentation, trailing commas, and single quotes—lean on it rather than hand formatting. Prefer named exports, keep prompt IDs aligned with folder names, and store assets beside their entry points. Use `camelCase` for variables/functions and `PascalCase` for classes/components. Run `yarn oxlint --fix` before committing to maintain rule compliance.
+## Error messages
 
-## TypeScript Best Practices
+Applies to every thrown error and every message a prompt shows, in English and every locale (`packages/i18n/src/locales/*.ts`, README examples).
 
-Prioritize type safety and leverage existing types from the codebase. Use `Question<A>` from `packages/inquirer/src/types.ts` instead of generic `Record<string, unknown>` when working with question objects. Prefer `unknown` over `any` for truly unknown types, and use `Partial<T>` for optional properties. Leverage generic type parameters (like `<A extends Answers>`) throughout to maintain type consistency. Avoid oxlint-disable comments by refactoring to proper types rather than suppressing warnings. When extending types, use intersection types (`Type & { prop: T }`) for explicit signatures rather than casting to `any`.
+- State a fact in the library's voice; never address the reader (no "You must…", no imperative like fr `Répondez avec…`).
+  ✗ `You must select at least one item` → ✓ `At least one choice must be selected` (fr `Au moins une option doit être sélectionnée`).
+- Name the concrete thing: the key, value or character the reader wrote, then what to write instead. No reader should ask "which key? which value? thrown from where?".
+  ✗ `the terminal reports no ctrl or shift with this character` → ✓ `[@inquirer/core] Unknown modifier "hyper" in the shortcut "hyper+a": use ctrl or shift.` (`packages/core/src/lib/key.ts`).
+- Throw `ValidationError` (`packages/core/src/lib/errors.ts`) prefixed with the package tag, `[@inquirer/core] `. Older `[select prompt]`, `[Inquirer]` or untagged messages are not the pattern.
+- Validate where the value is configured (a theme in `makeTheme`, a shortcut in `key.ts`), so the error fires at setup with the value in hand, not on a later keypress.
+- Prefer an error that prevents the mistake to a README paragraph that explains it.
+- A translation matches its English: where the English still says "You", so does the translation; a new or edited string is factual in English and every locale. Kept on purpose, don't reopen: the "You" strings of `editor.validationError` and `confirm.invalidAnswer`.
 
-## Testing Guidelines
+## Tests
 
-Vitest owns unit coverage via `vitest.config.ts`. Co-locate specs as `*.vitest.ts` next to source, and model cross-package flows under `integration/**/**/*.test.ts`. Iterate with `yarn vitest --run packages`, then finish with `yarn test` to exercise the full matrix. Update snapshots using `yarn vitest --update`.
+- Unit tests are `*.vitest.ts` (Jest: `*.jest.ts`) beside their source in `src/`. A new test-file pattern goes everywhere CONTRIBUTING.md ("Publishing new versions") lists.
+- Few, focused tests: reuse existing stubs and fixtures, no custom mocks; test a behavior shared by all prompts through an existing prompt; assert behavior, not implementation.
 
-Keep tests simple and focused. Reuse existing test stubs and fixtures rather than creating custom mocks. If a behavior affects all prompts, test it with an existing prompt type rather than creating a specialized stub. Write tests that verify actual behavior rather than implementation details. Prefer straightforward assertions over complex validation logic.
+## Commits and pull requests
 
-## Package-Specific Code Style
-
-### Type Declarations
-
-Prefer `type` over `interface` for all object shapes. Never prefix type names with `I` (no `IEditorParams`, `IFileOptions`). Use descriptive names without Hungarian notation: `EditorParams`, `FileOptions`.
-
-### Node.js Built-in Imports
-
-Always use the `node:` protocol prefix for Node.js built-in modules: `import { spawn } from 'node:child_process'`, `import { readFileSync } from 'node:fs'`. This is enforced by linting.
-
-### Error Classes
-
-Model custom error classes after the style in `packages/core/src/lib/errors.ts`:
-
-- Declare `override name = 'ErrorName'` as a class field (not set in the constructor).
-- Pass `{ cause: originalError }` to `super()` to populate `this.cause` per the standard `Error` API.
-- Do not add a separate `originalError` instance field.
-- Do not include copyright header comments.
-
-### Async Patterns
-
-All async operations must be Promise-based. Do not use Node-style callbacks `(err, result) => void`. Do not use `setImmediate` to defer callbacks; use `await` and `Promise` directly. Wrap event-emitter-based APIs (like `child_process.spawn`) in `new Promise(...)`.
-
-### Test File Location
-
-Unit tests must be co-located as `*.vitest.ts` files beside their source files inside `src/` (Jest suites use `*.jest.ts`). Separate `test/` directories are not used.
-
-## Commit & Pull Request Guidelines
-
-Follow Conventional Commit prefixes such as `feat:`, `fix:`, `docs:`, or `chore:`; keep scopes lowercase (`feat(@inquirer/package-name): add fuzzy search`). Summaries should stay imperative and under 80 characters. Pull requests must describe the change, list the commands run (for example `yarn test`), and link issues or discussions. Attach terminal recordings or screenshots for UX-facing changes, and ensure lockfiles and generated readme fragments stay current.
+- Conventional Commits, package as scope: `feat(@inquirer/checkbox): add fuzzy search`. PRs are squash-merged, the title becoming the subject plus ` (#123)`: keep it under ~90 characters (commitlint caps headers at 100).
+- A PR states what changed, the commands run and the linked issue; a UX change adds a recording or screenshot.
