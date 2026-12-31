@@ -79,12 +79,22 @@ function formatValue({
   return formattedValue;
 }
 
+// Whether `line` is `value` with one character inserted anywhere: the key just
+// typed, wherever the cursor was. Past the first difference, skipping that one
+// character must give the rest of the value.
+function isOneInsertion(line: string, value: string): boolean {
+  if (line.length !== value.length + 1) return false;
+  let i = 0;
+  while (i < value.length && line[i] === value[i]) i++;
+  return line.slice(i + 1) === value.slice(i);
+}
+
 // Readline has already applied the key to its line (a letter, a tab, ctrl+u's
 // wipe, keys typed while validating): put the prompt's own value back. One
 // typed character is removed with a backspace, which keeps the cursor in place;
 // the guarded rewrite is what makes sure the line ends up as the value.
 function restoreLine(rl: InquirerReadline, value: string): void {
-  if (rl.line.length === value.length + 1) {
+  if (isOneInsertion(rl.line, value)) {
     rl.write('', { name: 'backspace' });
   }
   if (rl.line !== value) {
