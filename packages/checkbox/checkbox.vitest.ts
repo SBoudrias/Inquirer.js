@@ -1391,7 +1391,7 @@ describe('checkbox prompt', () => {
         message: 'Select a number',
         choices: numberedChoices,
         shortcuts: {
-          all: { name: 'b' },
+          all: 'b',
         },
       });
 
@@ -1448,7 +1448,7 @@ describe('checkbox prompt', () => {
       message: 'Select a number',
       choices: numberedChoices,
       shortcuts: {
-        invert: { name: 'j' },
+        invert: 'j',
       },
     });
 

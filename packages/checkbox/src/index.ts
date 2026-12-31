@@ -27,10 +27,13 @@ type CheckboxShortcutAction = 'all' | 'invert';
 // A shortcut key, in the object form core's matcher reads.
 type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
 
-/** The shortcuts a user can rebind; `null` turns one off. */
+/**
+ * The shortcuts a user can rebind; `null` turns one off. The deprecated
+ * `config.shortcuts` option also took the string form of a chord.
+ */
 type CheckboxShortcutOverrides = {
-  all?: ShortcutKey | null;
-  invert?: ShortcutKey | null;
+  all?: ShortcutKey | string | null;
+  invert?: ShortcutKey | string | null;
 };
 
 type CheckboxTheme = {
@@ -55,6 +58,13 @@ type CheckboxTheme = {
    * `config.shortcuts` overrides them for a single call.
    */
   shortcuts: Record<CheckboxShortcutAction, ShortcutKey | null>;
+};
+
+// `config.shortcuts` (deprecated) also took a chord as a string: `makeTheme`
+// reads a string spec the way `matchKeypress` does, so the legacy slice merges
+// into a theme whose shortcut values admit one.
+type CheckboxShortcutTheme = Omit<CheckboxTheme, 'shortcuts'> & {
+  shortcuts: Record<CheckboxShortcutAction, ShortcutKey | string | null>;
 };
 
 const checkboxTheme: CheckboxTheme = {
@@ -89,22 +99,19 @@ const ownKeyLabels: ReadonlySet<string> = new Set(
 
 // A shortcut kept for the prompt: the spec the match reads, and the label the
 // help line prints (formatted once here).
-type ResolvedShortcut = { spec: ShortcutKey; label: string };
+type ResolvedShortcut = { spec: ShortcutKey | string; label: string };
 type ResolvedShortcuts = Partial<Record<CheckboxShortcutAction, ResolvedShortcut>>;
 
-// Merge the theme slice (it carries the defaults) with `config.shortcuts`, the
-// per-call value winning, then drop a shortcut landing on a key the prompt
-// reads itself. `makeTheme` has already refused an unreachable chord and two
+// Drop a shortcut landing on a key the prompt reads itself; `makeTheme` has
+// already merged the theme slices and refused an unreachable chord and two
 // actions on one key.
 function resolveShortcuts(
-  fromTheme: CheckboxTheme['shortcuts'],
-  fromConfig: CheckboxShortcutOverrides | undefined,
+  fromTheme: CheckboxShortcutTheme['shortcuts'],
 ): ResolvedShortcuts {
   const resolved: ResolvedShortcuts = {};
 
   for (const action of shortcutActions) {
-    const configured = fromConfig?.[action];
-    const input = configured === undefined ? fromTheme[action] : configured;
+    const input = fromTheme[action];
     if (input == null) continue;
 
     const printed = formatKey(input);
@@ -175,7 +182,7 @@ export default createPrompt(
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
     const theme = useMemo(
       () =>
-        makeTheme<CheckboxTheme>(
+        makeTheme<CheckboxShortcutTheme>(
           checkboxTheme,
           config.theme,
           // The deprecated `config.shortcuts` merges like a theme slice, so
@@ -189,21 +196,8 @@ export default createPrompt(
         config.shortcuts,
       ],
     );
-    // `config.shortcuts` is deprecated in `theme.shortcuts`' favour and still
-    // wins over it; the resolved table drives both the match and the help line.
-    const shortcuts = useMemo(
-      () =>
-        resolveShortcuts(
-          theme.shortcuts,
-          // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy shortcuts option
-          config.shortcuts,
-        ),
-      [
-        theme.shortcuts,
-        // oxlint-disable-next-line typescript/no-deprecated -- the legacy shortcuts option is a memo dependency
-        config.shortcuts,
-      ],
-    );
+    // The resolved table drives both the match and the help line.
+    const shortcuts = useMemo(() => resolveShortcuts(theme.shortcuts), [theme.shortcuts]);
     // A shortcut on a vim (or emacs) motion turns that binding off for the
     // whole prompt, so the shortcut works and the arrows still move.
     const keybindings = useMemo(() => {

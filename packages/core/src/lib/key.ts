@@ -217,7 +217,7 @@ function specMatches(key: KeypressEvent, spec: KeySpec): boolean {
  * Whether a keypress is the one a spec describes.
  *
  * A spec is the `{ name, ctrl?, shift? }` object or its user-facing string
- * form (`'a'`, `'ctrl+t'`, `'⏎'`), or `null`/`undefined` (nothing matches — a
+ * form (`'a'`, `'ctrl+t'`, `'↑'`), or `null`/`undefined` (nothing matches — a
  * shortcut the user turned off).
  */
 export function matchKeypress(
@@ -229,7 +229,7 @@ export function matchKeypress(
 }
 
 /**
- * The user-facing string of a spec: `'ctrl+t'`, `'⏎'`, `'shift+tab'`, `'A'`.
+ * The user-facing string of a spec: `'ctrl+t'`, `'↑'`, `'shift+tab'`, `'A'`.
  *
  * Every spec has a string spelling, and `formatKey` and the parser round-trip:
  * for every keypress, `matchKeypress(key, spec)` and
