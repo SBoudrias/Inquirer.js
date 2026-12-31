@@ -1,7 +1,7 @@
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
 import { HookError, ValidationError } from './errors.ts';
-import type { KeyDispatch } from './key-dispatch.ts';
+import type { PromptReadline } from './prompt-readline.ts';
 
 // Capture the real queueMicrotask at module load time so it keeps working
 // when test frameworks mock timers (vi.useFakeTimers()) — a deferred paint
@@ -38,9 +38,9 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 }
 
 type HookStore = {
-  // The prompt's key dispatch and its readline. `undefined` once the prompt
-  // settled, so the store retains neither.
-  keys: KeyDispatch | undefined;
+  // The prompt's readline. `undefined` once the prompt settled, so the store
+  // no longer retains it.
+  readline: PromptReadline | undefined;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -56,9 +56,9 @@ type HookStore = {
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
 
-function createStore(keys: KeyDispatch): HookStore {
+function createStore(rl: PromptReadline): HookStore {
   return {
-    keys,
+    readline: rl,
     hooks: [],
     hooksCleanup: new Map(),
     hooksEffect: [],
@@ -71,13 +71,13 @@ function createStore(keys: KeyDispatch): HookStore {
 
 // Run callback in with the hook engine setup.
 export function withHooks<T>(
-  keys: KeyDispatch,
+  rl: PromptReadline,
   cb: (cycle: (render: () => void) => void) => T,
 ): T {
-  const store = createStore(keys);
+  const store = createStore(rl);
 
   function cycle(render: () => void) {
-    if (!store.keys) return;
+    if (!store.readline) return;
     store.handleChange = () => {
       store.index = 0;
       render();
@@ -123,17 +123,17 @@ export function depsEqual(
   return true;
 }
 
-// The prompt's key dispatch, where `useKeypress` registers its handler.
-export function keyDispatch(): KeyDispatch {
-  const { keys } = getStore();
-  if (!keys) {
+// The prompt's readline wrapper, where `useKeypress` registers its handler.
+export function promptReadline(): PromptReadline {
+  const { readline: rl } = getStore();
+  if (!rl) {
     throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
   }
-  return keys;
+  return rl;
 }
 
 export function readline(): InquirerReadline {
-  return keyDispatch().rl;
+  return promptReadline().rl;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
@@ -254,10 +254,10 @@ export const effectScheduler = {
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
-    if (!store.keys) return;
+    if (!store.readline) return;
 
     store.hooksEffect.push(() => {
-      const rl = store.keys?.rl;
+      const rl = store.readline?.rl;
       if (!rl) return;
       store.hooksCleanup.get(pointer)?.();
 
@@ -301,7 +301,7 @@ export const effectScheduler = {
     const store = getStore();
     if (store.settled) return;
     store.settled = true;
-    store.keys = undefined;
+    store.readline = undefined;
     store.hooks.length = 0;
     store.handleChange = noop;
     this.clearAll();

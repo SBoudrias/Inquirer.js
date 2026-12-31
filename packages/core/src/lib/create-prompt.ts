@@ -1,4 +1,3 @@
-import * as readline from 'node:readline';
 import { AsyncResource } from 'node:async_hooks';
 import type { Prompt, InquirerReadline } from '@inquirer/type';
 import MuteStream from 'mute-stream';
@@ -11,7 +10,7 @@ import {
   runAllCleanups,
 } from './hook-engine.ts';
 import { AbortPromptError, ExitPromptError } from './errors.ts';
-import { KeyDispatch } from './key-dispatch.ts';
+import { PromptReadline } from './prompt-readline.ts';
 import path from 'node:path';
 
 // Capture the real setImmediate at module load time so it works even when test
@@ -106,19 +105,10 @@ export function createPrompt<Value, Config>(
     const output = new MuteStream();
     output.pipe(context.output ?? process.stdout, { end: false });
 
-    /* oxlint-disable typescript/no-unsafe-type-assertion */
-    const createInterface = () =>
-      readline.createInterface({
-        terminal: true,
-        input,
-        output,
-      }) as unknown as InquirerReadline;
-    /* oxlint-enable typescript/no-unsafe-type-assertion */
-
     // Core hands each key to readline itself, after the prompt's handlers had
-    // a chance to prevent it (see `KeyDispatch`).
-    const keys = new KeyDispatch(input, createInterface);
-    const { rl } = keys;
+    // a chance to prevent it (see `PromptReadline`).
+    const promptReadline = new PromptReadline({ input, output });
+    const { rl } = promptReadline;
 
     // Mute the output after readline has initialized so readline can perform
     // any terminal setup writes (e.g. Windows Console API initialization)
@@ -134,7 +124,7 @@ export function createPrompt<Value, Config>(
     // signal-exit's libuv Signal handles) register in the caller's async
     // context and never retain this prompt's HookStore.
     const { clearEffects, disposeEffects, runCycle, batchUpdates } = withHooks(
-      keys,
+      promptReadline,
       (cycle) => ({
         // Clear hook effects synchronously before the prompt settles: readline
         // emits keypresses synchronously within a single data event, so a
@@ -269,7 +259,7 @@ export function createPrompt<Value, Config>(
       // deferred TTY tick (see below) must reach readline alone, or the check
       // would write a cursor move before the first paint. Each key renders
       // once, after all its handlers and readline's edit.
-      cleanups.add(keys.attach(batchUpdates));
+      cleanups.add(promptReadline.attach(batchUpdates));
 
       // Re-renders only happen when state changes, but readline's cursor can
       // still move on keys like Left/Right and needs a manual update because

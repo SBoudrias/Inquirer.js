@@ -1,3 +1,4 @@
+import * as readline from 'node:readline';
 import type { InquirerReadline } from '@inquirer/type';
 import type { KeypressEvent } from './key.ts';
 import { formatKey } from './key.ts';
@@ -41,30 +42,43 @@ function printKey(key: ReadlineKey): string {
 }
 
 /**
- * Core's side of readline's key handling. Readline edits its line from a
- * `keypress` listener it adds to the input in `createInterface`; the dispatch
- * detaches that listener and runs, per key: the prompt's `useKeypress`
- * handlers, then readline's listener (unless a handler prevented the key).
+ * The prompt's readline, with core handling its keys. Readline edits its line
+ * from a `keypress` listener it adds to the input when it is created; once
+ * attached, the prompt readline detaches that listener and runs, per key: the
+ * prompt's `useKeypress` handlers, then readline's listener (unless a handler
+ * prevented the key).
  *
  * Readline's edit is applied lazily, so a handler can cancel the key before it
  * lands: the first time a handler uses the `rl` it was passed (a Proxy), or
  * when its synchronous part returns. A handler that reads the line after
  * deciding sees it edited, as when readline ran first.
  */
-export class KeyDispatch {
+export class PromptReadline {
   readonly rl: InquirerReadline;
   readonly #readlineListeners: ReadonlyArray<KeypressListener>;
   readonly #handlers = new Set<(keypress: Keypress) => void>();
 
   /** Create the readline, keeping the `keypress` listeners it adds to `input`. */
-  constructor(input: NodeJS.ReadableStream, createInterface: () => InquirerReadline) {
+  constructor({
+    input,
+    output,
+  }: {
+    input: NodeJS.ReadableStream;
+    output: NodeJS.WritableStream;
+  }) {
     const readlineListeners: KeypressListener[] = [];
     const capture = (event: string | symbol, listener: KeypressListener) => {
       if (event === 'keypress') readlineListeners.push(listener);
     };
     input.on('newListener', capture);
     try {
-      this.rl = createInterface();
+      /* oxlint-disable typescript/no-unsafe-type-assertion */
+      this.rl = readline.createInterface({
+        terminal: true,
+        input,
+        output,
+      }) as unknown as InquirerReadline;
+      /* oxlint-enable typescript/no-unsafe-type-assertion */
     } finally {
       input.removeListener('newListener', capture);
     }
@@ -87,8 +101,8 @@ export class KeyDispatch {
     return this.#detach;
   }
 
-  /** Add a handler; the disposer removes it. */
-  add(handler: (keypress: Keypress) => void): () => void {
+  /** Add a key handler; the disposer removes it. */
+  onKeypress(handler: (keypress: Keypress) => void): () => void {
     this.#handlers.add(handler);
     return () => this.#handlers.delete(handler);
   }

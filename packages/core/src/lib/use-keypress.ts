@@ -1,10 +1,10 @@
 import { AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
-import type { CancelableKeypressEvent, Keypress } from './key-dispatch.ts';
+import type { CancelableKeypressEvent, Keypress } from './prompt-readline.ts';
 import { useRef } from './use-ref.ts';
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
-import { keyDispatch } from './hook-engine.ts';
+import { promptReadline } from './hook-engine.ts';
 
 /**
  * Run `userHandler` on every key, before readline edits its line with it.
@@ -51,7 +51,7 @@ export function useKeypress(
       }
     });
 
-    const remove = keyDispatch().add(handler);
+    const remove = promptReadline().onKeypress(handler);
     return () => {
       ignore = true;
       remove();
