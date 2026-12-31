@@ -62,10 +62,13 @@ type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 // done. Only the idle state carries an error, so a validating or done prompt
 // cannot hold a rejected choice's error; the source subscription
 // (`useAsyncSource`) and the list (`useListPrompt`) keep their own state.
+//
+// The done state holds the label of the choice Enter confirmed: a batch that
+// settles during `validate()` can make another choice active.
 type SearchState =
   | { status: 'idle'; term: string; error: string | undefined }
   | { status: 'validating'; term: string }
-  | { status: 'done'; term: string };
+  | { status: 'done'; term: string; answer: string };
 
 // Transitions rather than keys: `input` is a new query, which also dismisses
 // the previous query's rejection or validation; `navigate` moves the cursor
@@ -74,7 +77,7 @@ type SearchAction =
   | { type: 'input'; term: string }
   | { type: 'navigate' }
   | { type: 'submit' }
-  | { type: 'accept' }
+  | { type: 'accept'; answer: string }
   | { type: 'reject'; error: string };
 
 function searchReducer(state: SearchState, action: SearchAction): SearchState {
@@ -95,7 +98,9 @@ function searchReducer(state: SearchState, action: SearchAction): SearchState {
     case 'submit':
       return state.status === 'idle' ? { status: 'validating', term: state.term } : state;
     case 'accept':
-      return state.status === 'validating' ? { status: 'done', term: state.term } : state;
+      return state.status === 'validating'
+        ? { status: 'done', term: state.term, answer: action.answer }
+        : state;
     case 'reject':
       return state.status === 'validating'
         ? { status: 'idle', term: state.term, error: action.error }
@@ -170,13 +175,15 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
 }
 
 // The prompt's status: the state's own status, except that an idle prompt
-// whose source is pending is loading. While loading, typing still changes the
-// term and only Enter, Tab and up/down do nothing; while validating, the
-// keypress handler ignores every key.
-function promptStatus(state: SearchState, source: { status: string }): Status {
-  return state.status === 'idle' && source.status === 'pending'
-    ? 'loading'
-    : state.status;
+// whose shown batch does not answer the term yet is loading. While loading,
+// typing still changes the term and Tab and up/down do nothing; while
+// validating, the keypress handler ignores every key.
+//
+// A synchronous source is loading for the one microtask its batch takes to
+// settle; the prefix waits before it shows a spinner, so that frame paints
+// as idle.
+function promptStatus(state: SearchState, source: { pending: boolean }): Status {
+  return state.status === 'idle' && source.pending ? 'loading' : state.status;
 }
 
 // The styled error shown in place of the choices, by precedence: a rejected
@@ -292,7 +299,7 @@ export default createPrompt(
         const isValid = await validate(choice.value);
 
         if (isValid === true) {
-          dispatch({ type: 'accept' });
+          dispatch({ type: 'accept', answer: choice.short });
           done(choice.value);
           return;
         }
@@ -313,7 +320,9 @@ export default createPrompt(
         }
       };
 
-      if (state.status === 'validating') {
+      // `status` is this render's: each key renders before the next one in its
+      // chunk runs, so it holds even when the keys arrived together.
+      if (status === 'validating') {
         // Keys pressed while validating don't reach the term: the line is put
         // back to the term. A key that only moves the cursor leaves the line
         // equal to the term, so the cursor stays where it moved.
@@ -325,7 +334,14 @@ export default createPrompt(
         return;
       }
       if (isEnterKey(key)) {
-        if (active && status === 'idle') {
+        // While loading, the active choice is still the answer when the term
+        // already is its name (Tab completed it, or it was typed out): the
+        // answer is the same whatever the lookup returns.
+        if (
+          active &&
+          (status === 'idle' ||
+            isSameTerm(stripVTControlCharacters(active.name), searchTerm))
+        ) {
           await submitChoice(active);
         } else {
           // Reset the readline line value to the previous value. On line event, the value
@@ -343,7 +359,7 @@ export default createPrompt(
         }
       } else if (isUpKey(key) || isDownKey(key)) {
         restoreLine(rl, searchTerm);
-        if (status !== 'loading') {
+        if (status === 'idle') {
           const target = adjacentChoice(active, key);
           if (target) {
             target.setActive();
@@ -367,11 +383,11 @@ export default createPrompt(
 
     const error = errorMessage(theme, state, source, isEmptyResult);
 
-    if (status === 'done' && active) {
+    if (state.status === 'done') {
       return theme.style.statusLine({
         prefix,
         message,
-        answer: theme.style.answer(active.short),
+        answer: theme.style.answer(state.answer),
       });
     }
     const searchStr = theme.style.searchTerm(searchTerm);

@@ -1,4 +1,5 @@
 import { useEffect } from './use-effect.ts';
+import { useMemo } from './use-memo.ts';
 import { useRef } from './use-ref.ts';
 import { useState } from './use-state.ts';
 
@@ -23,12 +24,22 @@ type AsyncSource<Value> = (opt: { signal: AbortSignal }) => Value | PromiseLike<
  * - `version`: increments by one on every settle. Equal values from
  *   distinct fetches still advance it, so consumers can react to each
  *   fetched batch even when values repeat.
+ * - `pending`: whether `value` answers older `deps` than this render's,
+ *   because the fetch for the current ones has not settled yet. It is
+ *   `true` from the render that changed `deps`, including the one
+ *   microtask a synchronous source takes, while `status` stays `'ready'`
+ *   for those so a sync source never flashes a `'pending'` frame.
  */
 type AsyncSourceHandle<Value> = {
   status: 'pending' | 'ready' | 'error';
   value: Value | undefined;
   error: unknown;
   version: number;
+  pending: boolean;
+};
+
+type SettledState<Value> = Omit<AsyncSourceHandle<Value>, 'pending'> & {
+  request: object;
 };
 
 // Captured before any timer mocking: sync settles are always deferred
@@ -55,11 +66,15 @@ export function useAsyncSource<Value>(
   source: AsyncSource<Value>,
   deps: ReadonlyArray<unknown>,
 ): AsyncSourceHandle<Value> {
-  const [handle, setHandle] = useState<AsyncSourceHandle<Value>>({
+  // A fresh token per deps change, made during render: the settled state
+  // carries the token it answers, so `pending` is known at render time.
+  const request = useMemo(() => ({}), deps);
+  const [handle, setHandle] = useState<SettledState<Value>>({
     status: 'pending',
     value: undefined,
     error: undefined,
     version: 0,
+    request: {},
   });
 
   const versionRef = useRef(handle);
@@ -94,6 +109,7 @@ export function useAsyncSource<Value>(
         value: next,
         error,
         version: version + 1,
+        request,
       });
     };
 
@@ -137,5 +153,6 @@ export function useAsyncSource<Value>(
     };
   }, deps);
 
-  return handle;
+  const { request: settledRequest, ...snapshot } = handle;
+  return { ...snapshot, pending: settledRequest !== request };
 }

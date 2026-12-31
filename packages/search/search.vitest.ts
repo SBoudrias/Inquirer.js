@@ -89,6 +89,108 @@ describe('search prompt', () => {
     expect(terms.at(-1)).toBe('Quebec');
   });
 
+  it.each([
+    { key: 'Enter', sequence: '\r' },
+    { key: 'Tab', sequence: '\t' },
+  ])(
+    'ignores stale choices when typing and $key arrive together',
+    async ({ sequence }) => {
+      const { answer, events, nextRender } = await render(search, {
+        message: 'Select a Canadian province',
+        source: getListSearch(PROVINCES),
+      });
+
+      // The input decoder delivers the whole paste before the synchronous
+      // source's new batch can settle in its microtask.
+      events.type(`Que${sequence}`);
+      await nextRender();
+      events.keypress('enter');
+
+      await expect(answer).resolves.toEqual('QC');
+    },
+  );
+
+  it('submits a typed term that names the active choice before its batch settles', async () => {
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a Canadian province',
+      source: getListSearch(PROVINCES),
+    });
+
+    // Alberta is still active from the initial batch, and the term names it:
+    // whatever the pending lookup returns, the answer is the same.
+    events.type('Alberta\r');
+
+    await expect(answer).resolves.toEqual('AB');
+    expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
+  });
+
+  it('submits a typed term that names the active choice while its async lookup is pending', async () => {
+    const { promise } = Promise.withResolvers<Array<string>>();
+    const { answer, events, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source: (term: string | undefined) => (term ? promise : ['Alberta']),
+    });
+
+    events.type('Alberta');
+    await nextRender();
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual('Alberta');
+  });
+
+  it('waits for a refreshed batch after editing back to the previous query', async () => {
+    let results = ['Alberta'];
+    const { answer, events, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source: () => results,
+    });
+
+    results = ['Quebec'];
+    events.type('Q\u007f\r'); // Type Q, Backspace, then Enter in one input chunk.
+    await nextRender();
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual('Quebec');
+  });
+
+  // Answers the name Tab completes ("Alberta") with another choice first, so
+  // a batch that settles during `validate()` makes that other choice active.
+  const aliasSource = (term: string | undefined) => {
+    if (!term) return PROVINCES;
+    if (term === 'Alberta') {
+      return [
+        { name: 'Pick Other', value: 'ZZ' },
+        { name: 'Alberta', value: 'AB' },
+      ];
+    }
+    return [];
+  };
+
+  it('answers with the choice tab completed when the source replaces it while validating', async () => {
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a Canadian province',
+      source: aliasSource,
+    });
+
+    events.type('\t\r'); // Tab completes "Alberta", Enter confirms it.
+    await expect(answer).resolves.toEqual('AB');
+    expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
+  });
+
+  it('answers with the refreshed first choice once its batch settled', async () => {
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source: aliasSource,
+    });
+
+    events.keypress('tab');
+    await nextRender();
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual('ZZ');
+    expect(getScreen()).toEqual('✔ Select a Canadian province Pick Other');
+  });
+
   it.each([{ initial: ['Alberta'] }, { initial: [] }])(
     'keeps the pending query on tab with initial results $initial',
     async ({ initial }) => {
