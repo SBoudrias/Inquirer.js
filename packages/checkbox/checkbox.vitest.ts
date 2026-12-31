@@ -826,7 +826,7 @@ describe('checkbox prompt', () => {
     await nextRender();
 
     // While validation is pending, the prompt shows its loading state.
-    vi.advanceTimersByTime(380);
+    vi.advanceTimersByTime(300);
     expect(getScreen()).toMatchInlineSnapshot(`
       "⠋ Select packages
       ❯◉ alpha
