@@ -337,8 +337,9 @@ export default createPrompt(
         restoreLine(rl, searchTerm);
         return;
       }
-      // `source` is the live handle: `pending` tells whether the shown batch
-      // still answers an older term, even when the keys arrived in one chunk.
+      // `pending` tells whether the shown batch still answers an older term.
+      // Each key renders before the next one in its chunk runs, so it holds
+      // even when the keys arrived together.
       if (source.pending && isTabKey(key)) {
         restoreLine(rl, searchTerm);
         return;

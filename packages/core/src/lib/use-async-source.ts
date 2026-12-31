@@ -153,5 +153,6 @@ export function useAsyncSource<Value>(
     };
   }, deps);
 
-  return { ...handle, pending: handle.request !== request };
+  const { request: settledRequest, ...snapshot } = handle;
+  return { ...snapshot, pending: settledRequest !== request };
 }

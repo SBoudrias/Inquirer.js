@@ -44,8 +44,8 @@ async function flush(): Promise<void> {
   for (let i = 0; i < 6; i++) await Promise.resolve();
 }
 
-// Answers whether the value it displays still awaits a fetch, read at the
-// keypress (the live handle) rather than at the last render.
+// Answers whether the value it displays still awaits a fetch, as the
+// keypress handler reads it.
 function makePendingPrompt(
   subscribe: (term: string | undefined) => string | PromiseLike<string>,
 ) {
@@ -300,9 +300,10 @@ describe('useAsyncSource', () => {
     await flush();
     expect(getScreen()).toBe('v:∅|pending:false');
 
-    // The typed term starts a fetch whose settle is one microtask away: a
-    // keypress in the same input chunk reads the live handle, where the
-    // value on screen still answers the previous term.
+    // The typed term starts a fetch whose settle is one microtask away. The
+    // render it triggers runs before the next key in the same input chunk,
+    // so that key sees `pending` while the value still answers the previous
+    // term.
     events.type('a\r');
     await expect(answer).resolves.toBe(true);
   });
