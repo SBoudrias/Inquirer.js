@@ -89,6 +89,42 @@ describe('search prompt', () => {
     expect(terms.at(-1)).toBe('Quebec');
   });
 
+  it.each([
+    { key: 'Enter', sequence: '\r' },
+    { key: 'Tab', sequence: '\t' },
+  ])(
+    'ignores stale choices when typing and $key arrive together',
+    async ({ sequence }) => {
+      const { answer, events, nextRender } = await render(search, {
+        message: 'Select a Canadian province',
+        source: getListSearch(PROVINCES),
+      });
+
+      // The input decoder delivers the whole paste before the synchronous
+      // source's new batch can settle in its microtask.
+      events.type(`Que${sequence}`);
+      await nextRender();
+      events.keypress('enter');
+
+      await expect(answer).resolves.toEqual('QC');
+    },
+  );
+
+  it('waits for a refreshed batch after editing back to the previous query', async () => {
+    let results = ['Alberta'];
+    const { answer, events, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source: () => results,
+    });
+
+    results = ['Quebec'];
+    events.type('Q\u007f\r'); // Type Q, Backspace, then Enter in one input chunk.
+    await nextRender();
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual('Quebec');
+  });
+
   it.each([{ initial: ['Alberta'] }, { initial: [] }])(
     'keeps the pending query on tab with initial results $initial',
     async ({ initial }) => {

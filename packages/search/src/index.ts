@@ -169,6 +169,17 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
   return target === active ? undefined : target;
 }
 
+// Whether Enter may submit the active choice: the shown batch answers the
+// term, or the last Tab completed the term to the active choice's name, whose
+// lookup has not settled yet.
+function canSubmit(
+  source: { pending: boolean },
+  tabCompleted: string | undefined,
+  term: string,
+): boolean {
+  return !source.pending || tabCompleted === term;
+}
+
 // The prompt's status: the state's own status, except that an idle prompt
 // whose source is pending is loading. While loading, typing still changes the
 // term and only Enter, Tab and up/down do nothing; while validating, the
@@ -236,6 +247,9 @@ export default createPrompt(
     );
 
     const defaultApplied = useRef(false);
+    // The choice name the last Tab completed to. Any edit or arrow key clears
+    // it, so it only matches the term when Tab is the last key that shaped it.
+    const tabCompleted = useRef<string | undefined>(undefined);
 
     const status = promptStatus(state, source);
     // The search settled on a non-empty term with nothing to show.
@@ -320,12 +334,19 @@ export default createPrompt(
         restoreLine(rl, searchTerm);
         return;
       }
-      if (status === 'loading' && isTabKey(key)) {
+      // `source` is the live handle: `pending` tells whether the shown batch
+      // still answers an older term, even when the keys arrived in one chunk.
+      if (source.pending && isTabKey(key)) {
         restoreLine(rl, searchTerm);
         return;
       }
       if (isEnterKey(key)) {
-        if (active && status === 'idle') {
+        if (
+          active &&
+          status === 'idle' &&
+          canSubmit(source, tabCompleted.current, searchTerm)
+        ) {
+          tabCompleted.current = undefined;
           await submitChoice(active);
         } else {
           // Reset the readline line value to the previous value. On line event, the value
@@ -339,11 +360,13 @@ export default createPrompt(
           restoreLine(rl, searchTerm);
         } else {
           restoreLine(rl, completion);
+          tabCompleted.current = completion;
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
         restoreLine(rl, searchTerm);
-        if (status !== 'loading') {
+        tabCompleted.current = undefined;
+        if (!source.pending) {
           const target = adjacentChoice(active, key);
           if (target) {
             target.setActive();
@@ -351,6 +374,7 @@ export default createPrompt(
           }
         }
       } else {
+        if (rl.line !== searchTerm) tabCompleted.current = undefined;
         dispatch({ type: 'input', term: rl.line });
       }
     });
