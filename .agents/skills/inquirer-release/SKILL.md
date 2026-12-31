@@ -1,6 +1,6 @@
 ---
 name: inquirer-release
-description: Cut an Inquirer.js release — lerna version with --no-private, verify dependency ranges, push with tags, watch the publish workflow, publish the GitHub release notes as soon as it succeeds, and hand off to the maintainer's npm stage approve. Use when the user asks to cut, stage or publish a release of Inquirer.js or its @inquirer/* packages.
+description: Cut, stage or publish a release of Inquirer.js or its @inquirer/* packages — version, push with tags, watch the publish workflow, publish the release notes, hand off npm stage approve.
 ---
 
 # Cut an Inquirer.js release
