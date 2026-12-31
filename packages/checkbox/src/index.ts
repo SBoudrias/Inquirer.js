@@ -5,6 +5,8 @@ import {
   useKeypress,
   usePrefix,
   makeTheme,
+  formatKey,
+  matchKeypress,
   isUpKey,
   isDownKey,
   isSpaceKey,
@@ -20,6 +22,8 @@ import { cursorHide } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
+
+type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
 
 type CheckboxTheme = {
   icon: {
@@ -38,22 +42,9 @@ type CheckboxTheme = {
     description: (text: string) => string;
   };
   i18n: { disabledError: string; requiredError: string };
+  /** The keys of the `all` and `invert` shortcuts; `null` turns one off. */
+  shortcuts: Record<'all' | 'invert', ShortcutKey | string | null>;
 };
-
-type CheckboxShortcuts = {
-  all?: string | null;
-  invert?: string | null;
-};
-
-// The vim `j`/`k` motions fire on every keystroke, and a shortcut is compared
-// with a whole `key.name` (readline reports `J` and `K` as `j` and `k`), so
-// only a shortcut that is that single letter collides with them: a named key
-// such as `backspace` holds a `k` and is not the motion.
-const vimMotionRegex = /^[jk]$/i;
-
-function overlapsVimMotion(shortcut: string | null | undefined): boolean {
-  return shortcut != null && vimMotionRegex.test(shortcut);
-}
 
 const checkboxTheme: CheckboxTheme = {
   icon: {
@@ -73,7 +64,14 @@ const checkboxTheme: CheckboxTheme = {
     disabledError: 'This option is disabled and cannot be toggled.',
     requiredError: 'At least one choice must be selected',
   },
+  shortcuts: { all: { name: 'a' }, invert: { name: 'i' } },
 };
+
+// The prompt's own keys win over a shortcut on them, so the help line leaves
+// such a shortcut out instead of advertising a key that never fires.
+const ownKeyLabels: ReadonlySet<string> = new Set(
+  ['up', 'down', 'space'].map((name) => formatKey({ name })),
+);
 
 type Choice<Value> = BaseChoice<Value> & {
   checkedName?: string;
@@ -102,27 +100,32 @@ type CheckboxConfig<Value = string> = {
     choices: readonly NormalizedChoice<Value>[],
   ) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<CheckboxTheme>>;
-  shortcuts?: CheckboxShortcuts;
+  /**
+   * @deprecated Use `theme.shortcuts` instead. Kept for existing callers: a
+   * value given here still wins over the theme's key for that call.
+   */
+  shortcuts?: Partial<CheckboxTheme['shortcuts']>;
 };
 
 export default createPrompt(
   <const Value>(config: CheckboxConfig<Value>, done: (value: Array<Value>) => void) => {
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
-    const shortcuts = { all: 'a', invert: 'i', ...config.shortcuts };
     const theme = useMemo(
-      () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
-      [config.theme],
-    );
-    // When a shortcut is `j` or `k`, the vim motions would steal the letter
-    // that triggers it: vim is off for the whole prompt, so the shortcut works
-    // and the arrows (plus `ctrl+n`/`ctrl+p` with `emacs`) still move.
-    const keybindings = useMemo(
       () =>
-        overlapsVimMotion(shortcuts.all) || overlapsVimMotion(shortcuts.invert)
-          ? theme.keybindings.filter((binding) => binding !== 'vim')
-          : theme.keybindings,
-      [shortcuts.all, shortcuts.invert, theme.keybindings],
+        makeTheme<CheckboxTheme>(
+          checkboxTheme,
+          config.theme,
+          // Merged as the last theme slice, so it wins and `makeTheme` checks it.
+          // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy shortcuts option
+          config.shortcuts === undefined ? undefined : { shortcuts: config.shortcuts },
+        ),
+      [
+        config.theme,
+        // oxlint-disable-next-line typescript/no-deprecated -- the legacy shortcuts option is a memo dependency
+        config.shortcuts,
+      ],
     );
+    const { keybindings } = theme;
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
     const { choices, active, page } = useListPrompt({
@@ -220,13 +223,13 @@ export default createPrompt(
           setError(undefined);
           toggle(active);
         }
-      } else if (key.name === shortcuts.all) {
+      } else if (matchKeypress(key, theme.shortcuts.all)) {
         const selectAll = choices.some(
           (choice) => choice.isSelectable() && !choice.checked,
         );
         setError(undefined);
         choices.forEach(check(selectAll));
-      } else if (key.name === shortcuts.invert) {
+      } else if (matchKeypress(key, theme.shortcuts.invert)) {
         setError(undefined);
         choices.forEach(toggle);
       } else if (isNumberKey(key)) {
@@ -267,8 +270,12 @@ export default createPrompt(
       ['↑↓', 'navigate'],
       ['space', 'select'],
     ];
-    if (shortcuts.all) keys.push([shortcuts.all, 'all']);
-    if (shortcuts.invert) keys.push([shortcuts.invert, 'invert']);
+    for (const action of ['all', 'invert'] as const) {
+      const spec = theme.shortcuts[action];
+      if (spec == null) continue;
+      const label = formatKey(spec);
+      if (!ownKeyLabels.has(label)) keys.push([label, action]);
+    }
     keys.push(['⏎', 'submit']);
 
     const helpLine = theme.style.keysHelpTip(keys);

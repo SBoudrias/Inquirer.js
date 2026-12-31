@@ -7,6 +7,8 @@ export {
   isNumberKey,
   isEnterKey,
   isShiftKey,
+  matchKeypress,
+  formatKey,
   type KeypressEvent,
   type Keybinding,
 } from './lib/key.ts';

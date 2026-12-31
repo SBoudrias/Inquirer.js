@@ -4,17 +4,25 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  isEnterKey,
   makeTheme,
+  formatKey,
+  matchKeypress,
+  isEnterKey,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 
+type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
+
 type PasswordTheme = {
   style: {
     maskedText: string;
+  };
+  /** The key that reveals the value; `null` turns it and its help line off. */
+  shortcuts: {
+    toggleMask: ShortcutKey | string | null;
   };
 };
 
@@ -22,23 +30,35 @@ const passwordTheme: PasswordTheme = {
   style: {
     maskedText: '[input is masked]',
   },
+  shortcuts: { toggleMask: { name: 't', ctrl: true } },
 };
 
 type PasswordConfig = {
   message: string;
   mask?: boolean | string;
+  /** @deprecated Use `theme.shortcuts.toggleMask` instead; `null` there is `false` here. */
   toggleMask?: boolean;
   validate?: (value: string) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<PasswordTheme>>;
 };
 
 export default createPrompt<string, PasswordConfig>((config, done) => {
-  const { toggleMask = true, validate = () => true } = config;
+  const { validate = () => true } = config;
   const theme = useMemo(
-    () => makeTheme<PasswordTheme>(passwordTheme, config.theme),
-    [config.theme],
+    () =>
+      makeTheme<PasswordTheme>(
+        passwordTheme,
+        config.theme,
+        // The legacy `toggleMask: false` turns the key off, over the theme.
+        // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy toggleMask option
+        config.toggleMask === false ? { shortcuts: { toggleMask: null } } : undefined,
+      ),
+    [
+      config.theme,
+      // oxlint-disable-next-line typescript/no-deprecated -- the legacy toggleMask option is a memo dependency
+      config.toggleMask,
+    ],
   );
-
   const [status, setStatus] = useState<Status>('idle');
   const [errorMsg, setError] = useState<string>();
   const [value, setValue] = useState<string>('');
@@ -69,7 +89,13 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
         setError(isValid || 'You must provide a valid value');
         setStatus('idle');
       }
-    } else if (toggleMask && key.ctrl && key.name === 't') {
+    } else if (matchKeypress(key, theme.shortcuts.toggleMask)) {
+      // readline has already applied the key to its line (a letter, a tab,
+      // ctrl+u's wipe): put the line back so the key doesn't reach the value.
+      if (rl.line !== value) {
+        rl.clearLine(0);
+        rl.write(value);
+      }
       setRevealed((prev) => !prev);
     } else {
       setValue(rl.line);
@@ -79,7 +105,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
 
   const message = theme.style.message(config.message, status);
 
-  const showPlaintext = toggleMask && revealed && status === 'idle';
+  const showPlaintext = revealed && status === 'idle';
 
   let formattedValue = '';
   if (showPlaintext) {
@@ -108,8 +134,10 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
   const content = theme.style.statusLine({ prefix, message, answer });
   const bottomContent = [
     errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '',
-    toggleMask && status === 'idle'
-      ? theme.style.keysHelpTip([['ctrl+t', 'toggle visibility']])
+    status === 'idle' && theme.shortcuts.toggleMask !== null
+      ? theme.style.keysHelpTip([
+          [formatKey(theme.shortcuts.toggleMask), 'toggle visibility'],
+        ])
       : '',
   ]
     .filter(Boolean)

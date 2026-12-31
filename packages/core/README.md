@@ -467,20 +467,31 @@ If your program knows that buffered input is intentional type-ahead — for exam
 > [!WARNING]
 > Only opt in when the pre-prompt keystrokes are genuinely intentional. In the wild, a TTY buffer holding leftover keystrokes is far more often noise the user doesn't want replayed into your prompt — the default discard exists for a reason.
 
+## Matching keypresses
+
+`matchKeypress(key, spec)` returns `true` when a keypress is the key `spec` describes. Write the key the way a user would (`'a'`, `'ctrl+t'`, `'shift+tab'`), or as an object (`{ name: 't', ctrl: true }`). `null` and `undefined` never match, so a shortcut the user turned off needs no special case.
+
+```ts
+import { isEnterKey, matchKeypress } from '@inquirer/core';
+
+useKeypress((key) => {
+  if (isEnterKey(key)) {
+    done(value);
+  } else if (matchKeypress(key, 'ctrl+t')) {
+    setRevealed(!revealed);
+  }
+});
+```
+
+A key only matches with the modifiers it names: `'a'` doesn't fire on `A` or `ctrl+a`. Write `'A'` for the shifted letter and `'shift+tab'` for a named key. A malformed key (`''`, `'hyper+a'`) throws a `ValidationError`.
+
+`formatKey(spec)` returns the same key as a user would write it, to label it in a help line: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, and `formatKey('shift+enter')` is `'shift+⏎'`.
+
+Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally. Prompt-level `theme.keybindings` values override the environment variable. To support them, also match `'k'`/`'j'` when `theme.keybindings` includes `'vim'`, and `'ctrl+p'`/`'ctrl+n'` when it includes `'emacs'`.
+
 ## Key utilities
 
-Listening for keypress events inside an inquirer prompt is a very common pattern. To ease this, we export a few utility functions taking in the keypress event object and return a boolean:
-
-- `isEnterKey()`
-- `isBackspaceKey()`
-- `isSpaceKey()`
-- `isTabKey()`
-- `isShiftKey()` - true when shift is held
-- `isUpKey()` - Note: pass `theme.keybindings` as the second argument to also handle vim and emacs keybindings (`k` and `ctrl+p`); without it, only the up arrow matches
-- `isDownKey()` - Note: pass `theme.keybindings` as the second argument to also handle vim and emacs keybindings (`j` and `ctrl+n`); without it, only the down arrow matches
-- `isNumberKey()` one of 1, 2, 3, 4, 5, 6, 7, 8, 9, 0
-
-Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally. Prompt-level `theme.keybindings` values override the environment variable.
+For the common keys, `isBackspaceKey()`, `isSpaceKey()`, `isTabKey()`, `isNumberKey()`, `isUpKey()` and `isDownKey()` are shorthands for [`matchKeypress()`](#matching-keypresses): `isTabKey(key)` is `matchKeypress(key, 'tab')`. `isUpKey()` and `isDownKey()` take `theme.keybindings` as a second argument to also match the vim and emacs keys. `isEnterKey()` matches the Enter that submits a prompt, and `isShiftKey()` tells whether shift is held.
 
 ## Theming
 
@@ -531,6 +542,8 @@ export default createPrompt<string, PromptConfig>((config, done) => {
   return `${prefix} ${theme.icon}`;
 });
 ```
+
+A theme's `shortcuts` record holds keys, merged whole: a later theme's `{ name: 'r' }` replaces `{ name: 't', ctrl: true }` rather than keeping its `ctrl`. `makeTheme` throws a `ValidationError` when two shortcuts are on the same key, or when a shortcut is on a key it could never receive: a plain Enter, which prompts read to submit (use `'ctrl+enter'` or `'shift+enter'`), or a chord the terminal sends as another key (`ctrl+i` is tab, `ctrl+m` is enter). A shortcut on a key a navigation mode reads (`j`/`k` for `vim`, `ctrl+n`/`ctrl+p` for `emacs`) drops that mode from the theme's `keybindings`, so the shortcut fires and the arrow keys still move.
 
 The [default theme keys cover](https://github.com/SBoudrias/Inquirer.js/blob/main/packages/core/src/lib/theme.ts):
 
