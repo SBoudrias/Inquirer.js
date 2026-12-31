@@ -177,6 +177,79 @@ describe('search prompt', () => {
     expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
   });
 
+  it('returns the validated choice when the source reuses its objects', async () => {
+    const choice = { name: 'Alberta', short: 'Alta.', value: 'AB' };
+    const lookup = Promise.withResolvers<Array<typeof choice>>();
+    const validation = Promise.withResolvers<boolean>();
+    const validate = vi.fn(() => validation.promise);
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a province',
+      source: (term?: string) => (term ? lookup.promise : [choice]),
+      validate,
+    });
+
+    events.type('\t\r');
+    await nextRender();
+    Object.assign(choice, { name: 'Quebec', short: 'Que.', value: 'QC' });
+    lookup.resolve([choice]);
+    await nextRender();
+    validation.resolve(true);
+
+    await expect(answer).resolves.toBe('AB');
+    expect(validate).toHaveBeenCalledExactlyOnceWith('AB');
+    expect(getScreen()).toBe('✔ Select a province Alta.');
+  });
+
+  it.each(['lookup', 'validation'])(
+    'reveals the file replacing a rejected folder when %s finishes first',
+    async (first) => {
+      const lookup = Promise.withResolvers<string[]>();
+      const validation = Promise.withResolvers<string>();
+      const { answer, events, getScreen, nextRender } = await render(search, {
+        message: 'Select a file',
+        source: (term?: string) => (term ? lookup.promise : ['dist/']),
+        validate: (file: string) => (file === 'dist/' ? validation.promise : true),
+      });
+
+      events.type('\t\r'); // Complete and submit the folder in one input chunk.
+      const load = () => lookup.resolve(['dist/index.js', 'dist/main.js']);
+      const reject = () => validation.resolve('A file is required');
+      const [earlier, later] = first === 'lookup' ? [load, reject] : [reject, load];
+      earlier();
+      await nextRender();
+      later();
+      await nextRender();
+
+      const screen = getScreen();
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('dist/index.js');
+      expect(screen).toContain('❯ dist/index.js');
+      expect(screen).not.toContain('A file is required');
+    },
+  );
+
+  it.each([
+    { value: 'AB', showError: true },
+    { value: 'other', showError: false },
+  ])(
+    'keeps a rejection only for the rejected value ($value)',
+    async ({ value, showError }) => {
+      const { answer, events, getScreen, nextRender } = await render(search, {
+        message: 'Select a place',
+        source: (term?: string) => [{ name: 'Alberta', value: term ? value : 'AB' }],
+        validate: vi.fn().mockReturnValueOnce('Unavailable').mockReturnValue(true),
+      });
+
+      events.type('\t\r');
+      await nextRender();
+      const screen = getScreen();
+      events.keypress('enter');
+      await expect(answer).resolves.toBe(value);
+      expect(screen.includes('> Unavailable')).toBe(showError);
+      expect(screen.includes('❯ Alberta')).toBe(!showError);
+    },
+  );
+
   it('answers with the refreshed first choice once its batch settled', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a Canadian province',

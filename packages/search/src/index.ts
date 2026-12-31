@@ -57,6 +57,8 @@ type SearchConfig<Value = string> = {
 
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
+type Rejection = { value: unknown; message: string };
+
 // Flow state of the prompt: the query the source searches on, and the
 // submission of the active choice — idle, validating a `validate()` run, or
 // done. Only the idle state carries an error, so a validating or done prompt
@@ -66,7 +68,7 @@ type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 // The done state holds the label of the choice Enter confirmed: a batch that
 // settles during `validate()` can make another choice active.
 type SearchState =
-  | { status: 'idle'; term: string; error: string | undefined }
+  | { status: 'idle'; term: string; error: Rejection | undefined }
   | { status: 'validating'; term: string }
   | { status: 'done'; term: string; answer: string };
 
@@ -78,7 +80,7 @@ type SearchAction =
   | { type: 'navigate' }
   | { type: 'submit' }
   | { type: 'accept'; answer: string }
-  | { type: 'reject'; error: string };
+  | { type: 'reject'; error: Rejection };
 
 function searchReducer(state: SearchState, action: SearchAction): SearchState {
   if (state.status === 'done') return state;
@@ -186,17 +188,25 @@ function promptStatus(state: SearchState, source: { pending: boolean }): Status 
   return state.status === 'idle' && source.pending ? 'loading' : state.status;
 }
 
-// The styled error shown in place of the choices, by precedence: a rejected
-// choice's error (only the idle state carries one), then a failed source, then
-// a search that came back empty.
+// A refresh can change the selection before or after validation finishes.
+// Keep the rejection until Enter would submit a different value.
+function currentRejection(
+  state: SearchState,
+  active: Choice<unknown> | undefined,
+): string | undefined {
+  if (state.status !== 'idle' || state.error === undefined) return undefined;
+  if (active && !Object.is(active.value, state.error.value)) return undefined;
+  return state.error.message;
+}
+
 function errorMessage(
   theme: Theme<SearchTheme>,
-  state: SearchState,
+  rejection: string | undefined,
   source: { status: string; error: unknown },
   isEmptyResult: boolean,
 ): string | undefined {
-  if (state.status === 'idle' && state.error !== undefined) {
-    return theme.style.error(state.error);
+  if (rejection !== undefined) {
+    return theme.style.error(rejection);
   }
   if (source.status === 'error') {
     return theme.style.error(
@@ -294,7 +304,9 @@ export default createPrompt(
       // Validate the choice, then complete the prompt with it, or put a term
       // back on readline's line: the rejected term with its error, or the
       // choice's name as a new term.
-      const submitChoice = async (choice: NonNullable<typeof active>) => {
+      const submitChoice = async (selected: NonNullable<typeof active>) => {
+        // The list can reuse this live item for a different value during validation.
+        const choice = selected.toData();
         dispatch({ type: 'submit' });
         const isValid = await validate(choice.value);
 
@@ -311,7 +323,10 @@ export default createPrompt(
           restoreLine(rl, searchTerm);
           dispatch({
             type: 'reject',
-            error: isValid || 'You must provide a valid value',
+            error: {
+              value: choice.value,
+              message: isValid || 'You must provide a valid value',
+            },
           });
         } else {
           // Reset line with new search term
@@ -381,8 +396,6 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    const error = errorMessage(theme, state, source, isEmptyResult);
-
     if (state.status === 'done') {
       return theme.style.statusLine({
         prefix,
@@ -390,6 +403,9 @@ export default createPrompt(
         answer: theme.style.answer(state.answer),
       });
     }
+
+    const rejection = currentRejection(state, active);
+    const error = errorMessage(theme, rejection, source, isEmptyResult);
     const searchStr = theme.style.searchTerm(searchTerm);
 
     const header = theme.style.statusLine({
