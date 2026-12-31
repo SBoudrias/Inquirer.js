@@ -95,7 +95,9 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       if (rl.line.length > value.length) {
         // Undo just the character readline inserted, keeping the cursor in place.
         rl.write('', { name: 'backspace' });
-      } else if (rl.line !== value) {
+      }
+      // Anything else (ctrl+y's yank, ctrl+u's wipe) puts the whole line back.
+      if (rl.line !== value) {
         rl.clearLine(0);
         rl.write(value);
       }

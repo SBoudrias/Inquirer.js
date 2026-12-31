@@ -78,6 +78,7 @@ describe('makeTheme()', () => {
     ],
     ['ctrl+/', 'ctrl+/', 'the terminal reports no ctrl or shift with this character'],
     ['shift+?', 'shift+?', 'the terminal reports no ctrl or shift with this character'],
+    ['shift+`', 'shift+`', 'the terminal reports no ctrl or shift with this character'],
     ['enter', '⏎', 'the prompt reads enter to submit'],
     ['return', '⏎', 'the prompt reads enter to submit'],
     [
@@ -89,6 +90,10 @@ describe('makeTheme()', () => {
     expect(() => makeTheme({ shortcuts: { toggle: spec } } as object)).toThrow(
       `[@inquirer/core] "${label}" can never fire as a shortcut: ${reason}.`,
     );
+  });
+
+  it('accepts ctrl+`, which readline reports for the NUL byte', () => {
+    expect(() => makeTheme({ shortcuts: { toggle: 'ctrl+`' } } as object)).not.toThrow();
   });
 
   it.each([
