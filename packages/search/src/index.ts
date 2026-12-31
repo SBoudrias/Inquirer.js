@@ -314,10 +314,10 @@ export default createPrompt(
       };
 
       if (state.status === 'validating') {
-        // Keys pressed while validating don't reach the term. Rewrite the line
-        // on every key, so the cursor goes back to its end.
-        rl.clearLine(0);
-        rl.write(searchTerm);
+        // Keys pressed while validating don't reach the term: the line is put
+        // back to the term. A key that only moves the cursor leaves the line
+        // equal to the term, so the cursor stays where it moved.
+        restoreLine(rl, searchTerm);
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
