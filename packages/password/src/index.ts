@@ -62,12 +62,17 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
   // value. Reading the option through its plain shape keeps the deprecation on
   // the public option, out of the prompt's own use of it.
   const legacy: { toggleMask?: boolean } = config;
-  const theme = useMemo(() => {
-    const resolved = makeTheme<PasswordTheme>(passwordTheme, config.theme);
-    return legacy.toggleMask === false
-      ? { ...resolved, shortcuts: { ...resolved.shortcuts, toggleMask: null } }
-      : resolved;
-  }, [config.theme, legacy.toggleMask]);
+  const theme = useMemo(
+    () =>
+      // A later theme wins in makeTheme, and an `undefined` one is skipped, so
+      // the legacy flag only overrides the chord when it is `false`.
+      makeTheme<PasswordTheme>(
+        passwordTheme,
+        config.theme,
+        legacy.toggleMask === false ? { shortcuts: { toggleMask: null } } : undefined,
+      ),
+    [config.theme, legacy.toggleMask],
+  );
   // The chord comes from `theme.shortcuts.toggleMask`, where `null` turns it
   // off. Formatting parses the chord, so an unreachable one is a config error,
   // and gives the label the help line prints.
