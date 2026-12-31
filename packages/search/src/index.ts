@@ -174,9 +174,10 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
   return target === active ? undefined : target;
 }
 
-// The prompt's status: an idle prompt whose source is pending is loading.
-// Validating stays distinct from loading, because the keypress handler
-// treats the two differently (up/down still move while validating).
+// The prompt's status: the state's own status, except that an idle prompt
+// whose source is pending is loading. While loading, typing still changes the
+// term and only Enter, Tab and up/down do nothing; while validating, the
+// keypress handler ignores every key.
 function promptStatus(state: SearchState, source: { status: string }): Status {
   return state.status === 'idle' && source.status === 'pending'
     ? 'loading'
