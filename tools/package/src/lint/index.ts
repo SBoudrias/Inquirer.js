@@ -9,7 +9,7 @@ import { resolveDependencyPackageJson, writePackageJsonFile } from '../package-j
 import { readWorkspaceProject } from '../workspaces.ts';
 
 function nodeEngine(pkg: PackageJson) {
-  const node = pkg.engines?.['node'];
+  const node = pkg.engines?.node;
   return typeof node === 'string' ? node : undefined;
 }
 
@@ -97,7 +97,7 @@ export async function lintPackages(
         packageRange = undefined;
       } else {
         packageJson.engines ??= {};
-        packageJson.engines['node'] = rootNodeRange;
+        packageJson.engines.node = rootNodeRange;
         packageRange = rootNodeRange;
       }
     }

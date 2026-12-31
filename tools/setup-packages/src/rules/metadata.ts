@@ -31,13 +31,13 @@ export function applyMetadataRules(
   pkg.sideEffects ??= false;
 
   // A package range must be valid and a subset of the root range.
-  const pkgNodeRange = pkg.engines['node'];
+  const pkgNodeRange = pkg.engines.node;
   if (
     typeof pkgNodeRange !== 'string' ||
     validRange(pkgNodeRange) == null ||
     !subset(pkgNodeRange, rootPkg.engines.node)
   ) {
-    pkg.engines['node'] = rootPkg.engines.node;
+    pkg.engines.node = rootPkg.engines.node;
   }
 
   if (pkg.private === true) return;

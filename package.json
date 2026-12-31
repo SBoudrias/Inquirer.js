@@ -99,7 +99,7 @@
     "oxfmt": "^0.84.0",
     "oxlint": "^1.93.0",
     "setup-packages": "workspace:*",
-    "tsrs": "^0.25.0-ts7.1.0-beta",
+    "tsrs": "^7.1.0",
     "turbo": "^2.9.4",
     "type-fest": "^6.0.3",
     "typescript": "^7.0.2",
