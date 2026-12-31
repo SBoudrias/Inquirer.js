@@ -113,30 +113,35 @@ function translateEditorLabel(strings: Locale['editor'], label: string): string 
   return label;
 }
 
-/** The prompt wrappers of a locale: the prompts, with its strings applied. */
+/**
+ * The prompt wrappers of a locale: the prompts, with its strings applied.
+ * The list prompts keep the `const` type parameter of the prompts they wrap,
+ * so inline choice values resolve to their literal types as they do with
+ * `@inquirer/prompts`.
+ */
 type LocalizedPrompts = {
   confirm(this: void, config: ConfirmConfig, context?: Context): Promise<boolean>;
-  select<Value>(
+  select<const Value>(
     this: void,
     config: SelectConfig<Value>,
     context?: Context,
   ): Promise<Value>;
-  checkbox<Value>(
+  checkbox<const Value>(
     this: void,
     config: CheckboxConfig<Value>,
     context?: Context,
   ): Promise<Value[]>;
-  search<Value>(
+  search<const Value>(
     this: void,
     config: SearchConfig<Value>,
     context?: Context,
   ): Promise<Value>;
-  expand<Value>(
+  expand<const Value>(
     this: void,
     config: ExpandConfig<Value>,
     context?: Context,
   ): Promise<Value>;
-  rawlist<Value>(
+  rawlist<const Value>(
     this: void,
     config: RawlistConfig<Value>,
     context?: Context,

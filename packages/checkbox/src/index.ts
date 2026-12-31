@@ -181,6 +181,37 @@ export default createPrompt(
 
     const [errorMsg, setError] = useState<string>();
 
+    const submit = async () => {
+      setStatus('loading');
+      const selection = choices
+        .map((choice) => choice.toData())
+        .filter((choice) => choice.checked);
+      const isValid =
+        required && selection.length === 0
+          ? theme.i18n.requiredError
+          : await validate(selection);
+      setStatus('idle');
+      if (isValid === true) {
+        setStatus('done');
+        done(selection.map((choice) => choice.value));
+      } else {
+        setError(isValid || 'You must select a valid value');
+      }
+    };
+
+    // Space and the digit keys toggle a choice the same way: a disabled one
+    // shows the error instead of being silently ignored, any other one gets
+    // the cursor (already there for space) and flips.
+    const toggleChoice = (item: (typeof choices)[number]) => {
+      if (!item.isSelectable()) {
+        setError(theme.i18n.disabledError);
+        return;
+      }
+      setError(undefined);
+      item.setActive();
+      toggle(item);
+    };
+
     useKeypress(async (key, rl) => {
       // Checkbox handles keys directly rather than editing a line buffer;
       // clearing readline's line prevents spaces and shortcut keys from
@@ -192,37 +223,16 @@ export default createPrompt(
       if (status !== 'idle') return;
 
       if (isEnterKey(key)) {
-        setStatus('loading');
-        const selection = choices
-          .map((choice) => choice.toData())
-          .filter((choice) => choice.checked);
-        const isValid =
-          required && selection.length === 0
-            ? theme.i18n.requiredError
-            : await validate(selection);
-        setStatus('idle');
-        if (isValid === true) {
-          setStatus('done');
-          done(selection.map((choice) => choice.value));
-        } else {
-          setError(isValid || 'You must select a valid value');
-        }
+        await submit();
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
-        if (errorMsg) {
-          setError(undefined);
-        }
+        setError(undefined);
         if (isUpKey(key, keybindings)) {
           active.prev().setActive();
         } else {
           active.next().setActive();
         }
       } else if (isSpaceKey(key)) {
-        if (!active.isSelectable()) {
-          setError(theme.i18n.disabledError);
-        } else {
-          setError(undefined);
-          toggle(active);
-        }
+        toggleChoice(active);
       } else if (matchKeypress(key, theme.shortcuts.all)) {
         const selectAll = choices.some(
           (choice) => choice.isSelectable() && !choice.checked,
@@ -235,15 +245,7 @@ export default createPrompt(
       } else if (isNumberKey(key)) {
         const selectedItem = choices[Number(key.name) - 1];
         if (selectedItem) {
-          if (!selectedItem.isSelectable()) {
-            // The digit landed on a disabled choice; show the same error the
-            // space key shows instead of silently ignoring the keypress.
-            setError(theme.i18n.disabledError);
-          } else {
-            setError(undefined);
-            selectedItem.setActive();
-            toggle(selectedItem);
-          }
+          toggleChoice(selectedItem);
         }
       }
     });

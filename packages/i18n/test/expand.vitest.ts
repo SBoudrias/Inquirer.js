@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import { screen } from '@inquirer/testing/vitest';
 
 // Import AFTER @inquirer/testing/vitest to ensure mocks are applied
@@ -40,5 +40,20 @@ describe('expand (zh)', () => {
     screen.keypress('enter');
     await expect(answer).resolves.toBe('overwrite');
     expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ 覆盖此文件? 覆盖"`);
+  });
+
+  it('keeps the literal types of the choice values', async () => {
+    const answer = expand({
+      message: '覆盖此文件?',
+      choices: [
+        { key: 'y', name: '覆盖', value: 'overwrite' },
+        { key: 'n', name: '跳过', value: 'skip' },
+      ],
+    });
+    expectTypeOf(answer).resolves.toEqualTypeOf<'overwrite' | 'skip'>();
+
+    screen.type('y');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('overwrite');
   });
 });

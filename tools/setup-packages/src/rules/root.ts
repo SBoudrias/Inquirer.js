@@ -22,7 +22,7 @@ type RootPackageJson = Pick<
  */
 export function validateRootPackage(rootPkg: PackageJson): RootPackageJson {
   const { workspaces } = rootPkg;
-  const nodeRange = rootPkg.engines?.['node'];
+  const nodeRange = rootPkg.engines?.node;
   if (
     !Array.isArray(workspaces) ||
     typeof nodeRange !== 'string' ||

@@ -177,7 +177,7 @@ jobs:
           rm -f "$jest_log"
 
           exit $((vitest_rc || jest_rc))
-      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
         if: matrix.os == 'ubuntu-latest' && matrix.node-version == 24
         with:
           # Each tool writes its own subdirectory (vitest: coverage/vitest,

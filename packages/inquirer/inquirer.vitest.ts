@@ -1246,6 +1246,50 @@ describe('promptModule(...)', () => {
     expect(screen.getScreen()).toBe('✔ Year? 2025');
   });
 
+  it('should accept a numeric `name` and `description` in choice objects', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'select',
+        name: 'year',
+        message: 'Year?',
+        choices: [{ name: 2024, description: 1 }, { name: 2025 }],
+      },
+    ]);
+
+    await screen.next();
+    // Type-to-search compares against the choice names.
+    screen.type('x');
+    screen.keypress('down');
+    screen.keypress('enter');
+
+    // Without a `value`, the answer is the name as given: still a number.
+    await expect(answers).resolves.toEqual({ year: 2025 });
+    expect(screen.getScreen()).toBe('✔ Year? 2025');
+  });
+
+  it('should render a numeric `short` once answered', async () => {
+    const localPromptModule = createTestPromptModule();
+    const answers = localPromptModule([
+      {
+        type: 'rawlist',
+        name: 'port',
+        message: 'Port?',
+        choices: [
+          { name: 'http', value: 'a', short: 80 },
+          { name: 'https', value: 'b', short: 443 },
+        ],
+      },
+    ]);
+
+    await screen.next();
+    screen.type('2');
+    screen.keypress('enter');
+
+    await expect(answers).resolves.toEqual({ port: 'b' });
+    expect(screen.getScreen()).toBe('✔ Port? 443');
+  });
+
   it('should resolve `disabled` choice functions with the current answers', async () => {
     const localPromptModule = createTestPromptModule();
     const answers = localPromptModule([

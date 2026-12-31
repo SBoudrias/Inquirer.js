@@ -59,5 +59,5 @@ export function usePrefix({
   // `status` is an open string type, so a caller can pass `toString` or
   // `__proto__`: the lookup only matches a prefix the theme declares.
   const icon = Object.hasOwn(prefix, iconName) ? prefix[iconName] : undefined;
-  return icon ?? prefix['idle'];
+  return icon ?? prefix.idle;
 }
