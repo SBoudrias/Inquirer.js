@@ -353,15 +353,13 @@ The `postfix` property is useful if you want to provide an extension.
 
 ### Use in Non-Interactive Environments
 
-`prompt()` doesn't check that it runs in an interactive environment (one where [`process.stdin.isTTY`](https://nodejs.org/api/tty.html#readstreamistty) is `true`), and the built-in prompts read their answers from piped input too. If that input ends before every question is answered, `prompt()` stays pending until the program exits, and only then, as the process exits, rejects with an `ExitPromptError`. If your program can run without a terminal, check for one before calling `prompt()`:
+Prompts read their answers from stdin whether or not it is a terminal, so piped input works. When stdin is not a terminal and runs out before every question is answered, the prompt stays pending, and `prompt()` only rejects with an `ExitPromptError` as the process exits. In a program that can run without a terminal (CI, a git hook, a pipe), check [`process.stdin.isTTY`](https://nodejs.org/api/tty.html#readstreamistty) before prompting:
 
 ```js
 if (!process.stdin.isTTY) {
   // Use flags or defaults instead of prompting
 }
 ```
-
-Legacy class-based prompts can do this check for you. With `inquirer.createPromptModule({ skipTTYChecks: false })`, they reject with an error that has an `isTtyError` property.
 
 <a name="reactive"></a>
 
