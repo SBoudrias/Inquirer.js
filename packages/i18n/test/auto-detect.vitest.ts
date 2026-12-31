@@ -179,7 +179,7 @@ describe('auto locale detection', () => {
         confirm: {
           yesLabel: 'Ja',
           noLabel: 'Nein',
-          invalidAnswer: (ja, nein) => `Antworte mit "${ja}" oder "${nein}"`,
+          invalidAnswer: (ja, nein) => `Die Antwort muss "${ja}" oder "${nein}" sein`,
         },
         select: { helpNavigate: 'navigieren', helpSelect: 'wählen' },
         checkbox: {
@@ -195,7 +195,7 @@ describe('auto locale detection', () => {
         },
         editor: {
           helpLaunch: 'Editor öffnen',
-          validationError: 'Sie müssen einen gültigen Wert angeben',
+          validationError: 'Ein gültiger Wert muss angegeben werden',
         },
         password: {
           maskedText: '[Eingabe verborgen]',
