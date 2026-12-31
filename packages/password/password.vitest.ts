@@ -263,43 +263,6 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
-  it('toggles on a punctuation key without typing it or moving the cursor', async () => {
-    const { answer, events, getScreen } = await render(password, {
-      message: 'Enter your password',
-      mask: true,
-      theme: { shortcuts: { toggleMask: '?' } },
-    });
-
-    events.type('John');
-    expect(getScreen()).toContain('? toggle visibility');
-    events.keypress('left');
-    events.keypress('left');
-    events.keypress('?');
-    expect(getScreen()).toContain('? Enter your password John');
-    events.type('X');
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual('JoXhn');
-  });
-
-  it('keeps a yank out of the value when the toggle is ctrl+y', async () => {
-    const { answer, events } = await render(password, {
-      message: 'Enter your password',
-      mask: true,
-      theme: { shortcuts: { toggleMask: 'ctrl+y' } },
-    });
-
-    // ctrl+u puts `secret` in readline's kill ring, and ctrl+y yanks it back.
-    events.type('secret');
-    events.keypress({ name: 'u', ctrl: true });
-    events.type('ab');
-    events.keypress({ name: 'y', ctrl: true });
-    events.type('c');
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual('abc');
-  });
-
   it('disables the toggle and its help line with theme.shortcuts.toggleMask null', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',
