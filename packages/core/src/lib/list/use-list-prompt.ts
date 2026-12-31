@@ -405,6 +405,45 @@ function buildListStore<InputChoice extends Choice<unknown>, Extra extends objec
   return store;
 }
 
+/**
+ * Pick the store for this render: reuse it for the same `choices` reference,
+ * refresh it in place for an element-equal batch, or rebuild it.
+ */
+function resolveStore<InputChoice extends Choice<unknown>, Extra extends object>(
+  prevStore: ListStore<InputChoice, Extra> | undefined,
+  rawChoices: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>,
+  ctx: ListContext<InputChoice['value'], Extra>,
+  buildData: BuildChoiceData<InputChoice, Extra>,
+): ListStore<InputChoice, Extra> {
+  type Value = InputChoice['value'];
+
+  if (prevStore?.source === rawChoices) {
+    return prevStore;
+  }
+  if (prevStore === undefined || !sameElements(prevStore.source, rawChoices)) {
+    return buildListStore(rawChoices, ctx, buildData);
+  }
+
+  // Element-equal batch: keep the built store (no proxy rebuild) but
+  // track the new reference, so later re-renders of the same batch do
+  // not mistake themselves for a new batch.
+  prevStore.source = rawChoices;
+  // The same choice object may have been mutated since the last batch
+  // (e.g. a search source that reuses its choices and flips `disabled`),
+  // so re-read every slot's data like a rebuild would.
+  for (const slot of prevStore.slots) {
+    if (slot === undefined) continue;
+    const rawItem = rawChoices[slot.index];
+    if (Separator.isSeparator(rawItem)) continue;
+    slot.data = buildData(
+      toBaseData<Value>(rawItem),
+      isChoiceObject<Value, InputChoice>(rawItem) ? rawItem : undefined,
+      prevStore.choiceIndexByItemIndex[slot.index]!,
+    );
+  }
+  return prevStore;
+}
+
 function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extends object>(
   options: BaseOptions<InputChoice['value'], Extra> & {
     choices: ReadonlyArray<InputChoice['value'] | InputChoice | Separator>;
@@ -445,35 +484,8 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
 
   const prevStore = storeRef.current;
   const isNewBatch = prevStore === undefined || prevStore.source !== rawChoices;
-  const elementsEqual =
-    isNewBatch && prevStore !== undefined && sameElements(prevStore.source, rawChoices);
-
-  let store: ListStore<InputChoice, Extra>;
-  if (!isNewBatch) {
-    store = prevStore;
-  } else if (elementsEqual) {
-    // Element-equal batch: keep the built store (no proxy rebuild) but
-    // track the new reference, so later re-renders of the same batch do
-    // not mistake themselves for a new batch.
-    store = prevStore;
-    store.source = rawChoices;
-    // The same choice object may have been mutated since the last batch
-    // (e.g. a search source that reuses its choices and flips `disabled`),
-    // so re-read every slot's data like a rebuild would.
-    for (const slot of store.slots) {
-      if (slot === undefined) continue;
-      const rawItem = rawChoices[slot.index];
-      if (Separator.isSeparator(rawItem)) continue;
-      slot.data = buildData(
-        toBaseData<Value>(rawItem),
-        isChoiceObject<Value, InputChoice>(rawItem) ? rawItem : undefined,
-        store.choiceIndexByItemIndex[slot.index]!,
-      );
-    }
-  } else {
-    store = buildListStore(rawChoices, ctx, buildData);
-    storeRef.current = store;
-  }
+  const store = resolveStore(prevStore, rawChoices, ctx, buildData);
+  storeRef.current = store;
   ctx.store = store;
   ctx.loop = loop;
 
