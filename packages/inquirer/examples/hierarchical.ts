@@ -16,7 +16,7 @@ async function exitHouse() {
     message: 'Which direction would you like to go?',
     choices: ['Forward', 'Right', 'Left', 'Back'],
   });
-  if (answers['direction'] === 'Forward') {
+  if (answers.direction === 'Forward') {
     console.log('You find yourself in a forest');
     console.log(
       'There is a wolf in front of you; a friendly looking dwarf to the right and an impasse to the left.',
@@ -35,11 +35,11 @@ async function encounter1() {
     message: 'Which direction would you like to go?',
     choices: ['Forward', 'Right', 'Left', 'Back'],
   });
-  if (answers['direction'] === 'Forward') {
+  if (answers.direction === 'Forward') {
     console.log('You attempt to fight the wolf');
     console.log('Theres a stick and some stones lying around you could use as a weapon');
     await encounter2b();
-  } else if (answers['direction'] === 'Right') {
+  } else if (answers.direction === 'Right') {
     console.log('You befriend the dwarf');
     console.log('He helps you kill the wolf. You can now move forward');
     await encounter2a();
@@ -56,7 +56,7 @@ async function encounter2a() {
     message: 'Which direction would you like to go?',
     choices: ['Forward', 'Right', 'Left', 'Back'],
   });
-  if (answers['direction'] === 'Forward') {
+  if (answers.direction === 'Forward') {
     let output = 'You find a painted wooden sign that says:';
     output += ' \n';
     output += ' ____  _____  ____  _____ \n';
