@@ -936,7 +936,7 @@ describe('createPrompt()', () => {
     const { answer, events, getScreen } = await render(prompt, { message: 'Question' });
     expect(getScreen()).toMatchInlineSnapshot(`"? Question"`);
 
-    vi.advanceTimersByTime(delay + interval);
+    vi.advanceTimersByTime(delay);
     expect(getScreen()).toMatchInlineSnapshot(`"⠋ Question"`);
 
     vi.advanceTimersByTime(interval);

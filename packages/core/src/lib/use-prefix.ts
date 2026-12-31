@@ -43,12 +43,8 @@ export function usePrefix({
         if (active) next(spinnerRef.current.interval);
       }, delay);
     };
-    // Delay displaying the spinner by 300ms, to avoid flickering. The delay
-    // shows the first frame, which is then held for two intervals.
-    timer = setTimeout(() => {
-      setTick(0);
-      if (active) next(2 * spinnerRef.current.interval);
-    }, 300);
+    // Delay displaying the spinner by 300ms, to avoid flickering.
+    next(300);
 
     return () => {
       active = false;

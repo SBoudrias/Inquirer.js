@@ -51,7 +51,7 @@ describe('usePrefix()', () => {
 
     // The 300ms delay, then into the third frame: an index past the end of a
     // two-frame list.
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(500);
     expect(getScreen()).toBe('c Loading');
 
     events.keypress('space');
@@ -79,7 +79,7 @@ describe('usePrefix()', () => {
     });
 
     const { answer, events, getScreen } = await render(prompt, { message: 'Loading' });
-    vi.advanceTimersByTime(600);
+    vi.advanceTimersByTime(500);
     expect(getScreen()).toBe('c Loading');
 
     // The tick already scheduled keeps the old 100ms interval; the ones after
@@ -111,7 +111,7 @@ describe('usePrefix()', () => {
     });
 
     const { answer, events, getScreen } = await render(prompt, { message: 'Question' });
-    vi.advanceTimersByTime(400);
+    vi.advanceTimersByTime(300);
     expect(getScreen()).toBe('a Question');
 
     events.keypress('space');
