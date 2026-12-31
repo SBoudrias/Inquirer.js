@@ -351,6 +351,45 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('JoXhn');
   });
 
+  it('keeps the cursor in place when the toggle key is a cursor move', async () => {
+    const { answer, events } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: { name: 'a', ctrl: true } } },
+    });
+
+    events.type('John');
+    events.keypress('left');
+    events.keypress({ name: 'a', ctrl: true });
+    events.type('X');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('JohXn');
+  });
+
+  it('keeps a rejected answer on the line and out of the history', async () => {
+    const { answer, events, nextRender } = await render(password, {
+      message: 'Enter your password',
+      validate: (value) => value !== 'ab' || 'Try again',
+    });
+
+    events.type('ab');
+    events.keypress('left');
+    events.keypress('enter');
+    await nextRender();
+    // The line and its cursor are as they were before enter.
+    events.type('X');
+    events.keypress('backspace');
+    events.keypress('backspace');
+    events.keypress('backspace');
+    // Readline's history holds no rejected answer for up to recall.
+    events.keypress('up');
+    events.type('c');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('cb');
+  });
+
   it('refuses a chord no terminal can send, with the reason', async () => {
     const { answer } = await render(password, {
       message: 'Enter your password',

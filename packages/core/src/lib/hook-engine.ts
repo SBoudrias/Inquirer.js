@@ -1,6 +1,7 @@
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
 import { HookError, ValidationError } from './errors.ts';
+import type { KeyDispatch } from './key-dispatch.ts';
 
 // Capture the real queueMicrotask at module load time so it keeps working
 // when test frameworks mock timers (vi.useFakeTimers()) — a deferred paint
@@ -38,6 +39,7 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 
 type HookStore = {
   rl: InquirerReadline | undefined;
+  keys: KeyDispatch;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -53,9 +55,10 @@ type HookStore = {
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
 
-function createStore(rl: InquirerReadline): HookStore {
+function createStore(keys: KeyDispatch): HookStore {
   return {
-    rl,
+    rl: keys.rl,
+    keys,
     hooks: [],
     hooksCleanup: new Map(),
     hooksEffect: [],
@@ -68,10 +71,10 @@ function createStore(rl: InquirerReadline): HookStore {
 
 // Run callback in with the hook engine setup.
 export function withHooks<T>(
-  rl: InquirerReadline,
+  keys: KeyDispatch,
   cb: (cycle: (render: () => void) => void) => T,
 ): T {
-  const store = createStore(rl);
+  const store = createStore(keys);
 
   function cycle(render: () => void) {
     if (!store.rl) return;
@@ -126,6 +129,11 @@ export function readline(): InquirerReadline {
     throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
   }
   return rl;
+}
+
+// The prompt's key dispatch, where `useKeypress` registers its handler.
+export function keyDispatch(): KeyDispatch {
+  return getStore().keys;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.

@@ -1,13 +1,21 @@
 import { AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
-import type { KeypressEvent } from './key.ts';
+import type { CancelableKeypressEvent, Keypress } from './key-dispatch.ts';
 import { useRef } from './use-ref.ts';
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
-import { withUpdates } from './hook-engine.ts';
+import { keyDispatch, withUpdates } from './hook-engine.ts';
 
+/**
+ * Run `userHandler` on every key, before readline edits its line with it.
+ * `event.preventDefault()` keeps the key from readline; it must come before the
+ * handler uses `rl` or awaits, since readline gets the key at that point.
+ */
 export function useKeypress(
-  userHandler: (event: KeypressEvent, rl: InquirerReadline) => void | Promise<void>,
+  userHandler: (
+    event: CancelableKeypressEvent,
+    rl: InquirerReadline,
+  ) => void | Promise<void>,
 ): void {
   const signal = useRef(userHandler);
   signal.current = userHandler;
@@ -18,7 +26,7 @@ export function useKeypress(
   const [failure, setFailure] = useState<{ error: unknown } | undefined>(undefined);
   if (failure) throw failure.error;
 
-  useEffect((rl) => {
+  useEffect(() => {
     let ignore = false;
     const fail = (error: unknown) => {
       // The cleanup also runs while the prompt is pending: piped stdin ending
@@ -29,7 +37,7 @@ export function useKeypress(
       if (ignore && isClosedReadlineError) return;
       setFailure({ error });
     };
-    const handler = AsyncResource.bind((_input: string, event: KeypressEvent) => {
+    const handler = AsyncResource.bind(({ event, rl, applyEdit }: Keypress) => {
       if (ignore) return;
       withUpdates(() => {
         try {
@@ -37,16 +45,19 @@ export function useKeypress(
           if (result != null && typeof result.then === 'function') {
             Promise.resolve(result).catch(fail);
           }
+          // The handler's synchronous part is over: readline gets the key now,
+          // before the batched render reads the line.
+          applyEdit();
         } catch (error: unknown) {
           fail(error);
         }
       });
     });
 
-    rl.input.on('keypress', handler);
+    const remove = keyDispatch().add(handler);
     return () => {
       ignore = true;
-      rl.input.removeListener('keypress', handler);
+      remove();
     };
   }, []);
 }

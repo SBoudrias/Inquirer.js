@@ -6,6 +6,7 @@ import { onExit as onSignalExit } from 'signal-exit';
 import ScreenManager from './screen-manager.ts';
 import { withHooks, effectScheduler, runAllCleanups } from './hook-engine.ts';
 import { AbortPromptError, ExitPromptError } from './errors.ts';
+import { KeyDispatch } from './key-dispatch.ts';
 import path from 'node:path';
 
 // Capture the real setImmediate at module load time so it works even when test
@@ -101,12 +102,19 @@ export function createPrompt<Value, Config>(
     output.pipe(context.output ?? process.stdout, { end: false });
 
     /* oxlint-disable typescript/no-unsafe-type-assertion */
-    const rl = readline.createInterface({
-      terminal: true,
-      input,
-      output,
-    }) as unknown as InquirerReadline;
+    const createInterface = () =>
+      readline.createInterface({
+        terminal: true,
+        input,
+        output,
+      }) as unknown as InquirerReadline;
     /* oxlint-enable typescript/no-unsafe-type-assertion */
+
+    // Core hands each key to readline itself, after the prompt's handlers had
+    // a chance to prevent it (see `KeyDispatch`).
+    const keys = new KeyDispatch(input, createInterface);
+    const { rl } = keys;
+    cleanups.add(keys.attach());
 
     // Mute the output after readline has initialized so readline can perform
     // any terminal setup writes (e.g. Windows Console API initialization)
@@ -121,7 +129,7 @@ export function createPrompt<Value, Config>(
     // then exit the store immediately so external listeners (notably
     // signal-exit's libuv Signal handles) register in the caller's async
     // context and never retain this prompt's HookStore.
-    const { clearEffects, disposeEffects, runCycle } = withHooks(rl, (cycle) => ({
+    const { clearEffects, disposeEffects, runCycle } = withHooks(keys, (cycle) => ({
       // Clear hook effects synchronously before the prompt settles: readline
       // emits keypresses synchronously within a single data event, so a
       // microtask-deferred cleanup would let same-tick input keep driving a
@@ -250,9 +258,10 @@ export function createPrompt<Value, Config>(
 
       // Re-renders only happen when state changes, but readline's cursor can
       // still move on keys like Left/Right and needs a manual update because
-      // output is muted. Register this after the initial cycle so useKeypress
-      // runs first and any state-driven render syncs the cursor before the check.
-      cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
+      // output is muted. The key dispatch runs the check last, after the
+      // handlers, their render and readline's edit. Keys that arrive in a
+      // `data` event get it again from `release()` below.
+      keys.afterKey = () => screen.checkCursorPos();
 
       // Readline emits every keypress of a paste within one `data` event. `hold`
       // must run before readline's own `data` listener, and `release` after it.

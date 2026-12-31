@@ -1,3 +1,4 @@
+import * as readline from 'node:readline';
 import { PassThrough, Writable } from 'node:stream';
 import { setTimeout } from 'node:timers/promises';
 import { describe, expect, it, vi } from 'vitest';
@@ -5,6 +6,7 @@ import MuteStream from 'mute-stream';
 import { cursorDown, cursorTo, cursorUp, eraseLines } from '@inquirer/ansi';
 import {
   createPrompt,
+  ExitPromptError,
   HookError,
   isEnterKey,
   useKeypress,
@@ -263,6 +265,100 @@ describe('createPrompt cursor sync', () => {
     broken = false;
 
     await expect(answer).rejects.toThrow('output failed');
+  });
+
+  it('syncs the cursor on a left arrow sent as bytes and on a synthetic one', async () => {
+    const chunks: string[] = [];
+    const output = new Writable({
+      write(chunk: Buffer | string, _encoding, callback) {
+        chunks.push(String(chunk));
+        callback();
+      },
+    });
+    const input = new MuteStream();
+    input.unmute();
+
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [value, setValue] = useState('');
+      useKeypress((key, rl) => {
+        if (isEnterKey(key)) done(value);
+        else setValue(rl.line);
+      });
+      return `? ${value}`;
+    });
+
+    const answer = prompt({}, { input, output });
+    input.write('abc');
+    chunks.length = 0;
+
+    // A terminal key: readline decodes it from a `data` event.
+    input.write('\u001B[D');
+    expect(chunks).toEqual([cursorTo(4)]);
+
+    // A keypress with no `data` event, like @inquirer/testing's fallback.
+    chunks.length = 0;
+    input.emit('keypress', undefined, { name: 'left', ctrl: false, shift: false });
+    expect(chunks).toEqual([cursorTo(3)]);
+
+    input.write('X\r');
+    await expect(answer).resolves.toBe('aXbc');
+  });
+});
+
+describe('createPrompt key dispatch', () => {
+  it('relies on readline adding exactly one keypress listener to its input', () => {
+    const input = new PassThrough();
+    const rl = readline.createInterface({
+      input,
+      output: new PassThrough(),
+      terminal: true,
+    });
+    expect(input.listenerCount('keypress')).toBe(1);
+    rl.close();
+  });
+
+  it.each<{ when: string; handler: Parameters<typeof useKeypress>[0] }>([
+    {
+      when: 'after an await',
+      handler: async (key) => {
+        await Promise.resolve();
+        key.preventDefault();
+      },
+    },
+    {
+      when: 'after reading the line',
+      handler: (key, rl) => {
+        if (rl.line === 'a') key.preventDefault();
+      },
+    },
+  ])('throws when preventDefault() comes $when', async ({ handler }) => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(() => {
+      useKeypress(handler);
+      return '?';
+    });
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('a');
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] preventDefault() was called after readline applied the key "a": call it before the handler uses rl or awaits.]`,
+    );
+  });
+
+  it('lets ctrl+c reject a prompt that prevents every key', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(() => {
+      useKeypress((key) => key.preventDefault());
+      return '?';
+    });
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('\u0003');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
   });
 });
 
