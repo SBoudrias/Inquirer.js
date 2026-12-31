@@ -42,6 +42,43 @@ type PasswordConfig = {
   theme?: PartialDeep<Theme<PasswordTheme>>;
 };
 
+/** The value as the status line shows it: plain, masked, or the masked-text hint. */
+function formatValue({
+  value,
+  revealed,
+  status,
+  mask,
+  theme,
+}: {
+  value: string;
+  revealed: boolean;
+  status: Status;
+  mask: PasswordConfig['mask'];
+  theme: Theme<PasswordTheme>;
+}): string {
+  const showPlaintext = revealed && status === 'idle';
+
+  let formattedValue = '';
+  if (showPlaintext) {
+    formattedValue = value;
+  } else if (mask) {
+    const maskChar = typeof mask === 'string' ? mask : '*';
+    formattedValue = maskChar.repeat(value.length);
+  } else if (status !== 'done') {
+    formattedValue = theme.style.help(theme.style.maskedText);
+  }
+
+  if (status === 'done') {
+    return theme.style.answer(formattedValue);
+  }
+  if (!mask) {
+    // Once hidden, the cursor stays hidden until a frame shows it again: show it
+    // while the value is revealed so the user can see where they are editing.
+    formattedValue += showPlaintext ? cursorShow : cursorHide;
+  }
+  return formattedValue;
+}
+
 export default createPrompt<string, PasswordConfig>((config, done) => {
   const { validate = () => true } = config;
   const theme = useMemo(
@@ -105,25 +142,13 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
 
   const message = theme.style.message(config.message, status);
 
-  const showPlaintext = revealed && status === 'idle';
-
-  let formattedValue = '';
-  if (showPlaintext) {
-    formattedValue = value;
-  } else if (config.mask) {
-    const maskChar = typeof config.mask === 'string' ? config.mask : '*';
-    formattedValue = maskChar.repeat(value.length);
-  } else if (status !== 'done') {
-    formattedValue = theme.style.help(theme.style.maskedText);
-  }
-
-  if (status === 'done') {
-    formattedValue = theme.style.answer(formattedValue);
-  } else if (!config.mask) {
-    // Once hidden, the cursor stays hidden until a frame shows it again: show it
-    // while the value is revealed so the user can see where they are editing.
-    formattedValue += showPlaintext ? cursorShow : cursorHide;
-  }
+  const formattedValue = formatValue({
+    value,
+    revealed,
+    status,
+    mask: config.mask,
+    theme,
+  });
 
   // An empty answer is the cursor's slot while the prompt takes input. Once
   // settled, pass no part so no slot trails the line.
