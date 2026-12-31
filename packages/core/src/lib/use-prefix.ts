@@ -34,21 +34,20 @@ export function usePrefix({
     // `loading` before the chain arms its next timer.
     let active = true;
     let timer: ReturnType<typeof setTimeout>;
-    let count = -1;
-    const next = () => {
+    const next = (delay: number) => {
       timer = setTimeout(() => {
-        const latest = spinnerRef.current;
-        if (latest.frames.length > 0) {
-          count = (count + 1) % latest.frames.length;
-          setTick(count);
+        const { frames } = spinnerRef.current;
+        if (frames.length > 0) {
+          setTick((tick) => ((tick ?? -1) + 1) % frames.length);
         }
-        if (active) next();
-      }, spinnerRef.current.interval);
+        if (active) next(spinnerRef.current.interval);
+      }, delay);
     };
-    // Delay displaying the spinner by 300ms, to avoid flickering.
+    // Delay displaying the spinner by 300ms, to avoid flickering. The delay
+    // shows the first frame, which is then held for two intervals.
     timer = setTimeout(() => {
       setTick(0);
-      if (active) next();
+      if (active) next(2 * spinnerRef.current.interval);
     }, 300);
 
     return () => {
@@ -57,9 +56,8 @@ export function usePrefix({
     };
   }, [status]);
 
-  const { frames } = spinner;
-  if (status === 'loading' && tick !== undefined && frames.length > 0) {
-    return frames[tick % frames.length]!;
+  if (status === 'loading' && tick !== undefined && spinner.frames.length > 0) {
+    return spinner.frames[tick % spinner.frames.length]!;
   }
 
   // There's a delay before we show the loader. So we want to ignore `loading` here, and pass idle instead.
