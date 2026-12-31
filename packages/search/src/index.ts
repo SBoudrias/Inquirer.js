@@ -14,12 +14,12 @@ import {
   Separator,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeypressEvent } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
-import type { PartialDeep } from '@inquirer/type';
+import type { PartialDeep, InquirerReadline } from '@inquirer/type';
 
 type SearchTheme = {
   icon: { cursor: string };
@@ -110,6 +110,70 @@ function searchReducer(state: SearchState, action: SearchAction): SearchState {
 // one as a new batch (resetting the cursor and re-running `initialActive`).
 const EMPTY_RESULTS: ReadonlyArray<never> = [];
 
+// A choice name can carry terminal styling, which belongs to the display
+// only: the term compared with the active choice, written to readline and
+// handed to `source` is the plain text of the name.
+//
+// The screen renderer composes what it paints, so a name typed with a
+// decomposed accent is the same text as the composed choice name it
+// shows. Compare the two in one form; the text itself stays untouched.
+function isSameTerm(name: string, term: string): boolean {
+  return name.normalize() === term.normalize();
+}
+
+// Undo just the tab readline inserted, keeping the cursor in place.
+function removeInsertedTab(rl: InquirerReadline, term: string): void {
+  if (rl.line !== term) {
+    rl.write('', { name: 'backspace' });
+  }
+}
+
+// The plain name of the active choice that Tab completes the term to, or
+// `undefined` when there is nothing to complete: no active choice, or the
+// term already is its name.
+function tabCompletion(
+  active: { name: string } | undefined,
+  term: string,
+): string | undefined {
+  const completion = active && stripVTControlCharacters(active.name);
+  return completion === undefined || isSameTerm(completion, term)
+    ? undefined
+    : completion;
+}
+
+// The choice an up or down key moves the cursor to, or `undefined` when the
+// cursor stays: no active choice, or the list cannot move past it.
+function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
+  active: Item | undefined,
+  key: KeypressEvent,
+): Item | undefined {
+  const target = isUpKey(key) ? active?.prev() : active?.next();
+  return target === active ? undefined : target;
+}
+
+// The error shown in place of the choices, by precedence: a rejected choice's
+// error (only the idle state carries one), then a failed source, then an
+// empty result list for a settled, non-empty term.
+function errorMessage(
+  state: SearchState,
+  status: Status,
+  source: { status: string; error: unknown },
+  results: ReadonlyArray<unknown>,
+): string | undefined {
+  if (state.status === 'idle' && state.error !== undefined) {
+    return state.error;
+  }
+  if (source.status === 'error') {
+    return source.error instanceof Error && source.error.message
+      ? source.error.message
+      : 'Search failed';
+  }
+  if (results.length === 0 && state.term !== '' && status === 'idle') {
+    return 'No results found';
+  }
+  return undefined;
+}
+
 export default createPrompt(
   <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
     const { loop = true, pageSize = 7, validate = () => true } = config;
@@ -196,65 +260,56 @@ export default createPrompt(
         rl.write(next);
       };
 
-      // A choice name can carry terminal styling, which belongs to the display
-      // only: the term compared with the active choice, written to readline and
-      // handed to `source` is the plain text of the name.
-      //
-      // The screen renderer composes what it paints, so a name typed with a
-      // decomposed accent is the same text as the composed choice name it
-      // shows. Compare the two in one form; the text itself stays untouched.
-      const isSameTerm = (name: string, term: string) =>
-        name.normalize() === term.normalize();
+      // Validate the choice, then complete the prompt with it, or put a term
+      // back on readline's line: the rejected term with its error, or the
+      // choice's name as a new term.
+      const submitChoice = async (choice: NonNullable<typeof active>) => {
+        dispatch({ type: 'submit' });
+        const isValid = await validate(choice.value);
+
+        if (isValid === true) {
+          dispatch({ type: 'accept' });
+          done(choice.value);
+        } else if (isSameTerm(stripVTControlCharacters(choice.name), searchTerm)) {
+          // The line event cleared readline's line, unless keys pressed while
+          // validating restored it; clear first so restoring the rejected term
+          // does not duplicate it.
+          rl.clearLine(0);
+          rl.write(searchTerm);
+          dispatch({
+            type: 'reject',
+            error: isValid || 'You must provide a valid value',
+          });
+        } else {
+          // Reset line with new search term
+          const name = stripVTControlCharacters(choice.name);
+          rl.clearLine(0);
+          rl.write(name);
+          dispatch({ type: 'input', term: name });
+        }
+      };
 
       if (state.status === 'validating') {
         replaceLine(searchTerm);
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
-        // Undo just the tab readline inserted, keeping the cursor in place.
-        if (rl.line !== searchTerm) {
-          rl.write('', { name: 'backspace' });
-        }
+        removeInsertedTab(rl, searchTerm);
         return;
       }
       if (isEnterKey(key)) {
         if (active && status === 'idle') {
-          dispatch({ type: 'submit' });
-          const isValid = await validate(active.value);
-
-          if (isValid === true) {
-            dispatch({ type: 'accept' });
-            done(active.value);
-          } else if (isSameTerm(stripVTControlCharacters(active.name), searchTerm)) {
-            // The line event cleared readline's line, unless keys pressed while
-            // validating restored it; clear first so restoring the rejected term
-            // does not duplicate it.
-            rl.clearLine(0);
-            rl.write(searchTerm);
-            dispatch({
-              type: 'reject',
-              error: isValid || 'You must provide a valid value',
-            });
-          } else {
-            // Reset line with new search term
-            const name = stripVTControlCharacters(active.name);
-            rl.clearLine(0);
-            rl.write(name);
-            dispatch({ type: 'input', term: name });
-          }
+          await submitChoice(active);
         } else {
           // Reset the readline line value to the previous value. On line event, the value
           // get cleared, forcing the user to re-enter the value instead of fixing it.
           rl.write(searchTerm);
         }
       } else if (isTabKey(key)) {
-        const completion = active && stripVTControlCharacters(active.name);
-        if (completion === undefined || isSameTerm(completion, searchTerm)) {
-          // Nothing to complete: undo just the tab readline inserted, keeping
-          // the cursor in place.
-          if (rl.line !== searchTerm) {
-            rl.write('', { name: 'backspace' });
-          }
+        const completion = tabCompletion(active, searchTerm);
+        if (completion === undefined) {
+          // Nothing to complete.
+          removeInsertedTab(rl, searchTerm);
         } else {
           replaceLine(completion);
           dispatch({ type: 'input', term: completion });
@@ -264,8 +319,8 @@ export default createPrompt(
           replaceLine(searchTerm);
         }
         if (status !== 'loading') {
-          const target = isUpKey(key) ? active?.prev() : active?.next();
-          if (target && target !== active) {
+          const target = adjacentChoice(active, key);
+          if (target) {
             target.setActive();
             dispatch({ type: 'navigate' });
           }
@@ -285,23 +340,8 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
-    let sourceMessage: string | undefined;
-    if (source.status === 'error') {
-      sourceMessage =
-        source.error instanceof Error && source.error.message
-          ? source.error.message
-          : 'Search failed';
-    }
-
-    // Only the idle state carries a rejected choice's error.
-    let error;
-    if (state.status === 'idle' && state.error !== undefined) {
-      error = theme.style.error(state.error);
-    } else if (sourceMessage) {
-      error = theme.style.error(sourceMessage);
-    } else if (batch.length === 0 && searchTerm !== '' && status === 'idle') {
-      error = theme.style.error('No results found');
-    }
+    const errorText = errorMessage(state, status, source, batch);
+    const error = errorText === undefined ? undefined : theme.style.error(errorText);
 
     if (status === 'done' && active) {
       return theme.style.statusLine({
