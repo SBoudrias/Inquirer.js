@@ -121,26 +121,21 @@ function isSameTerm(name: string, term: string): boolean {
   return name.normalize() === term.normalize();
 }
 
-// Whether the line is the term with exactly one character inserted, at any
-// position: what readline's line holds right after it inserted a typed
-// character at the cursor, mid-term included.
-function isSingleInsertion(line: string, term: string): boolean {
-  if (line.length !== term.length + 1) {
-    return false;
-  }
-  // Skip the shared start; the extra character is the first that differs.
-  let index = 0;
-  while (index < term.length && line[index] === term[index]) {
-    index++;
-  }
-  return line.slice(index + 1) === term.slice(index);
+// Whether `line` is the term with one character inserted anywhere: the key
+// just typed, wherever the cursor was. Past the first difference, skipping
+// that one character must give the rest of the term.
+function isOneInsertion(line: string, term: string): boolean {
+  if (line.length !== term.length + 1) return false;
+  let i = 0;
+  while (i < term.length && line[i] === term[i]) i++;
+  return line.slice(i + 1) === term.slice(i);
 }
 
 // Make readline's line the term, after readline applied a key to it that does
 // not belong there. Most callers put the prompt's own term back; the Tab
 // completion and a rejected choice's name write a new term the same way.
 function restoreLine(rl: InquirerReadline, term: string): void {
-  if (isSingleInsertion(rl.line, term)) {
+  if (isOneInsertion(rl.line, term)) {
     // A typed character (a tab): remove just it, so the cursor stays in place.
     rl.write('', { name: 'backspace' });
   }
