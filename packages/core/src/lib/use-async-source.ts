@@ -70,8 +70,8 @@ export function useAsyncSource<Value>(
     version: 0,
     pending: true,
   });
-  // Bumps on every settle to paint the mutated handle.
-  const [, repaint] = useState(0);
+  // Flipped after each mutation of the handle that the screen shows.
+  const [, repaint] = useState(false);
 
   useEffect(() => {
     // The settle version of this fetch: whatever has settled by the
@@ -104,7 +104,7 @@ export function useAsyncSource<Value>(
       handle.current.error = error;
       handle.current.version = version + 1;
       handle.current.pending = false;
-      repaint((tick) => tick + 1);
+      repaint((painted) => !painted);
     };
 
     // Sync settles are always deferred by one microtask: the effect runs
@@ -122,7 +122,7 @@ export function useAsyncSource<Value>(
         if (handle.current.status !== 'pending') {
           handle.current.status = 'pending';
           handle.current.error = undefined;
-          repaint((tick) => tick + 1);
+          repaint((painted) => !painted);
         }
         void raw.then(
           (results: Value) => {
