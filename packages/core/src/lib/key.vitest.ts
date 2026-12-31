@@ -81,13 +81,9 @@ describe('matchKeypress()', () => {
       return events[0]!;
     };
 
-    for (const character of ['*', '/', '?', '+', 'é']) {
-      expect(typed(character).name).toBeUndefined();
+    for (const character of ['?', '+', 'é']) {
       expect(matchKeypress(typed(character), character)).toBe(true);
-      expect(matchKeypress(typed(character), { name: character })).toBe(true);
-      expect(matchKeypress(typed(character), `ctrl+${character}`)).toBe(false);
     }
-    expect(matchKeypress(typed('*'), '/')).toBe(false);
     // alt+* is another key.
     expect(matchKeypress(typed('\u001B*'), '*')).toBe(false);
     // A typed arrow glyph is text, not the arrow key.

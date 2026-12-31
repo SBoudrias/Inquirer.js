@@ -99,7 +99,9 @@ function unreachableReason(
   // A prompt reads Enter to submit, so only enter with ctrl or shift is free.
   if (name === 'enter' && !ctrl && !shift) return 'the prompt reads enter to submit';
   if (isModifiedText(name, ctrl, shift)) {
-    return 'the terminal reports no ctrl or shift with this character';
+    return ctrl
+      ? `terminals send "${name}" without ctrl or shift. Write "${name}" alone, or ctrl with a letter, like "ctrl+t"`
+      : 'terminals send the character shift types, without shift. Write that character instead, like "?" for shift+/';
   }
   return ctrl ? unreachableChords.get(name) : undefined;
 }

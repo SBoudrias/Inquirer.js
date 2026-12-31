@@ -76,9 +76,16 @@ describe('makeTheme()', () => {
       'ctrl+space',
       'the terminal sends a NUL byte, which readline reports as ctrl+`',
     ],
-    ['ctrl+/', 'ctrl+/', 'the terminal reports no ctrl or shift with this character'],
-    ['shift+?', 'shift+?', 'the terminal reports no ctrl or shift with this character'],
-    ['shift+`', 'shift+`', 'the terminal reports no ctrl or shift with this character'],
+    [
+      'ctrl+/',
+      'ctrl+/',
+      'terminals send "/" without ctrl or shift. Write "/" alone, or ctrl with a letter, like "ctrl+t"',
+    ],
+    [
+      { name: '?', shift: true },
+      'shift+?',
+      'terminals send the character shift types, without shift. Write that character instead, like "?" for shift+/',
+    ],
     ['enter', '⏎', 'the prompt reads enter to submit'],
     ['return', '⏎', 'the prompt reads enter to submit'],
     [

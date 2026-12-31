@@ -2,10 +2,7 @@ import { ValidationError } from './errors.ts';
 
 export type KeypressEvent = {
   name: string;
-  /**
-   * What the terminal sent for the key, as readline reports it. A character
-   * readline gives no name to (`*`, `?`, `é`) is matched on this.
-   */
+  /** What the terminal sent: `*`, `?` or `é` have no `name`, only this. */
   sequence?: string;
   ctrl: boolean;
   shift: boolean;
@@ -64,13 +61,6 @@ const modifiers: ReadonlyMap<string, 'ctrl' | 'shift'> = new Map([
 // The one spelling of a key name, for a spec and a keypress alike.
 function canonicalName(name: string): string {
   return nameAliases.get(name) ?? name;
-}
-
-// Readline only names letters, digits and special keys: any other character
-// (`*`, `/`, `é`) comes with no name, and is read from the sequence. That one is
-// typed text, so a typed `↑` doesn't read as the arrow key.
-function pressedName(key: KeypressEvent): string | undefined {
-  return key.name ? canonicalName(key.name) : key.sequence;
 }
 
 // One spelling per key, with both modifiers explicit: a capital is its
@@ -146,10 +136,14 @@ export function matchKeypress(
 ): boolean {
   if (spec == null) return false;
   const { name, ctrl, shift } = normalizeSpec(spec);
+  // Readline names letters, digits and special keys only: `*`, `?` or `é`
+  // come with no name, as the typed character in `sequence`. That one is
+  // text, not an alias, so a typed `↑` isn't the arrow key.
+  const pressed = key.name ? canonicalName(key.name) : key.sequence;
   // Both modifiers are strict: holding one changes the key the terminal
   // sends, so `a` must not fire on `A` or `ctrl+a`. A hand-made event may
   // leave a flag undefined, which `!` reads as not held.
-  return pressedName(key) === name && !key.ctrl === !ctrl && !key.shift === !shift;
+  return pressed === name && !key.ctrl === !ctrl && !key.shift === !shift;
 }
 
 /**
