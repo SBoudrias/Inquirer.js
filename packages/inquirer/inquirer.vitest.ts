@@ -1246,14 +1246,14 @@ describe('promptModule(...)', () => {
     expect(screen.getScreen()).toBe('✔ Year? 2025');
   });
 
-  it('should accept a numeric `name` in choice objects', async () => {
+  it('should accept a numeric `name` and `description` in choice objects', async () => {
     const localPromptModule = createTestPromptModule();
     const answers = localPromptModule([
       {
         type: 'select',
         name: 'year',
         message: 'Year?',
-        choices: [{ name: 2024 }, { name: 2025 }],
+        choices: [{ name: 2024, description: 1 }, { name: 2025 }],
       },
     ]);
 
