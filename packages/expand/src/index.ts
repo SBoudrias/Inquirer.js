@@ -116,10 +116,13 @@ const expand = createPrompt(
 
     useKeypress((event, rl) => {
       if (isEnterKey(event)) {
+        // Readline keeps its line: a rejected answer stays there to be fixed.
+        event.preventDefault();
         const answer = (value.trim() || defaultKey).toLowerCase().normalize();
         if (answer === 'h' && !expanded) {
-          // The line event cleared readline's line, but the typed "h" would
-          // stay displayed; clear it so the next keystroke starts fresh.
+          // The help is shown: clear the typed "h" so the next keystroke
+          // starts fresh.
+          rl.clearLine(0);
           setValue('');
           setExpanded(true);
         } else {
@@ -139,9 +142,6 @@ const expand = createPrompt(
           } else if (value === '') {
             setError('Please input a value');
           } else {
-            // The line event cleared readline's line; restore the rejected input
-            // so the user can fix it instead of retyping it.
-            rl.write(value);
             setError(`"${styleText('red', value)}" isn't an available option`);
           }
         }
