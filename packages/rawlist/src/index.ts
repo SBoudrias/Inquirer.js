@@ -213,10 +213,13 @@ export default createPrompt(
 
     useKeypress((key, rl) => {
       if (isEnterKey(key)) {
+        // Readline keeps its line: a rejected answer stays there to be fixed.
+        key.preventDefault();
         const [selectedChoice] = getSelectedChoice(value, choices);
 
         if (selectedChoice != null) {
           if (selectedChoice.disabled) {
+            rl.clearLine(0);
             setValue('');
             setError(theme.i18n.disabledError);
           } else {
@@ -227,12 +230,12 @@ export default createPrompt(
         } else if (value === '') {
           setError('Please input a value');
         } else {
-          // The line event cleared readline's line; restore the rejected input
-          // so the user can fix it instead of retyping it.
-          rl.write(value);
           setError(`"${styleText('red', value)}" isn't an available option`);
         }
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
+        // The prompt owns navigation: readline neither recalls history nor
+        // types a vim key into its line.
+        key.preventDefault();
         setError(undefined);
 
         // Look the new key up first: readline's line is only rewritten when
@@ -248,10 +251,9 @@ export default createPrompt(
         if (nextChoice) {
           setValue(target);
         }
-        // Write the shown key back so the next keystroke edits it instead of
-        // replacing it. Readline can also change its own line on an arrow
-        // (history recall, vim/emacs bindings): rewrite it to the shown key
-        // when it drifted. When it didn't, leave the line and the cursor alone.
+        // Write the shown key into the line so the next keystroke edits it
+        // instead of replacing it. When the line already holds it, leave the
+        // line and the cursor alone.
         if (rl.line !== target) {
           rl.clearLine(0);
           rl.write(target);
