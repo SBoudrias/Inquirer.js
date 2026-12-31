@@ -151,6 +151,25 @@ function getSelectedChoice<Value>(
     : [undefined, undefined];
 }
 
+// With nothing active, the walk starts just outside the list so its first step
+// lands on the first choice going down and on the last going up. Without
+// `loop` it stops at the list's edge and finds nothing.
+function nextNavigableChoice<Value>(
+  choices: ReadonlyArray<Separator | NormalizedChoice<Value>>,
+  active: number | undefined,
+  direction: 1 | -1,
+  loop: boolean,
+): NormalizedChoice<Value> | undefined {
+  const { length } = choices;
+  const start = active ?? (direction === 1 ? -1 : length);
+  for (let step = 1; step <= length; step++) {
+    const index = start + direction * step;
+    const choice = choices[loop ? (index + length) % length : index];
+    if (isNavigableChoice(choice)) return choice;
+  }
+  return undefined;
+}
+
 export default createPrompt(
   <const Value>(config: RawlistConfig<Value>, done: (value: Value) => void) => {
     const { loop = true } = config;
@@ -184,17 +203,12 @@ export default createPrompt(
     );
     const prefix = usePrefix({ status, theme });
 
-    const bounds = useMemo(() => {
-      const first = choices.findIndex(isNavigableChoice);
-      const last = choices.findLastIndex(isNavigableChoice);
-
+    useMemo(() => {
       if (!choices.some(isSelectableChoice)) {
         throw new ValidationError(
           '[rawlist prompt] No selectable choices. All choices are disabled.',
         );
       }
-
-      return { first, last };
     }, [choices]);
 
     useKeypress((key, rl) => {
@@ -226,31 +240,13 @@ export default createPrompt(
         // the edge, a repeated key) would move the cursor to the end of the
         // typed input. The key stored in the value and written to the line is
         // the plain one the user reads: the styling stays on the listed line.
-        let nextKey;
-        const [selectedChoice, active] = getSelectedChoice(value, choices);
-        if (!selectedChoice) {
-          const firstChoice = isDownKey(key, keybindings)
-            ? choices.find(isNavigableChoice)!
-            : choices.findLast(isNavigableChoice)!;
-          nextKey = stripVTControlCharacters(firstChoice.key);
-        } else if (
-          loop ||
-          (isUpKey(key, keybindings) && active !== bounds.first) ||
-          (isDownKey(key, keybindings) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          let nextChoice: NormalizedChoice<Value> | Separator | undefined;
-          do {
-            next = (next + offset + choices.length) % choices.length;
-            nextChoice = choices[next];
-          } while (!isNavigableChoice(nextChoice));
-          nextKey = stripVTControlCharacters(nextChoice.key);
-        }
+        const [, active] = getSelectedChoice(value, choices);
+        const direction = isUpKey(key, keybindings) ? -1 : 1;
+        const nextChoice = nextNavigableChoice(choices, active, direction, loop);
 
-        const target = nextKey ?? value;
-        if (nextKey !== undefined) {
-          setValue(nextKey);
+        const target = nextChoice ? stripVTControlCharacters(nextChoice.key) : value;
+        if (nextChoice) {
+          setValue(target);
         }
         // Write the shown key back so the next keystroke edits it instead of
         // replacing it. Readline can also change its own line on an arrow
