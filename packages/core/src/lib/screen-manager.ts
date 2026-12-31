@@ -287,7 +287,5 @@ export default class ScreenManager {
     output += cursorLeft;
     output += cursorShow;
     this.write(output);
-
-    this.rl.close();
   }
 }

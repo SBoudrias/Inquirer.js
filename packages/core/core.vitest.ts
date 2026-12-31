@@ -517,7 +517,7 @@ describe('createPrompt()', () => {
 
     await expect(answer).rejects.toThrow(AbortPromptError);
     // The prompt never rendered, but settling still restores the cursor and
-    // closes the readline interface (screen.done() + output.end()).
+    // closes the readline interface (screen.done(), rl.close(), output.end()).
     const fullOutput = await getFullOutput({ raw: true });
     expect(fullOutput).toContain(cursorShow);
   });
