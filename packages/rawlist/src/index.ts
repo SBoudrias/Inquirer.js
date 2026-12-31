@@ -151,6 +151,28 @@ function getSelectedChoice<Value>(
     : [undefined, undefined];
 }
 
+// The key an arrow moves to: the next navigable choice in the arrow's
+// direction, wrapping around the list when `loop` is on. Without loop the walk
+// stops at the list's edge and there is no key to move to. With nothing
+// selected the walk starts just outside the list, so down picks the first
+// choice and up the last. The key is the plain one the user reads: the
+// styling stays on the listed line.
+function arrowKey<Value>(
+  choices: ReadonlyArray<Separator | NormalizedChoice<Value>>,
+  active: number | undefined,
+  offset: 1 | -1,
+  loop: boolean,
+): string | undefined {
+  const { length } = choices;
+  const start = active ?? (offset === 1 ? -1 : length);
+  for (let step = 1; step <= length; step++) {
+    const index = start + offset * step;
+    const choice = choices[loop ? (index + length) % length : index];
+    if (isNavigableChoice(choice)) return stripVTControlCharacters(choice.key);
+  }
+  return undefined;
+}
+
 export default createPrompt(
   <const Value>(config: RawlistConfig<Value>, done: (value: Value) => void) => {
     const { loop = true } = config;
@@ -184,17 +206,12 @@ export default createPrompt(
     );
     const prefix = usePrefix({ status, theme });
 
-    const bounds = useMemo(() => {
-      const first = choices.findIndex(isNavigableChoice);
-      const last = choices.findLastIndex(isNavigableChoice);
-
+    useMemo(() => {
       if (!choices.some(isSelectableChoice)) {
         throw new ValidationError(
           '[rawlist prompt] No selectable choices. All choices are disabled.',
         );
       }
-
-      return { first, last };
     }, [choices]);
 
     useKeypress((key, rl) => {
@@ -226,27 +243,9 @@ export default createPrompt(
         // the edge, a repeated key) would move the cursor to the end of the
         // typed input. The key stored in the value and written to the line is
         // the plain one the user reads: the styling stays on the listed line.
-        let nextKey;
-        const [selectedChoice, active] = getSelectedChoice(value, choices);
-        if (!selectedChoice) {
-          const firstChoice = isDownKey(key, keybindings)
-            ? choices.find(isNavigableChoice)!
-            : choices.findLast(isNavigableChoice)!;
-          nextKey = stripVTControlCharacters(firstChoice.key);
-        } else if (
-          loop ||
-          (isUpKey(key, keybindings) && active !== bounds.first) ||
-          (isDownKey(key, keybindings) && active !== bounds.last)
-        ) {
-          const offset = isUpKey(key, keybindings) ? -1 : 1;
-          let next = active;
-          let nextChoice: NormalizedChoice<Value> | Separator | undefined;
-          do {
-            next = (next + offset + choices.length) % choices.length;
-            nextChoice = choices[next];
-          } while (!isNavigableChoice(nextChoice));
-          nextKey = stripVTControlCharacters(nextChoice.key);
-        }
+        const [, active] = getSelectedChoice(value, choices);
+        const offset = isUpKey(key, keybindings) ? -1 : 1;
+        const nextKey = arrowKey(choices, active, offset, loop);
 
         const target = nextKey ?? value;
         if (nextKey !== undefined) {
