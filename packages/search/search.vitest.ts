@@ -125,6 +125,44 @@ describe('search prompt', () => {
     await expect(answer).resolves.toEqual('Quebec');
   });
 
+  // Answers the name Tab completes ("Alberta") with another choice first, so
+  // a batch that settles during `validate()` makes that other choice active.
+  const aliasSource = (term: string | undefined) => {
+    if (!term) return PROVINCES;
+    if (term === 'Alberta') {
+      return [
+        { name: 'Pick Other', value: 'ZZ' },
+        { name: 'Alberta', value: 'AB' },
+      ];
+    }
+    return [];
+  };
+
+  it('answers with the choice tab completed when the source replaces it while validating', async () => {
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a Canadian province',
+      source: aliasSource,
+    });
+
+    events.type('\t\r'); // Tab completes "Alberta", Enter confirms it.
+    await expect(answer).resolves.toEqual('AB');
+    expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
+  });
+
+  it('answers with the refreshed first choice once its batch settled', async () => {
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source: aliasSource,
+    });
+
+    events.keypress('tab');
+    await nextRender();
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual('ZZ');
+    expect(getScreen()).toEqual('✔ Select a Canadian province Pick Other');
+  });
+
   it.each([{ initial: ['Alberta'] }, { initial: [] }])(
     'keeps the pending query on tab with initial results $initial',
     async ({ initial }) => {

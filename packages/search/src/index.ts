@@ -62,10 +62,13 @@ type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 // done. Only the idle state carries an error, so a validating or done prompt
 // cannot hold a rejected choice's error; the source subscription
 // (`useAsyncSource`) and the list (`useListPrompt`) keep their own state.
+//
+// The done state holds the label of the choice Enter confirmed: a batch that
+// settles during `validate()` can make another choice active.
 type SearchState =
   | { status: 'idle'; term: string; error: string | undefined }
   | { status: 'validating'; term: string }
-  | { status: 'done'; term: string };
+  | { status: 'done'; term: string; answer: string };
 
 // Transitions rather than keys: `input` is a new query, which also dismisses
 // the previous query's rejection or validation; `navigate` moves the cursor
@@ -74,7 +77,7 @@ type SearchAction =
   | { type: 'input'; term: string }
   | { type: 'navigate' }
   | { type: 'submit' }
-  | { type: 'accept' }
+  | { type: 'accept'; answer: string }
   | { type: 'reject'; error: string };
 
 function searchReducer(state: SearchState, action: SearchAction): SearchState {
@@ -95,7 +98,9 @@ function searchReducer(state: SearchState, action: SearchAction): SearchState {
     case 'submit':
       return state.status === 'idle' ? { status: 'validating', term: state.term } : state;
     case 'accept':
-      return state.status === 'validating' ? { status: 'done', term: state.term } : state;
+      return state.status === 'validating'
+        ? { status: 'done', term: state.term, answer: action.answer }
+        : state;
     case 'reject':
       return state.status === 'validating'
         ? { status: 'idle', term: state.term, error: action.error }
@@ -306,7 +311,7 @@ export default createPrompt(
         const isValid = await validate(choice.value);
 
         if (isValid === true) {
-          dispatch({ type: 'accept' });
+          dispatch({ type: 'accept', answer: choice.short });
           done(choice.value);
           return;
         }
@@ -391,11 +396,11 @@ export default createPrompt(
 
     const error = errorMessage(theme, state, source, isEmptyResult);
 
-    if (status === 'done' && active) {
+    if (state.status === 'done') {
       return theme.style.statusLine({
         prefix,
         message,
-        answer: theme.style.answer(active.short),
+        answer: theme.style.answer(state.answer),
       });
     }
     const searchStr = theme.style.searchTerm(searchTerm);
