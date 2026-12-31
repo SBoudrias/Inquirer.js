@@ -44,8 +44,7 @@ function printKey(key: ReadlineKey): string {
  * Core's side of readline's key handling. Readline edits its line from a
  * `keypress` listener it adds to the input in `createInterface`; the dispatch
  * detaches that listener and runs, per key: the prompt's `useKeypress`
- * handlers, readline's listener (unless a handler prevented the key), then
- * `afterKey` (the screen's cursor check).
+ * handlers, then readline's listener (unless a handler prevented the key).
  *
  * Readline's edit is applied lazily, so a handler can cancel the key before it
  * lands: the first time a handler uses the `rl` it was passed (a Proxy), or
@@ -74,18 +73,10 @@ export class KeyDispatch {
 
   /**
    * Take the keys over from readline; the disposer stops the dispatch.
-   * `batch` merges the state updates of a key's handlers into one render;
-   * `afterKey` runs once the key is handled (the screen's cursor check).
+   * `batch` merges the state updates of a key's handlers into one render.
    */
-  attach({
-    batch,
-    afterKey,
-  }: {
-    batch: (fn: () => void) => void;
-    afterKey: () => void;
-  }): () => void {
+  attach(batch: (fn: () => void) => void): () => void {
     this.#batch = batch;
-    this.#afterKey = afterKey;
     for (const listener of this.#readlineListeners) {
       this.rl.input.removeListener('keypress', listener);
     }
@@ -103,7 +94,6 @@ export class KeyDispatch {
   }
 
   #batch: (fn: () => void) => void = (fn) => fn();
-  #afterKey: () => void = () => {};
   #detached = false;
 
   readonly #detach = (): void => {
@@ -124,7 +114,6 @@ export class KeyDispatch {
       // before the batched render reads the line.
       applyEdit();
     });
-    if (!this.#detached) this.#afterKey();
   };
 
   #keypress(

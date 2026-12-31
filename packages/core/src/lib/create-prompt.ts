@@ -265,17 +265,23 @@ export function createPrompt<Value, Config>(
       });
 
       // Core takes the keys over from readline only now, after the first
-      // cycle: a stale key flushed in the deferred TTY tick (see below) must
-      // reach readline alone, or the cursor check would write a cursor move
-      // before the first paint.
-      // Each key renders once, after all its handlers and readline's edit.
+      // cycle, and adds the cursor check with it: a stale key flushed in the
+      // deferred TTY tick (see below) must reach readline alone, or the check
+      // would write a cursor move before the first paint. Each key renders
+      // once, after all its handlers and readline's edit.
+      cleanups.add(keys.attach(batchUpdates));
+
       // Re-renders only happen when state changes, but readline's cursor can
       // still move on keys like Left/Right and needs a manual update because
-      // output is muted: the dispatch runs the check last. Keys that arrive
-      // in a `data` event get it again from `release()` below.
-      cleanups.add(
-        keys.attach({ batch: batchUpdates, afterKey: () => screen.checkCursorPos() }),
+      // output is muted. Registered after the dispatch, so it runs after the
+      // key's render and readline's edit; keys that arrive in a `data` event
+      // get it again from `release()` below. A key after readline closed
+      // (piped input that ended) reaches neither.
+      const stopCursorCheck = listenTo(rl.input, 'keypress', () =>
+        screen.checkCursorPos(),
       );
+      cleanups.add(stopCursorCheck);
+      cleanups.add(listenTo(rl, 'close', stopCursorCheck));
 
       // Readline emits every keypress of a paste within one `data` event. `hold`
       // must run before readline's own `data` listener, and `release` after it.
