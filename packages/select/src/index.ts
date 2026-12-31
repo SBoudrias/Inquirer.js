@@ -28,6 +28,36 @@ import figures from '@inquirer/figures';
 // cursor to a bogus index.
 const numberLineRegex = /^\d+$/;
 
+// The 0-based choice index the typed line points to, or `undefined` when the
+// line isn't a 1-based index into the list: past the last index (e.g. "2025"
+// in a list of years) or below the first ("0") searches the names instead.
+function indexFromLine(line: string, count: number): number | undefined {
+  if (!numberLineRegex.test(line)) {
+    return undefined;
+  }
+
+  const position = Number(line);
+  return position >= 1 && position <= count ? position - 1 : undefined;
+}
+
+// The first selectable choice whose name starts with the search term. Both
+// sides are normalized so a decomposed accent typed at the terminal still
+// matches the composed form in a choice name (and vice versa).
+function findByPrefix<Item extends { name: string; isSelectable: () => boolean }>(
+  choices: ReadonlyArray<Item>,
+  line: string,
+): Item | undefined {
+  const searchTerm = line.toLowerCase().normalize();
+  return choices.find(
+    (choice) =>
+      choice.isSelectable() &&
+      stripVTControlCharacters(choice.name)
+        .toLowerCase()
+        .normalize()
+        .startsWith(searchTerm),
+  );
+}
+
 type SelectTheme = {
   icon: { cursor: string };
   style: {
@@ -116,6 +146,7 @@ export default createPrompt(
         setError(undefined);
       }
 
+      const lineIndex = indexFromLine(rl.line, choices.length);
       if (isEnterKey(key)) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
@@ -130,16 +161,8 @@ export default createPrompt(
         } else {
           active.next().setActive();
         }
-      } else if (
-        isNumberKey(key) &&
-        numberLineRegex.test(rl.line) &&
-        // Only a 1-based index selects a choice: past the last index (e.g.
-        // "2025" in a list of years) or below the first ("0"), search the
-        // names instead.
-        Number(rl.line) >= 1 &&
-        Number(rl.line) <= choices.length
-      ) {
-        const item = choices[Number(rl.line) - 1];
+      } else if (isNumberKey(key) && lineIndex !== undefined) {
+        const item = choices[lineIndex];
         if (item?.isSelectable()) {
           item.setActive();
         }
@@ -152,19 +175,7 @@ export default createPrompt(
       } else if (searchEnabled && rl.line !== '') {
         // An empty line matches every choice, so keys that type nothing
         // (left/right, home/end, page up/down, escape) must not search.
-        // Normalize both sides so a decomposed accent typed at the terminal
-        // still matches the composed form in a choice name (and vice versa).
-        const searchTerm = rl.line.toLowerCase().normalize();
-        const match = choices.find(
-          (choice) =>
-            choice.isSelectable() &&
-            stripVTControlCharacters(choice.name)
-              .toLowerCase()
-              .normalize()
-              .startsWith(searchTerm),
-        );
-
-        match?.setActive();
+        findByPrefix(choices, rl.line)?.setActive();
 
         searchTimeoutRef.current = setTimeout(() => {
           rl.clearLine(0);
