@@ -151,24 +151,21 @@ function getSelectedChoice<Value>(
     : [undefined, undefined];
 }
 
-// The key an arrow moves to: the next navigable choice in the arrow's
-// direction, wrapping around the list when `loop` is on. Without loop the walk
-// stops at the list's edge and there is no key to move to. With nothing
-// selected the walk starts just outside the list, so down picks the first
-// choice and up the last. The key is the plain one the user reads: the
-// styling stays on the listed line.
-function arrowKey<Value>(
+// With nothing active, the walk starts just outside the list so its first step
+// lands on the first choice going down and on the last going up. Without
+// `loop` it stops at the list's edge and finds nothing.
+function nextNavigableChoice<Value>(
   choices: ReadonlyArray<Separator | NormalizedChoice<Value>>,
   active: number | undefined,
-  offset: 1 | -1,
+  direction: 1 | -1,
   loop: boolean,
-): string | undefined {
+): NormalizedChoice<Value> | undefined {
   const { length } = choices;
-  const start = active ?? (offset === 1 ? -1 : length);
+  const start = active ?? (direction === 1 ? -1 : length);
   for (let step = 1; step <= length; step++) {
-    const index = start + offset * step;
+    const index = start + direction * step;
     const choice = choices[loop ? (index + length) % length : index];
-    if (isNavigableChoice(choice)) return stripVTControlCharacters(choice.key);
+    if (isNavigableChoice(choice)) return choice;
   }
   return undefined;
 }
@@ -244,12 +241,12 @@ export default createPrompt(
         // typed input. The key stored in the value and written to the line is
         // the plain one the user reads: the styling stays on the listed line.
         const [, active] = getSelectedChoice(value, choices);
-        const offset = isUpKey(key, keybindings) ? -1 : 1;
-        const nextKey = arrowKey(choices, active, offset, loop);
+        const direction = isUpKey(key, keybindings) ? -1 : 1;
+        const nextChoice = nextNavigableChoice(choices, active, direction, loop);
 
-        const target = nextKey ?? value;
-        if (nextKey !== undefined) {
-          setValue(nextKey);
+        const target = nextChoice ? stripVTControlCharacters(nextChoice.key) : value;
+        if (nextChoice) {
+          setValue(target);
         }
         // Write the shown key back so the next keystroke edits it instead of
         // replacing it. Readline can also change its own line on an arrow
