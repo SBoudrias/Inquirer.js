@@ -89,6 +89,11 @@ function unreachableReason(
   const { name, ctrl, shift } = normalizeSpec(value);
   // A prompt reads Enter to submit, so only enter with ctrl or shift is free.
   if (name === 'enter' && !ctrl && !shift) return 'the prompt reads enter to submit';
+  // Readline names letters and digits only: any other character arrives as
+  // typed text, with neither modifier reported.
+  if ((ctrl || shift) && /^[^\da-z]$/u.test(name)) {
+    return 'the terminal reports no ctrl or shift with this character';
+  }
   return ctrl ? unreachableChords.get(name) : undefined;
 }
 

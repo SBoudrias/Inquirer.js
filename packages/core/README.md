@@ -483,7 +483,7 @@ useKeypress((key) => {
 });
 ```
 
-A key only matches with the modifiers it names: `'a'` doesn't fire on `A` or `ctrl+a`. Write `'A'` for the shifted letter and `'shift+tab'` for a named key. A malformed key (`''`, `'hyper+a'`) throws a `ValidationError`.
+A key only matches with the modifiers it names: `'a'` doesn't fire on `A` or `ctrl+a`. Write `'A'` for the shifted letter and `'shift+tab'` for a named key. Write any other character as the character it types (`'?'`, `'*'`, `'é'`): terminals report no ctrl or shift with those, so `'ctrl+/'` or `'shift+/'` never match. A malformed key (`''`, `'hyper+a'`) throws a `ValidationError`.
 
 `formatKey(spec)` returns the same key as a user would write it, to label it in a help line: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, and `formatKey('shift+enter')` is `'shift+⏎'`.
 
@@ -543,7 +543,7 @@ export default createPrompt<string, PromptConfig>((config, done) => {
 });
 ```
 
-A theme's `shortcuts` record holds keys, merged whole: a later theme's `{ name: 'r' }` replaces `{ name: 't', ctrl: true }` rather than keeping its `ctrl`. `makeTheme` throws a `ValidationError` when two shortcuts are on the same key, or when a shortcut is on a key it could never receive: a plain Enter, which prompts read to submit (use `'ctrl+enter'` or `'shift+enter'`), or a chord the terminal sends as another key (`ctrl+i` is tab, `ctrl+m` is enter). A shortcut on a key a navigation mode reads (`j`/`k` for `vim`, `ctrl+n`/`ctrl+p` for `emacs`) drops that mode from the theme's `keybindings`, so the shortcut fires and the arrow keys still move.
+A theme's `shortcuts` record holds keys, merged whole: a later theme's `{ name: 'r' }` replaces `{ name: 't', ctrl: true }` rather than keeping its `ctrl`. `makeTheme` throws a `ValidationError` when two shortcuts are on the same key, or when a shortcut is on a key it could never receive: a plain Enter, which prompts read to submit (use `'ctrl+enter'` or `'shift+enter'`), a chord the terminal sends as another key (`ctrl+i` is tab, `ctrl+m` is enter), or ctrl or shift on a character other than a letter or a digit (`ctrl+/`, `shift+?`). A shortcut on a key a navigation mode reads (`j`/`k` for `vim`, `ctrl+n`/`ctrl+p` for `emacs`) drops that mode from the theme's `keybindings`, so the shortcut fires and the arrow keys still move.
 
 The [default theme keys cover](https://github.com/SBoudrias/Inquirer.js/blob/main/packages/core/src/lib/theme.ts):
 

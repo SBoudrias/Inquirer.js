@@ -210,7 +210,7 @@ await checkbox({
 });
 ```
 
-Write a key the way the help line prints it (`'a'`, `'A'`, `'ctrl+a'`, `'shift+tab'`), or as an object: `{ name: 'a', ctrl: true }` is `ctrl+a`, `{ name: 'a', shift: true }` is `A`. Two shortcuts can't share a key.
+Write a key the way the help line prints it (`'a'`, `'A'`, `'ctrl+a'`, `'shift+tab'`, `'*'`), or as an object: `{ name: 'a', ctrl: true }` is `ctrl+a`, `{ name: 'a', shift: true }` is `A`. Write a punctuation key as the character it types, without ctrl or shift: `'?'`, not `'shift+/'`. Two shortcuts can't share a key.
 
 ## Theming
 

@@ -2,7 +2,10 @@ import { ValidationError } from './errors.ts';
 
 export type KeypressEvent = {
   name: string;
-  /** What the terminal sent for the key. */
+  /**
+   * What the terminal sent for the key, as readline reports it. A character
+   * readline gives no name to (`*`, `?`, `é`) is matched on this.
+   */
   sequence?: string;
   ctrl: boolean;
   shift: boolean;
@@ -67,8 +70,7 @@ function canonicalName(name: string): string {
 // (`*`, `/`, `é`) comes with no name, and is read from the sequence. That one is
 // typed text, so a typed `↑` doesn't read as the arrow key.
 function pressedName(key: KeypressEvent): string | undefined {
-  // oxlint-disable-next-line typescript/no-unnecessary-condition -- readline leaves the name undefined
-  return key.name === undefined ? key.sequence : canonicalName(key.name);
+  return key.name ? canonicalName(key.name) : key.sequence;
 }
 
 // One spelling per key, with both modifiers explicit: a capital is its

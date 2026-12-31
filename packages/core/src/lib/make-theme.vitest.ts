@@ -76,6 +76,8 @@ describe('makeTheme()', () => {
       'ctrl+space',
       'the terminal sends a NUL byte, which readline reports as ctrl+`',
     ],
+    ['ctrl+/', 'ctrl+/', 'the terminal reports no ctrl or shift with this character'],
+    ['shift+?', 'shift+?', 'the terminal reports no ctrl or shift with this character'],
     ['enter', '⏎', 'the prompt reads enter to submit'],
     ['return', '⏎', 'the prompt reads enter to submit'],
     [
