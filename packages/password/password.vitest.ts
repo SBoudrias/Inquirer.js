@@ -1,10 +1,30 @@
+import { PassThrough } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect } from 'vitest';
 import { render } from '@inquirer/testing';
 import { cursorHide, cursorShow, cursorTo } from '@inquirer/ansi';
+import { ExitPromptError } from '@inquirer/core';
 import { stripVTControlCharacters } from 'node:util';
 import password from './src/index.ts';
 
 describe('password prompt', () => {
+  it('rejects on Ctrl+D while a TTY answer is still validating', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = password(
+      { message: 'Password', validate: () => new Promise<boolean>(() => {}) },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('John');
+    stdin.write('\r');
+    // The answer stays on readline's line while it validates, and EOF still
+    // ends the prompt.
+    stdin.write('\u0004');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+
   it('discards keys typed during validation before restoring a rejected answer', async () => {
     const { promise, resolve } = Promise.withResolvers<string>();
     const { answer, events, nextRender } = await render(password, {

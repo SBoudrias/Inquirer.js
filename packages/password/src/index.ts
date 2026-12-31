@@ -107,6 +107,9 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
     // While validating, keys reach neither the prompt nor readline's line.
     if (status !== 'idle') {
       key.preventDefault();
+      // The answer stays on readline's line, so readline would read ctrl+d as
+      // a delete, not as EOF: close it, as EOF on an empty line does.
+      if (matchKeypress(key, 'ctrl+d')) rl.close();
       return;
     }
 
