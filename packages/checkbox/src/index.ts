@@ -214,15 +214,20 @@ export default createPrompt(
       () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
       [config.theme],
     );
-    // `config.shortcuts` is deprecated in `theme.shortcuts`' favour; reading it
-    // through its plain shape keeps the deprecation on the public option, out
-    // of the prompt's own use of it.
-    const legacy: { shortcuts?: CheckboxShortcutOverrides } = config;
-    // `config.shortcuts` wins over `theme.shortcuts`; the resolved table drives
-    // both the match and the help line.
+    // `config.shortcuts` is deprecated in `theme.shortcuts`' favour and still
+    // wins over it; the resolved table drives both the match and the help line.
     const shortcuts = useMemo(
-      () => resolveShortcuts(theme.shortcuts, legacy.shortcuts),
-      [theme.shortcuts, legacy.shortcuts],
+      () =>
+        resolveShortcuts(
+          theme.shortcuts,
+          // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy shortcuts option
+          config.shortcuts,
+        ),
+      [
+        theme.shortcuts,
+        // oxlint-disable-next-line typescript/no-deprecated -- the legacy shortcuts option is a memo dependency
+        config.shortcuts,
+      ],
     );
     // A shortcut on a vim (or emacs) motion turns that binding off for the
     // whole prompt, so the shortcut works and the arrows still move.

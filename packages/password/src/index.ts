@@ -59,9 +59,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
   const { validate = () => true } = config;
   // `config.toggleMask` is deprecated in `theme.shortcuts.toggleMask`'s favour:
   // `false` clears the theme's chord, so the rest of the prompt reads that one
-  // value. Reading the option through its plain shape keeps the deprecation on
-  // the public option, out of the prompt's own use of it.
-  const legacy: { toggleMask?: boolean } = config;
+  // value.
   const theme = useMemo(
     () =>
       // A later theme wins in makeTheme, and an `undefined` one is skipped, so
@@ -69,9 +67,14 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       makeTheme<PasswordTheme>(
         passwordTheme,
         config.theme,
-        legacy.toggleMask === false ? { shortcuts: { toggleMask: null } } : undefined,
+        // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy toggleMask option
+        config.toggleMask === false ? { shortcuts: { toggleMask: null } } : undefined,
       ),
-    [config.theme, legacy.toggleMask],
+    [
+      config.theme,
+      // oxlint-disable-next-line typescript/no-deprecated -- the legacy toggleMask option is a memo dependency
+      config.toggleMask,
+    ],
   );
   // The chord comes from `theme.shortcuts.toggleMask`, where `null` turns it
   // off. Formatting parses the chord, so an unreachable one is a config error,
