@@ -30,24 +30,10 @@ function setOwnValue(target: Record<string, unknown>, key: string, value: unknow
   }
 }
 
-// A theme's `shortcuts` field is a table of keys, not a nested theme: each
-// entry is a value, so an override replaces the whole spec. Deep merging
-// `{ name: 'r' }` over `{ name: 't', ctrl: true }` would keep `ctrl`.
-function mergeShortcuts(
-  target: Record<string, unknown>,
-  source: Record<string, unknown>,
-): void {
-  for (const key in source) {
-    if (!Object.hasOwn(source, key)) continue;
-    const value = source[key];
-    if (value === undefined) continue;
-    setOwnValue(target, key, value);
-  }
-}
-
 function mergeInto(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
+  deep = true,
 ): void {
   for (const key in source) {
     if (!Object.hasOwn(source, key)) continue;
@@ -58,13 +44,11 @@ function mergeInto(
     // An own key of the theme only: an inherited property of `target` is not a
     // value this merge produced.
     const prevValue = Object.hasOwn(target, key) ? target[key] : undefined;
-    if (isPlainObject(prevValue) && isPlainObject(value)) {
+    if (deep && isPlainObject(prevValue) && isPlainObject(value)) {
       const merged: Record<string, unknown> = { ...prevValue };
-      if (key === 'shortcuts') {
-        mergeShortcuts(merged, value);
-      } else {
-        mergeInto(merged, value);
-      }
+      // A `shortcuts` entry is a key, replaced whole: merging `{ name: 'r' }`
+      // over `{ name: 't', ctrl: true }` would keep the `ctrl`.
+      mergeInto(merged, value, key !== 'shortcuts');
       setOwnValue(target, key, merged);
     } else {
       setOwnValue(target, key, value);
@@ -72,32 +56,24 @@ function mergeInto(
   }
 }
 
-// What `formatKey` reads as a shortcut key: the object form (`{ name, ctrl?,
-// shift? }`) or its string form. Anything else is not a shortcut key, and the
-// prompt's own read reports it.
-function shortcutSpec(
+// What `formatKey` reads as a key. Any other value (`null` turns a shortcut
+// off) is left for the prompt to read.
+function isShortcutKey(
   value: unknown,
-): string | { name: string; ctrl?: boolean; shift?: boolean } | undefined {
-  if (typeof value === 'string') return value;
-  if (!isPlainObject(value)) return undefined;
-  const { name, ctrl, shift } = value;
-  if (typeof name !== 'string') return undefined;
-  return {
-    name,
-    ...(typeof ctrl === 'boolean' ? { ctrl } : {}),
-    ...(typeof shift === 'boolean' ? { shift } : {}),
-  };
+): value is string | { name: string; ctrl?: boolean; shift?: boolean } {
+  return (
+    typeof value === 'string' ||
+    (isPlainObject(value) && typeof value['name'] === 'string')
+  );
 }
 
-// A theme's `shortcuts` record is a table of keys: `formatKey` prints one label
-// per key, so two entries with the same label are the same key and one of them
-// could never fire. `null` entries turn a shortcut off and are skipped.
+// `formatKey` prints one label per key, so two entries with the same label are
+// the same key and one of them could never fire.
 function assertUniqueShortcuts(shortcuts: Record<string, unknown>): void {
   const claimed = new Map<string, string>();
   for (const [action, value] of Object.entries(shortcuts)) {
-    const spec = shortcutSpec(value);
-    if (spec === undefined) continue;
-    const printed = formatKey(spec);
+    if (!isShortcutKey(value)) continue;
+    const printed = formatKey(value);
     const other = claimed.get(printed);
     if (other !== undefined) {
       throw new ValidationError(

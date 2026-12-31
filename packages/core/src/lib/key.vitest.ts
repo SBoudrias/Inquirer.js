@@ -134,14 +134,6 @@ describe('shortcut parsing errors', () => {
     },
   );
 
-  it('keeps enter with ctrl or shift as a shortcut', () => {
-    expect(formatKey('ctrl+enter')).toBe('ctrl+⏎');
-    expect(formatKey('shift+enter')).toBe('shift+⏎');
-    expect(formatKey('ctrl+shift+enter')).toBe('ctrl+shift+⏎');
-    expect(formatKey({ name: 'enter', shift: true })).toBe('shift+⏎');
-    expect(matchKeypress(key('enter', false, true), 'shift+enter')).toBe(true);
-  });
-
   it('refuses an unknown modifier or an empty name', () => {
     expect(() => formatKey('hyper+a')).toThrow(/Unknown modifier "hyper"/);
     expect(() => formatKey('ctrl+')).toThrow(/names no key/);

@@ -14,19 +14,13 @@ import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 
-// A shortcut key, in the object form core's matcher reads.
-type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
-
 type PasswordTheme = {
   style: {
     maskedText: string;
   };
-  /**
-   * The chord that reveals the value, and the key its help line shows; `null`
-   * turns both off. The deprecated `config.toggleMask: false` clears it.
-   */
+  /** The key that reveals the value; `null` turns it and its help line off. */
   shortcuts: {
-    toggleMask: ShortcutKey | null;
+    toggleMask: { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
 };
 
@@ -40,11 +34,7 @@ const passwordTheme: PasswordTheme = {
 type PasswordConfig = {
   message: string;
   mask?: boolean | string;
-  /**
-   * @deprecated Use `theme.shortcuts.toggleMask` instead: `null` there turns
-   * the chord and its help line off, the same thing `false` means here. Kept
-   * for existing callers.
-   */
+  /** @deprecated Use `theme.shortcuts.toggleMask` instead; `null` there is `false` here. */
   toggleMask?: boolean;
   validate?: (value: string) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<PasswordTheme>>;
@@ -52,16 +42,12 @@ type PasswordConfig = {
 
 export default createPrompt<string, PasswordConfig>((config, done) => {
   const { validate = () => true } = config;
-  // `config.toggleMask` is deprecated in `theme.shortcuts.toggleMask`'s favour:
-  // `false` clears the theme's chord, so the rest of the prompt reads that one
-  // value.
   const theme = useMemo(
     () =>
-      // A later theme wins in makeTheme, and an `undefined` one is skipped, so
-      // the legacy flag only overrides the chord when it is `false`.
       makeTheme<PasswordTheme>(
         passwordTheme,
         config.theme,
+        // The legacy `toggleMask: false` turns the key off, over the theme.
         // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy toggleMask option
         config.toggleMask === false ? { shortcuts: { toggleMask: null } } : undefined,
       ),
@@ -102,10 +88,8 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
         setStatus('idle');
       }
     } else if (matchKeypress(key, theme.shortcuts.toggleMask)) {
-      // readline edits its line before the prompt sees the key: a chord bound
-      // to a printable key, to tab, or to one of readline's line-editing chords
-      // (ctrl+u, ctrl+w) would otherwise leak into the value on the next
-      // keystroke. Put the line back to what the prompt counts as the value.
+      // readline has already applied the key to its line (a letter, a tab,
+      // ctrl+u's wipe): put the line back so the key doesn't reach the value.
       if (rl.line !== value) {
         rl.clearLine(0);
         rl.write(value);
@@ -146,9 +130,6 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
       ? undefined
       : formattedValue;
   const content = theme.style.statusLine({ prefix, message, answer });
-  // The chord comes from `theme.shortcuts.toggleMask`, where `null` turns it
-  // off. `formatKey` parses the chord, so an unreachable one is a config error
-  // on the first frame, and gives the label the help line prints.
   const bottomContent = [
     errorMsg && status !== 'done' ? theme.style.error(errorMsg) : '',
     status === 'idle' && theme.shortcuts.toggleMask !== null

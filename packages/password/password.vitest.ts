@@ -264,18 +264,6 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
-  it('refuses a toggle chord on Enter, which submits first', async () => {
-    const { answer } = await render(password, {
-      message: 'Enter your password',
-      mask: true,
-      theme: { shortcuts: { toggleMask: { name: 'enter' } } },
-    });
-
-    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.]`,
-    );
-  });
-
   it('keeps a toggle chord on shift+enter, which does not submit', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',

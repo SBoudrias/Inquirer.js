@@ -1560,26 +1560,6 @@ describe('checkbox prompt', () => {
     await expect(fromConfig.answer).resolves.toEqual(['one', 'two']);
   });
 
-  it('accepts a shortcut in the object form and prints it as ctrl+o', async () => {
-    const { answer, events, getScreen } = await render(checkbox, {
-      message: 'Select items',
-      choices: ['one', 'two'],
-      theme: { shortcuts: { invert: { name: 'o', ctrl: true } } },
-    });
-
-    expect(getScreen()).toContain('a all • ctrl+o invert');
-
-    events.keypress('o');
-    expect(getScreen()).not.toContain('◉');
-
-    events.keypress({ name: 'o', ctrl: true });
-    expect(getScreen()).toContain('◉ one');
-    expect(getScreen()).toContain('◉ two');
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual(['one', 'two']);
-  });
-
   it('disables a shortcut and its help line with theme.shortcuts null', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
@@ -1652,19 +1632,6 @@ describe('checkbox prompt', () => {
     events.keypress('space');
     events.keypress('enter');
     await expect(answer).resolves.toEqual([]);
-  });
-
-  it('refuses a shortcut on Enter, which submits', async () => {
-    const { answer } = await render(checkbox, {
-      message: 'Select items',
-      choices: ['one', 'two'],
-      shortcuts: { all: { name: 'enter' } },
-    });
-
-    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.]`,
-    );
-    await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
 
   it.each(['a', 'i', '1'])(

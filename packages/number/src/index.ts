@@ -4,8 +4,9 @@ import {
   useState,
   useKeypress,
   usePrefix,
-  matchKeypress,
+  isBackspaceKey,
   isEnterKey,
+  isTabKey,
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
@@ -135,12 +136,12 @@ export default createPrompt(
           setError(isValid || 'You must provide a valid numeric value');
           setStatus('idle');
         }
-      } else if (matchKeypress(key, 'backspace') && !value) {
+      } else if (isBackspaceKey(key) && !value) {
         if (defaultValue !== '') {
           setDefaultValue('');
           setError(undefined);
         }
-      } else if (matchKeypress(key, 'tab')) {
+      } else if (isTabKey(key)) {
         if (!value && defaultValue !== '') {
           setDefaultValue('');
           rl.clearLine(0); // Remove the tab character.

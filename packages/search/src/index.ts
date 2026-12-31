@@ -7,8 +7,10 @@ import {
   useEffect,
   useRef,
   useAsyncSource,
+  isDownKey,
   isEnterKey,
-  matchKeypress,
+  isTabKey,
+  isUpKey,
   Separator,
   makeTheme,
 } from '@inquirer/core';
@@ -208,7 +210,7 @@ export default createPrompt(
         replaceLine(searchTerm);
         return;
       }
-      if (status === 'loading' && matchKeypress(key, 'tab')) {
+      if (status === 'loading' && isTabKey(key)) {
         // Undo just the tab readline inserted, keeping the cursor in place.
         if (rl.line !== searchTerm) {
           rl.write('', { name: 'backspace' });
@@ -245,7 +247,7 @@ export default createPrompt(
           // get cleared, forcing the user to re-enter the value instead of fixing it.
           rl.write(searchTerm);
         }
-      } else if (matchKeypress(key, 'tab')) {
+      } else if (isTabKey(key)) {
         const completion = active && stripVTControlCharacters(active.name);
         if (completion === undefined || isSameTerm(completion, searchTerm)) {
           // Nothing to complete: undo just the tab readline inserted, keeping
@@ -257,12 +259,12 @@ export default createPrompt(
           replaceLine(completion);
           dispatch({ type: 'input', term: completion });
         }
-      } else if (matchKeypress(key, 'up') || matchKeypress(key, 'down')) {
+      } else if (isUpKey(key) || isDownKey(key)) {
         if (rl.line !== searchTerm) {
           replaceLine(searchTerm);
         }
         if (status !== 'loading') {
-          const target = matchKeypress(key, 'up') ? active?.prev() : active?.next();
+          const target = isUpKey(key) ? active?.prev() : active?.next();
           if (target && target !== active) {
             target.setActive();
             dispatch({ type: 'navigate' });

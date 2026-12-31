@@ -3,8 +3,8 @@ import {
   useMemo,
   useState,
   useKeypress,
-  matchKeypress,
   isEnterKey,
+  isTabKey,
   usePrefix,
   makeTheme,
 } from '@inquirer/core';
@@ -172,7 +172,7 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       setValue(transformer(answer));
       setStatus('done');
       done(answer);
-    } else if (matchKeypress(key, 'tab')) {
+    } else if (isTabKey(key)) {
       // The keyword can be styled for the answer display; the editable line
       // takes the text the user sees, so a Backspace or a keystroke edits
       // characters instead of the escape sequences.

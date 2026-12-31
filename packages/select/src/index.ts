@@ -6,11 +6,11 @@ import {
   usePrefix,
   useRef,
   useEffect,
-  matchKeypress,
+  isBackspaceKey,
   isEnterKey,
-  isNumberKey,
   isUpKey,
   isDownKey,
+  isNumberKey,
   Separator,
   ValidationError,
   makeTheme,
@@ -147,7 +147,7 @@ export default createPrompt(
         searchTimeoutRef.current = setTimeout(() => {
           rl.clearLine(0);
         }, 700);
-      } else if (matchKeypress(key, 'backspace')) {
+      } else if (isBackspaceKey(key)) {
         rl.clearLine(0);
       } else if (searchEnabled && rl.line !== '') {
         // An empty line matches every choice, so keys that type nothing

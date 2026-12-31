@@ -8,21 +8,7 @@ export type KeypressEvent = {
 
 export type Keybinding = 'emacs' | 'vim';
 
-/**
- * A keystroke, as {@link matchKeypress} reads it: `{ name, ctrl?, shift? }`.
- * The exported functions spell this shape out in their signatures rather than
- * export a name for it; write the object inline, or name the type off the
- * signature (`NonNullable<Parameters<typeof matchKeypress>[1]>`, which is
- * this shape or its string form).
- */
-type KeySpec = {
-  /** readline's `key.name`: `'a'`, `'tab'`, `'enter'`, `'space'`, `'up'`. */
-  name: string;
-  /** `true` requires ctrl, omitted means it is not held. */
-  ctrl?: boolean;
-  /** `true` requires shift, omitted means it is not held. */
-  shift?: boolean;
-};
+type KeySpec = { name: string; ctrl?: boolean; shift?: boolean };
 
 const keybindings = ['emacs', 'vim'] as const satisfies ReadonlyArray<Keybinding>;
 const keybindingLookup: ReadonlySet<string> = new Set(keybindings);
@@ -45,12 +31,8 @@ export function getDefaultKeybindings(): ReadonlyArray<Keybinding> {
   );
 }
 
-// ---------------------------------------------------------------------------
-// Matching
-// ---------------------------------------------------------------------------
-
 // How `formatKey` prints a named key. The parser reads these back, so a
-// user-facing string is the same on the way in and on the way out.
+// printed label parses to the key it came from.
 const glyphs: ReadonlyMap<string, string> = new Map([
   ['enter', '⏎'],
   ['up', '↑'],
@@ -59,10 +41,9 @@ const glyphs: ReadonlyMap<string, string> = new Map([
   ['right', '→'],
 ]);
 
-// readline's event names, folded to the one spelling specs and strings share:
-// Enter arrives as `enter` or `return`, and a typed space as `space`. The
-// printed glyphs read back to their names too, and that direction is built by
-// reversing `glyphs`, so the two can never drift apart.
+// Other spellings of a key name, folded to the one the matcher compares:
+// readline reports Enter as `enter` or `return`, and the glyphs read back as
+// the names they print.
 const nameAliases: ReadonlyMap<string, string> = new Map([
   ['return', 'enter'],
   [' ', 'space'],
@@ -75,8 +56,8 @@ const modifiers: ReadonlyMap<string, 'ctrl' | 'shift'> = new Map([
   ['shift', 'shift'],
 ]);
 
-// readline decodes these chords to another key's byte, so a terminal can never
-// deliver them as the chord they name: the parser refuses them, and says why.
+// The terminal sends these ctrl chords as another key's byte, so no keypress
+// can ever be the chord they name.
 const unreachableChords: ReadonlyMap<string, string> = new Map([
   ['i', 'the terminal sends the same byte as tab'],
   ['j', 'the terminal sends the same byte as enter'],
@@ -85,72 +66,60 @@ const unreachableChords: ReadonlyMap<string, string> = new Map([
   ['space', 'the terminal sends a NUL byte, which readline reports as ctrl+`'],
 ]);
 
-const singleLetterRegex = /^[a-z]$/;
-const shiftedLetterRegex = /^[A-Z]$/;
-
-function canonicalName(name: string): string {
-  return nameAliases.get(name) ?? name;
-}
-
-function formatSpec(spec: KeySpec): string {
+function formatSpec(spec: Required<KeySpec>): string {
+  // readline reports `A` as `{ name: 'a', shift: true }`: shift prints as the
+  // capital on a letter, and as `shift+` on a named key.
+  const shiftedLetter = spec.shift && /^[a-z]$/.test(spec.name);
   const parts: string[] = [];
-  if (spec.ctrl === true) parts.push('ctrl');
-  // Shift is folded into a letter (readline reports `A` as `{ name: 'a', shift: true }`),
-  // and written out on a named key.
-  const shiftedLetter = spec.shift === true && singleLetterRegex.test(spec.name);
-  if (spec.shift === true && !shiftedLetter) parts.push('shift');
-  const key = shiftedLetter
-    ? spec.name.toUpperCase()
-    : (glyphs.get(spec.name) ?? spec.name);
-  return [...parts, key].join('+');
+  if (spec.ctrl) parts.push('ctrl');
+  if (spec.shift && !shiftedLetter) parts.push('shift');
+  parts.push(
+    shiftedLetter ? spec.name.toUpperCase() : (glyphs.get(spec.name) ?? spec.name),
+  );
+  return parts.join('+');
 }
 
-function assertReachable(spec: KeySpec): void {
-  // A prompt reads Enter to submit, so a plain Enter can never be a shortcut.
-  // ctrl or shift makes it another key, which a shortcut can take.
-  if (spec.name === 'enter' && spec.ctrl !== true && spec.shift !== true) {
+// One spelling per key, with both modifiers explicit: a capital is its
+// lowercase name with shift, and an alias is the name it stands for. A key no
+// keypress can deliver as a shortcut throws.
+function toSpec(name: string, ctrl?: boolean, shift?: boolean): Required<KeySpec> {
+  const capital = /^[A-Z]$/.test(name);
+  const spec = {
+    name: capital ? name.toLowerCase() : (nameAliases.get(name) ?? name),
+    ctrl: ctrl === true,
+    shift: (capital ? (shift ?? true) : shift) === true,
+  };
+  let reason = spec.ctrl ? unreachableChords.get(spec.name) : undefined;
+  // A prompt reads Enter to submit, so only enter with ctrl or shift is free.
+  if (spec.name === 'enter' && !spec.ctrl && !spec.shift) {
+    reason = 'the prompt reads enter to submit';
+  }
+  if (reason !== undefined) {
     throw new ValidationError(
-      `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: the prompt reads enter to submit.`,
+      `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: ${reason}.`,
     );
   }
-  if (spec.ctrl !== true) return;
-  const reason = unreachableChords.get(spec.name);
-  if (reason === undefined) return;
-  throw new ValidationError(
-    `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: ${reason}.`,
-  );
-}
-
-// A trailing `+` is the plus key, since `+` joins a chord: `+`, `ctrl++`,
-// `ctrl+shift++`. `++` is not a chord: no modifier stands before the plus.
-function splitChord(source: string): { chord: string[]; name: string } {
-  if (source === '+') return { chord: [], name: '+' };
-  if (source.length > 2 && source.endsWith('++')) {
-    const head = source.slice(0, -2);
-    return { chord: head === '' ? [] : head.split('+'), name: '+' };
-  }
-  const parts = source.split('+');
-  const name = parts.pop() ?? '';
-  return { chord: parts, name };
-}
-
-function namedSpec(
-  name: string,
-  ctrl: KeySpec['ctrl'],
-  shift: KeySpec['shift'],
-): KeySpec {
-  const spec: KeySpec = { name: canonicalName(name) };
-  if (ctrl !== undefined) spec.ctrl = ctrl;
-  if (shift !== undefined) spec.shift = shift;
-  assertReachable(spec);
   return spec;
 }
 
-function parseKeyString(source: string): KeySpec {
+function parseKeyString(source: string): Required<KeySpec> {
   if (source === '') {
     throw new ValidationError('[@inquirer/core] A shortcut cannot be an empty string.');
   }
-  const { chord, name: rawName } = splitChord(source);
+  // `+` joins a chord, so a trailing `+` after one is the plus key: `+`,
+  // `ctrl++`, `ctrl+shift++`. `++` has no modifier before its plus.
+  let chord: string[];
+  let name: string;
+  if (source === '+') {
+    chord = [];
+    name = '+';
+  } else if (source.length > 2 && source.endsWith('++')) {
+    chord = source.slice(0, -2).split('+');
+    name = '+';
+  } else {
+    chord = source.split('+');
+    name = chord.pop() ?? '';
+  }
 
   let ctrl: boolean | undefined;
   let shift: boolean | undefined;
@@ -165,60 +134,44 @@ function parseKeyString(source: string): KeySpec {
     else shift = true;
   }
 
-  if (rawName === '') {
+  if (name === '') {
     throw new ValidationError(
       `[@inquirer/core] The shortcut "${source}" names no key after its modifiers.`,
     );
   }
-
-  // readline lowercases the name of a capital and sets `shift` on it.
-  let name = rawName;
-  if (shiftedLetterRegex.test(name)) {
-    name = name.toLowerCase();
-    shift = true;
-  }
-
-  return namedSpec(name, ctrl, shift);
+  return toSpec(name, ctrl, shift);
 }
 
-function normalizeSpec(input: KeySpec | string): KeySpec {
+function normalizeSpec(input: KeySpec | string): Required<KeySpec> {
   if (typeof input === 'string') return parseKeyString(input);
-
-  let name = input.name;
-  let shift = input.shift;
-  if (typeof name !== 'string' || name === '') {
+  if (typeof input.name !== 'string' || input.name === '') {
     throw new ValidationError('[@inquirer/core] A shortcut must name a key.');
   }
-  if (shiftedLetterRegex.test(name)) {
-    name = name.toLowerCase();
-    shift ??= true;
-  }
-
-  return namedSpec(name, input.ctrl, shift);
+  return toSpec(input.name, input.ctrl, input.shift);
 }
 
-// A flag on the event: readline sets it, while an event a caller made up may
-// leave it undefined, which reads as not held.
+// A flag a hand-made event leaves undefined reads as not held.
 function isHeld(flag: boolean | undefined): boolean {
   return flag === true;
 }
 
-function specMatches(key: KeypressEvent, spec: KeySpec): boolean {
-  if (canonicalName(key.name) !== spec.name) return false;
-  // A spec matches the modifiers it names, and only those: holding a modifier
-  // changes the key the terminal sends, so `a` must not fire on `A` or
-  // `ctrl+a` (#2677).
-  if (isHeld(key.ctrl) !== (spec.ctrl === true)) return false;
-  if (isHeld(key.shift) !== (spec.shift === true)) return false;
-  return true;
+// Both modifiers are strict: holding one changes the key the terminal sends,
+// so `a` must not fire on `A` or `ctrl+a`.
+function specMatches(key: KeypressEvent, spec: Required<KeySpec>): boolean {
+  return (
+    (nameAliases.get(key.name) ?? key.name) === spec.name &&
+    isHeld(key.ctrl) === spec.ctrl &&
+    isHeld(key.shift) === spec.shift
+  );
 }
 
 /**
  * Whether a keypress is the one a spec describes.
  *
- * A spec is the `{ name, ctrl?, shift? }` object or its user-facing string
- * form (`'a'`, `'ctrl+t'`, `'↑'`), or `null`/`undefined` (nothing matches — a
- * shortcut the user turned off).
+ * A spec is `{ name, ctrl?, shift? }` (`name` is readline's `key.name`:
+ * `'a'`, `'tab'`, `'up'`; an omitted modifier must not be held) or its
+ * user-facing string (`'a'`, `'ctrl+t'`, `'↑'`). `null`/`undefined` never
+ * match: a shortcut the user turned off.
  */
 export function matchKeypress(
   key: KeypressEvent,
@@ -229,12 +182,8 @@ export function matchKeypress(
 }
 
 /**
- * The user-facing string of a spec: `'ctrl+t'`, `'↑'`, `'shift+tab'`, `'A'`.
- *
- * Every spec has a string spelling, and `formatKey` and the parser round-trip:
- * for every keypress, `matchKeypress(key, spec)` and
- * `matchKeypress(key, formatKey(spec))` agree. Both modifiers are strict, so
- * `{ name: 'a', shift: false }` is `{ name: 'a' }` and prints `'a'`.
+ * The label a help line prints for a spec: `'ctrl+t'`, `'↑'`, `'shift+tab'`,
+ * `'A'`. The label is itself a spec that matches the same keypresses.
  */
 export function formatKey(
   spec: { name: string; ctrl?: boolean; shift?: boolean } | string,
@@ -242,18 +191,8 @@ export function formatKey(
   return formatSpec(normalizeSpec(spec));
 }
 
-// ---------------------------------------------------------------------------
-// The named-key helpers
-// ---------------------------------------------------------------------------
-
-// Each helper is `matchKeypress` with a literal spec, so both modifiers are
-// strict: `isTabKey()` matches tab, not `shift+tab` — a prompt that wants the
-// shifted key spells it at the call site.
-const spaceSpec: KeySpec = { name: 'space' };
-const backspaceSpec: KeySpec = { name: 'backspace' };
-const tabSpec: KeySpec = { name: 'tab' };
-const enterSpec: KeySpec = { name: 'enter' };
-const numberSpecs: KeySpec[] = '1234567890'.split('').map((name) => ({ name }));
+// Each helper below is `matchKeypress` on its key, so both modifiers are
+// strict: `isTabKey()` matches tab, not `shift+tab`.
 
 /**
  * Whether the key moves up: the up arrow, plus vim's `k` and emacs' `ctrl+p`
@@ -282,26 +221,28 @@ export const isDownKey = (
   (keybindings.includes('emacs') && matchKeypress(key, 'ctrl+n'));
 
 /** Whether the key is `space`. */
-export const isSpaceKey = (key: KeypressEvent): boolean => matchKeypress(key, spaceSpec);
+export const isSpaceKey = (key: KeypressEvent): boolean =>
+  matchKeypress(key, { name: 'space' });
 
 /** Whether the key is `backspace`. */
 export const isBackspaceKey = (key: KeypressEvent): boolean =>
-  matchKeypress(key, backspaceSpec);
+  matchKeypress(key, { name: 'backspace' });
 
 /** Whether the key is `tab`. */
-export const isTabKey = (key: KeypressEvent): boolean => matchKeypress(key, tabSpec);
+export const isTabKey = (key: KeypressEvent): boolean =>
+  matchKeypress(key, { name: 'tab' });
 
 /** Whether the key is a digit: `0` to `9`. */
 export const isNumberKey = (key: KeypressEvent): boolean =>
-  numberSpecs.some((spec) => matchKeypress(key, spec));
+  '1234567890'.split('').some((name) => matchKeypress(key, { name }));
 
 /**
  * Whether the key submits: `enter`, which readline also reports as `return`.
- *
- * Reads the key instead of going through `matchKeypress`, because a plain
- * enter spec is refused as a shortcut (the prompt reads enter to submit).
+ * `matchKeypress` refuses a plain enter spec (no shortcut can take it), so
+ * this reads the key directly.
  */
-export const isEnterKey = (key: KeypressEvent): boolean => specMatches(key, enterSpec);
+export const isEnterKey = (key: KeypressEvent): boolean =>
+  specMatches(key, { name: 'enter', ctrl: false, shift: false });
 
 /** Whether shift was held with the key. */
 export const isShiftKey = (key: KeypressEvent): boolean => key.shift;

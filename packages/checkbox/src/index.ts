@@ -7,14 +7,15 @@ import {
   makeTheme,
   formatKey,
   matchKeypress,
-  isEnterKey,
-  isNumberKey,
   isUpKey,
   isDownKey,
+  isSpaceKey,
+  isNumberKey,
+  isEnterKey,
   ValidationError,
   Separator,
 } from '@inquirer/core';
-import type { Theme, Status, KeypressEvent } from '@inquirer/core';
+import type { Theme, Status, KeypressEvent, Keybinding } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
@@ -22,19 +23,7 @@ import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
 
-type CheckboxShortcutAction = 'all' | 'invert';
-
-// A shortcut key, in the object form core's matcher reads.
 type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
-
-/**
- * The shortcuts a user can rebind; `null` turns one off. The deprecated
- * `config.shortcuts` option also took the string form of a chord.
- */
-type CheckboxShortcutOverrides = {
-  all?: ShortcutKey | string | null;
-  invert?: ShortcutKey | string | null;
-};
 
 type CheckboxTheme = {
   icon: {
@@ -53,18 +42,15 @@ type CheckboxTheme = {
     description: (text: string) => string;
   };
   i18n: { disabledError: string };
-  /**
-   * The keys the `all` and `invert` shortcuts listen to; `null` turns one off.
-   * `config.shortcuts` overrides them for a single call.
-   */
-  shortcuts: Record<CheckboxShortcutAction, ShortcutKey | null>;
+  /** The keys of the `all` and `invert` shortcuts; `null` turns one off. */
+  shortcuts: Record<'all' | 'invert', ShortcutKey | null>;
 };
 
-// `config.shortcuts` (deprecated) also took a chord as a string: `makeTheme`
-// reads a string spec the way `matchKeypress` does, so the legacy slice merges
-// into a theme whose shortcut values admit one.
+// The deprecated `config.shortcuts` also takes a key as a string (`'ctrl+a'`),
+// which `makeTheme` and `matchKeypress` read too.
+type LegacyShortcuts = Record<'all' | 'invert', ShortcutKey | string | null>;
 type CheckboxShortcutTheme = Omit<CheckboxTheme, 'shortcuts'> & {
-  shortcuts: Record<CheckboxShortcutAction, ShortcutKey | string | null>;
+  shortcuts: LegacyShortcuts;
 };
 
 const checkboxTheme: CheckboxTheme = {
@@ -85,63 +71,25 @@ const checkboxTheme: CheckboxTheme = {
   shortcuts: { all: { name: 'a' }, invert: { name: 'i' } },
 };
 
-// The rebindable actions, with the word the help line shows next to each key
-// (`@inquirer/i18n` translates those words by matching them).
-const shortcutActions: ReadonlyArray<CheckboxShortcutAction> = ['all', 'invert'];
-
-// The keys the prompt reads itself: a shortcut landing on one of them is
-// dropped — the built-in wins — so the help line never advertises a dead key.
-// `formatKey` prints a shortcut's label, so a label equal to one of these is
-// the same key.
+// The prompt's own keys win over a shortcut on them, so the help line leaves
+// such a shortcut out instead of advertising a key that never fires.
 const ownKeyLabels: ReadonlySet<string> = new Set(
   ['up', 'down', 'space'].map((name) => formatKey({ name })),
 );
 
-// A shortcut kept for the prompt: the spec the match reads, and the label the
-// help line prints (formatted once here).
-type ResolvedShortcut = { spec: ShortcutKey | string; label: string };
-type ResolvedShortcuts = Partial<Record<CheckboxShortcutAction, ResolvedShortcut>>;
-
-// Drop a shortcut landing on a key the prompt reads itself; `makeTheme` has
-// already merged the theme slices and refused an unreachable chord and two
-// actions on one key.
-function resolveShortcuts(
-  fromTheme: CheckboxShortcutTheme['shortcuts'],
-): ResolvedShortcuts {
-  const resolved: ResolvedShortcuts = {};
-
-  for (const action of shortcutActions) {
-    const input = fromTheme[action];
-    if (input == null) continue;
-
-    const printed = formatKey(input);
-    if (ownKeyLabels.has(printed)) continue;
-    resolved[action] = { spec: input, label: printed };
-  }
-
-  return resolved;
-}
-
-// The vim `j`/`k` motions and emacs' `ctrl+p`/`ctrl+n` each fire on one
-// keystroke: vim's letters with neither modifier, emacs' chords with ctrl and
-// no shift (both modifiers are strict, so `J` and `ctrl+shift+p` are other
-// keys). A shortcut that claims that keystroke turns the binding off for the
-// whole prompt: the shortcut works, and the arrows (plus the other binding)
-// still move. Exact through the matcher, so a shortcut the motion cannot claim
-// leaves the binding alone.
-const vimMotions: ReadonlyArray<KeypressEvent> = [
-  { name: 'j', ctrl: false, shift: false },
-  { name: 'k', ctrl: false, shift: false },
-];
-
-const emacsMotions: ReadonlyArray<KeypressEvent> = [
-  { name: 'p', ctrl: true, shift: false },
-  { name: 'n', ctrl: true, shift: false },
-];
-
-function claimsMotion(spec: ShortcutKey, motions: ReadonlyArray<KeypressEvent>): boolean {
-  return motions.some((motion) => matchKeypress(motion, spec));
-}
+// The keypresses each navigation binding reads. A shortcut on one of them
+// turns that binding off for the prompt, so the shortcut fires and the arrows
+// still move.
+const motions: Record<Keybinding, ReadonlyArray<KeypressEvent>> = {
+  vim: [
+    { name: 'j', ctrl: false, shift: false },
+    { name: 'k', ctrl: false, shift: false },
+  ],
+  emacs: [
+    { name: 'n', ctrl: true, shift: false },
+    { name: 'p', ctrl: true, shift: false },
+  ],
+};
 
 type Choice<Value> = BaseChoice<Value> & {
   checkedName?: string;
@@ -174,7 +122,7 @@ type CheckboxConfig<Value = string> = {
    * @deprecated Use `theme.shortcuts` instead. Kept for existing callers: a
    * value given here still wins over the theme's key for that call.
    */
-  shortcuts?: CheckboxShortcutOverrides;
+  shortcuts?: Partial<LegacyShortcuts>;
 };
 
 export default createPrompt(
@@ -185,8 +133,7 @@ export default createPrompt(
         makeTheme<CheckboxShortcutTheme>(
           checkboxTheme,
           config.theme,
-          // The deprecated `config.shortcuts` merges like a theme slice, so
-          // `makeTheme` validates it with the rest of the shortcuts table.
+          // Merged as the last theme slice, so it wins and `makeTheme` checks it.
           // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy shortcuts option
           config.shortcuts === undefined ? undefined : { shortcuts: config.shortcuts },
         ),
@@ -196,22 +143,27 @@ export default createPrompt(
         config.shortcuts,
       ],
     );
-    // The resolved table drives both the match and the help line.
-    const shortcuts = useMemo(() => resolveShortcuts(theme.shortcuts), [theme.shortcuts]);
-    // A shortcut on a vim (or emacs) motion turns that binding off for the
-    // whole prompt, so the shortcut works and the arrows still move.
+    // Each live shortcut with the label its help line prints.
+    const shortcuts = useMemo(() => {
+      const live: Partial<
+        Record<'all' | 'invert', { spec: string | ShortcutKey; label: string }>
+      > = {};
+      for (const action of ['all', 'invert'] as const) {
+        const spec = theme.shortcuts[action];
+        if (spec == null) continue;
+        const label = formatKey(spec);
+        if (!ownKeyLabels.has(label)) live[action] = { spec, label };
+      }
+      return live;
+    }, [theme.shortcuts]);
     const keybindings = useMemo(() => {
-      const claimed = shortcutActions
-        .map((action) => shortcuts[action]?.spec)
-        .filter((spec): spec is ShortcutKey => spec !== undefined);
-      let bindings = theme.keybindings;
-      if (claimed.some((spec) => claimsMotion(spec, vimMotions))) {
-        bindings = bindings.filter((binding) => binding !== 'vim');
-      }
-      if (claimed.some((spec) => claimsMotion(spec, emacsMotions))) {
-        bindings = bindings.filter((binding) => binding !== 'emacs');
-      }
-      return bindings;
+      const specs = [shortcuts.all?.spec, shortcuts.invert?.spec];
+      return theme.keybindings.filter(
+        (binding) =>
+          !motions[binding].some((motion) =>
+            specs.some((spec) => matchKeypress(motion, spec)),
+          ),
+      );
     }, [shortcuts, theme.keybindings]);
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
@@ -303,7 +255,7 @@ export default createPrompt(
         } else {
           active.next().setActive();
         }
-      } else if (matchKeypress(key, 'space')) {
+      } else if (isSpaceKey(key)) {
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {
