@@ -71,6 +71,9 @@ describe('makeTheme()', () => {
     ['ctrl+j', 'ctrl+j', 'the terminal sends the same byte as enter'],
     ['ctrl+m', 'ctrl+m', 'the terminal sends the same byte as enter'],
     ['ctrl+h', 'ctrl+h', 'the terminal sends the same byte as backspace'],
+    ['ctrl+c', 'ctrl+c', 'readline reads it to close the prompt'],
+    ['ctrl+d', 'ctrl+d', 'readline reads it to end the input'],
+    ['ctrl+z', 'ctrl+z', 'readline reads it to suspend the process'],
     [
       'ctrl+space',
       'ctrl+space',

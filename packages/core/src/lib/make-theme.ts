@@ -72,9 +72,12 @@ function isShortcutKey(
   );
 }
 
-// The terminal sends these ctrl chords as another key's byte, so no keypress
-// can ever be the chord they name.
+// The terminal sends these ctrl chords as another key's byte, or readline acts
+// on them before a prompt could.
 const unreachableChords: ReadonlyMap<string, string> = new Map([
+  ['c', 'readline reads it to close the prompt'],
+  ['d', 'readline reads it to end the input'],
+  ['z', 'readline reads it to suspend the process'],
   ['i', 'the terminal sends the same byte as tab'],
   ['j', 'the terminal sends the same byte as enter'],
   ['m', 'the terminal sends the same byte as enter'],
