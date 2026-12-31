@@ -110,7 +110,7 @@ const deLocale: Locale = {
   confirm: {
     yesLabel: 'Ja',
     noLabel: 'Nein',
-    invalidAnswer: (yes, no) => `Sie müssen mit "${yes}" oder "${no}" antworten.`,
+    invalidAnswer: (yes, no) => `Die Antwort muss "${yes}" oder "${no}" sein`,
   },
   select: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
   checkbox: {
@@ -128,7 +128,7 @@ const deLocale: Locale = {
   },
   editor: {
     helpLaunch: 'Editor öffnen',
-    validationError: 'Sie müssen einen gültigen Wert angeben',
+    validationError: 'Ein gültiger Wert muss angegeben werden',
   },
   password: {
     maskedText: '[Eingabe verborgen]',
