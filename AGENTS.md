@@ -27,12 +27,15 @@ Applies to every thrown error and every message a prompt shows, in English and e
 - Throw `ValidationError` (`packages/core/src/lib/errors.ts`) prefixed with the package tag, `[@inquirer/core] `. Older `[select prompt]`, `[Inquirer]` or untagged messages are not the pattern.
 - Validate where the value is configured (a theme in `makeTheme`, a shortcut in `key.ts`), so the error fires at setup with the value in hand, not on a later keypress.
 - Prefer an error that prevents the mistake to a README paragraph that explains it.
-- A translation matches its English: where the English still says "You", so does the translation; a new or edited string is factual in English and every locale. Kept on purpose, don't reopen: the "You" strings of `editor.validationError` and `confirm.invalidAnswer`.
+- A translation matches its English: where the English still says "You", so does the translation; a new or edited string is factual in English and every locale.
 
 ## Tests
 
 - Unit tests are `*.vitest.ts` (Jest: `*.jest.ts`) beside their source in `src/`. A new test-file pattern goes everywhere CONTRIBUTING.md ("Publishing new versions") lists.
 - Few, focused tests: reuse existing stubs and fixtures, no custom mocks; test a behavior shared by all prompts through an existing prompt; assert behavior, not implementation.
+- Property tests are `*.prop.vitest.ts` with `@fast-check/vitest` (`fc`, `test.prop`); keep `numRuns` modest (most suites use 30 to 60).
+- Write one when a rule must hold over an input space you can't enumerate by hand: any key sequence, choice shape, terminal width, or order of async settles (`fc.scheduler()`). Shape the generators so a failing case reads as its scenario.
+- Not for a named behavior or a bug repro: an example test that fails before the fix says more. A property must be able to fail: no property around one fixed case, no tautology restating the implementation.
 
 ## Commits and pull requests
 
