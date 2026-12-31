@@ -72,15 +72,27 @@ function isShortcutKey(
   );
 }
 
-// The terminal sends these ctrl chords as another key's byte, so no keypress
-// can ever be the chord they name.
+// The terminal sends these ctrl chords as another key's byte, or readline acts
+// on them before a prompt could.
 const unreachableChords: ReadonlyMap<string, string> = new Map([
+  ['c', 'readline reads it to close the prompt'],
+  ['d', 'readline reads it to end the input'],
+  ['z', 'readline reads it to suspend the process'],
   ['i', 'the terminal sends the same byte as tab'],
   ['j', 'the terminal sends the same byte as enter'],
   ['m', 'the terminal sends the same byte as enter'],
   ['h', 'the terminal sends the same byte as backspace'],
   ['space', 'the terminal sends a NUL byte, which readline reports as ctrl+`'],
 ]);
+
+// Readline names letters and digits only: any other character arrives as typed
+// text, with neither modifier reported. The one chord it names on such a
+// character is the NUL byte, as ctrl+`.
+function isModifiedText(name: string, ctrl: boolean, shift: boolean): boolean {
+  if (!ctrl && !shift) return false;
+  if (ctrl && !shift && name === '`') return false;
+  return /^[^\da-z]$/u.test(name);
+}
 
 // Why a shortcut on this key could never fire, if it could not.
 function unreachableReason(
@@ -89,6 +101,11 @@ function unreachableReason(
   const { name, ctrl, shift } = normalizeSpec(value);
   // A prompt reads Enter to submit, so only enter with ctrl or shift is free.
   if (name === 'enter' && !ctrl && !shift) return 'the prompt reads enter to submit';
+  if (isModifiedText(name, ctrl, shift)) {
+    return ctrl
+      ? `terminals send "${name}" without ctrl or shift. Write "${name}" alone, or ctrl with a letter, like "ctrl+t"`
+      : 'terminals send the character shift types, without shift. Write that character instead, like "?" for shift+/';
+  }
   return ctrl ? unreachableChords.get(name) : undefined;
 }
 

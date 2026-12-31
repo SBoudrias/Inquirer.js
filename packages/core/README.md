@@ -469,7 +469,7 @@ If your program knows that buffered input is intentional type-ahead — for exam
 
 ## Matching keypresses
 
-`matchKeypress(key, spec)` returns `true` when a keypress is the key `spec` describes. Write the key the way a user would (`'a'`, `'ctrl+t'`, `'shift+tab'`), or as an object (`{ name: 't', ctrl: true }`). `null` and `undefined` never match, so a shortcut the user turned off needs no special case.
+`matchKeypress(key, spec)` returns `true` when a keypress is the key `spec` describes. Write the key the way a user would (`'a'`, `'ctrl+t'`, `'shift+tab'`, `'?'`), or as an object (`{ name: 't', ctrl: true }`). `null` and `undefined` never match, so a shortcut the user turned off needs no special case.
 
 ```ts
 import { isEnterKey, matchKeypress } from '@inquirer/core';

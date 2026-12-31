@@ -1566,6 +1566,25 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual(['one', 'two']);
   });
 
+  it('reads theme shortcuts on punctuation keys', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: '*', invert: '/' } },
+    });
+
+    expect(getScreen()).toContain('* all • / invert');
+    events.keypress('*');
+    expect(getScreen()).toContain('◉ one');
+    expect(getScreen()).toContain('◉ two');
+    events.keypress('/');
+    expect(getScreen()).not.toContain('◉');
+    events.keypress('*');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['one', 'two']);
+  });
+
   it('refuses a theme shortcut on enter, written as a string', async () => {
     const { answer } = await render(checkbox, {
       message: 'Select items',
