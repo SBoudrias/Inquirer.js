@@ -430,6 +430,9 @@ export default class PromptsRunner<A extends Answers> {
     signal: AbortSignal,
   ) => {
     const question = await this.prepareQuestion(rawQuestion);
+    // `message`, `default` and `choices` getters can await, and the abort can
+    // land while they run: a prompt started now gets a signal that is already
+    // aborted, and its `abort` listener never fires.
     if (signal.aborted) {
       throw new AbortPromptError({ cause: signal.reason });
     }
