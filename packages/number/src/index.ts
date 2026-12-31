@@ -10,7 +10,7 @@ import {
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
-import type { PartialDeep } from '@inquirer/type';
+import type { PartialDeep, InquirerReadline } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 import { isStepOf } from './is-step-of.ts';
 
@@ -37,14 +37,10 @@ type NumberConfig<Required extends boolean = boolean> = {
 function validateNumber(
   value: number | undefined,
   {
-    min,
-    max,
-    step,
-  }: {
-    min: number;
-    max: number;
-    step: number | 'any';
-  },
+    min = -Infinity,
+    max = Infinity,
+    step = 1,
+  }: Pick<NumberConfig, 'min' | 'max' | 'step'>,
 ): boolean | string {
   // Non-finite values are rejected too: `Infinity` cannot be typed as a
   // literal, and a decimal that overflows to it (e.g. `1e999`) should not
@@ -63,28 +59,6 @@ function validateNumber(
   return true;
 }
 
-function normalizeConfig<Required extends boolean>(config: NumberConfig<Required>) {
-  const {
-    validate = () => true,
-    min = -Infinity,
-    max = Infinity,
-    step = 1,
-    required = false,
-  } = config;
-
-  // Ignore default if not valid.
-  const defaultValue =
-    validateNumber(config.default, { min, max, step }) === true
-      ? (config.default?.toString() ?? '')
-      : '';
-
-  return { validate, min, max, step, required, defaultValue };
-}
-
-type NormalizedConfig<Required extends boolean> = ReturnType<
-  typeof normalizeConfig<Required>
->;
-
 // Inputs that are not plain decimals parse as NaN, so the user sees the usual
 // numeric-value error instead of `Number()` quietly parsing a JS literal like
 // `0x10` or `Infinity`.
@@ -93,34 +67,60 @@ function parseAnswer(input: string): number | undefined {
   return PLAIN_DECIMAL.test(input) ? Number(input) : Number.NaN;
 }
 
-async function checkAnswer<Required extends boolean>(
-  answer: number | undefined,
-  { required, min, max, step, validate }: NormalizedConfig<Required>,
-): Promise<boolean | string> {
-  if (required || answer != null) {
-    const isValid = validateNumber(answer, { min, max, step });
-    if (isValid !== true) return isValid;
-  }
-
-  // An optional prompt left empty skips the range checks above but still
-  // calls validate with `undefined`, so it can reject an empty answer.
-  // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-  return validate(answer as Required extends true ? number : number | undefined);
-}
-
 export default createPrompt(
   <Required extends boolean>(
     config: NumberConfig<Required>,
     done: (value: Required extends true ? number : number | undefined) => void,
   ) => {
-    const normalized = normalizeConfig(config);
+    const { validate = () => true, required = false } = config;
     const theme = useMemo(() => makeTheme(config.theme), [config.theme]);
     const [status, setStatus] = useState<Status>('idle');
     const [value, setValue] = useState<string>(''); // store the input value as string and convert to number on "Enter"
-    const [defaultValue, setDefaultValue] = useState<string>(normalized.defaultValue);
+
+    // Ignore default if not valid.
+    const validDefault =
+      validateNumber(config.default, config) === true
+        ? config.default?.toString()
+        : undefined;
+    const [defaultValue, setDefaultValue] = useState<string>(validDefault ?? '');
     const [errorMsg, setError] = useState<string>();
 
     const prefix = usePrefix({ status, theme });
+
+    const submit = async (rl: InquirerReadline) => {
+      const answer = parseAnswer(value.trim() || defaultValue);
+      setStatus('loading');
+
+      let isValid: string | boolean = true;
+      if (required || answer != null) {
+        isValid = validateNumber(answer, config);
+      }
+      // An optional prompt left empty skips the range checks above but
+      // still calls validate with `undefined`, so it can reject an empty
+      // answer. A failed range check settles without awaiting, so keys
+      // typed right after it are not dropped.
+      if (isValid === true) {
+        isValid = await validate(
+          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+          answer as Required extends true ? number : number | undefined,
+        );
+      }
+
+      if (isValid === true) {
+        setValue(String(answer ?? ''));
+        setStatus('done');
+        // oxlint-disable-next-line typescript/no-unsafe-type-assertion
+        done(answer as Required extends true ? number : number | undefined);
+      } else {
+        // Keys pressed while validating were ignored, but readline still added them to its line.
+        // Reset the readline line value to the previous value. On line event, the value
+        // get cleared, forcing the user to re-enter the value instead of fixing it.
+        rl.clearLine(0);
+        rl.write(value);
+        setError(isValid || 'You must provide a valid numeric value');
+        setStatus('idle');
+      }
+    };
 
     useKeypress(async (key, rl) => {
       // Ignore keypress while our prompt is doing other processing.
@@ -129,24 +129,7 @@ export default createPrompt(
       }
 
       if (isEnterKey(key)) {
-        const answer = parseAnswer(value.trim() || defaultValue);
-        setStatus('loading');
-
-        const isValid = await checkAnswer(answer, normalized);
-        if (isValid === true) {
-          setValue(String(answer ?? ''));
-          setStatus('done');
-          // oxlint-disable-next-line typescript/no-unsafe-type-assertion
-          done(answer as Required extends true ? number : number | undefined);
-        } else {
-          // Keys pressed while validating were ignored, but readline still added them to its line.
-          // Reset the readline line value to the previous value. On line event, the value
-          // get cleared, forcing the user to re-enter the value instead of fixing it.
-          rl.clearLine(0);
-          rl.write(value);
-          setError(isValid || 'You must provide a valid numeric value');
-          setStatus('idle');
-        }
+        await submit(rl);
       } else if (isBackspaceKey(key) && !value) {
         if (defaultValue !== '') {
           setDefaultValue('');
