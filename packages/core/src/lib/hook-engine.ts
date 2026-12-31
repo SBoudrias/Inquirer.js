@@ -38,8 +38,9 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 }
 
 type HookStore = {
-  rl: InquirerReadline | undefined;
-  keys: KeyDispatch;
+  // The prompt's key dispatch and its readline. `undefined` once the prompt
+  // settled, so the store retains neither.
+  keys: KeyDispatch | undefined;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -57,7 +58,6 @@ const hookStorage = new AsyncLocalStorage<HookStore>();
 
 function createStore(keys: KeyDispatch): HookStore {
   return {
-    rl: keys.rl,
     keys,
     hooks: [],
     hooksCleanup: new Map(),
@@ -77,7 +77,7 @@ export function withHooks<T>(
   const store = createStore(keys);
 
   function cycle(render: () => void) {
-    if (!store.rl) return;
+    if (!store.keys) return;
     store.handleChange = () => {
       store.index = 0;
       render();
@@ -123,17 +123,17 @@ export function depsEqual(
   return true;
 }
 
-export function readline(): InquirerReadline {
-  const { rl } = getStore();
-  if (!rl) {
-    throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
-  }
-  return rl;
-}
-
 // The prompt's key dispatch, where `useKeypress` registers its handler.
 export function keyDispatch(): KeyDispatch {
-  return getStore().keys;
+  const { keys } = getStore();
+  if (!keys) {
+    throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
+  }
+  return keys;
+}
+
+export function readline(): InquirerReadline {
+  return keyDispatch().rl;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
@@ -254,13 +254,14 @@ export const effectScheduler = {
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
-    if (!store.rl) return;
+    if (!store.keys) return;
 
     store.hooksEffect.push(() => {
-      if (!store.rl) return;
+      const rl = store.keys?.rl;
+      if (!rl) return;
       store.hooksCleanup.get(pointer)?.();
 
-      const cleanFn = cb(store.rl);
+      const cleanFn = cb(rl);
       if (cleanFn != null && typeof cleanFn !== 'function') {
         throw new ValidationError(
           'useEffect return value must be a cleanup function or nothing.',
@@ -300,7 +301,7 @@ export const effectScheduler = {
     const store = getStore();
     if (store.settled) return;
     store.settled = true;
-    store.rl = undefined;
+    store.keys = undefined;
     store.hooks.length = 0;
     store.handleChange = noop;
     this.clearAll();

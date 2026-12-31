@@ -146,8 +146,6 @@ export function createPrompt<Value, Config>(
         batchUpdates: AsyncResource.bind((fn: () => void) => withUpdates(fn)),
       }),
     );
-    // One render per key, after all its handlers and readline's edit.
-    cleanups.add(keys.attach(batchUpdates));
 
     // The promise resolvers and effectScheduler cleanups are both idempotent,
     // so repeated settlement attempts are harmless no-ops. If a hook cleanup
@@ -266,12 +264,18 @@ export function createPrompt<Value, Config>(
         }
       });
 
+      // Core takes the keys over from readline only now, after the first
+      // cycle: a stale key flushed in the deferred TTY tick (see below) must
+      // reach readline alone, or the cursor check would write a cursor move
+      // before the first paint.
+      // Each key renders once, after all its handlers and readline's edit.
       // Re-renders only happen when state changes, but readline's cursor can
       // still move on keys like Left/Right and needs a manual update because
-      // output is muted. The key dispatch runs the check last, after the
-      // handlers, their render and readline's edit. Keys that arrive in a
-      // `data` event get it again from `release()` below.
-      keys.afterKey = () => screen.checkCursorPos();
+      // output is muted: the dispatch runs the check last. Keys that arrive
+      // in a `data` event get it again from `release()` below.
+      cleanups.add(
+        keys.attach({ batch: batchUpdates, afterKey: () => screen.checkCursorPos() }),
+      );
 
       // Readline emits every keypress of a paste within one `data` event. `hold`
       // must run before readline's own `data` listener, and `release` after it.

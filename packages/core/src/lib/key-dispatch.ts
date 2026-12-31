@@ -21,8 +21,6 @@ export type Keypress = {
   event: CancelableKeypressEvent;
   /** The prompt's readline, applying the key's edit before it is used. */
   rl: InquirerReadline;
-  /** Hand the key to readline, unless it was prevented. Runs once per key. */
-  applyEdit: () => void;
 };
 
 // The members a handler can use before it decides: they never read or write
@@ -55,8 +53,6 @@ function printKey(key: ReadlineKey): string {
  * deciding sees it edited, as when readline ran first.
  */
 export class KeyDispatch {
-  afterKey: () => void = () => {};
-
   readonly rl: InquirerReadline;
   readonly #readlineListeners: ReadonlyArray<KeypressListener>;
   readonly #handlers = new Set<(keypress: Keypress) => void>();
@@ -78,10 +74,18 @@ export class KeyDispatch {
 
   /**
    * Take the keys over from readline; the disposer stops the dispatch.
-   * `batch` merges the state updates of a key's handlers into one render.
+   * `batch` merges the state updates of a key's handlers into one render;
+   * `afterKey` runs once the key is handled (the screen's cursor check).
    */
-  attach(batch: (fn: () => void) => void): () => void {
+  attach({
+    batch,
+    afterKey,
+  }: {
+    batch: (fn: () => void) => void;
+    afterKey: () => void;
+  }): () => void {
     this.#batch = batch;
+    this.#afterKey = afterKey;
     for (const listener of this.#readlineListeners) {
       this.rl.input.removeListener('keypress', listener);
     }
@@ -99,6 +103,7 @@ export class KeyDispatch {
   }
 
   #batch: (fn: () => void) => void = (fn) => fn();
+  #afterKey: () => void = () => {};
   #detached = false;
 
   readonly #detach = (): void => {
@@ -108,7 +113,7 @@ export class KeyDispatch {
   };
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
-    const keypress = this.#keypress(input, key);
+    const { keypress, applyEdit } = this.#keypress(input, key);
     this.#batch(() => {
       // A handler that settles the prompt removes the rest while they are
       // iterated: a Set skips the removed ones.
@@ -117,12 +122,15 @@ export class KeyDispatch {
       }
       // Every handler's synchronous part is over: readline gets the key now,
       // before the batched render reads the line.
-      keypress.applyEdit();
+      applyEdit();
     });
-    if (!this.#detached) this.afterKey();
+    if (!this.#detached) this.#afterKey();
   };
 
-  #keypress(input: string | undefined, key: ReadlineKey): Keypress {
+  #keypress(
+    input: string | undefined,
+    key: ReadlineKey,
+  ): { keypress: Keypress; applyEdit: () => void } {
     let state: 'pending' | 'applied' | 'prevented' = 'pending';
     const applyEdit = () => {
       // A handler can still use `rl` after an await, once readline closed.
@@ -161,6 +169,6 @@ export class KeyDispatch {
       },
     });
 
-    return { event: { ...key, preventDefault }, rl, applyEdit };
+    return { keypress: { event: { ...key, preventDefault }, rl }, applyEdit };
   }
 }
