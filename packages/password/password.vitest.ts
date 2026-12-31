@@ -356,7 +356,7 @@ describe('password prompt', () => {
     });
 
     await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [core] "ctrl+m" can never fire as a shortcut: the terminal sends the same byte as enter.]`,
+      `[ValidationError: [@inquirer/core] "ctrl+m" can never fire as a shortcut: the terminal sends the same byte as enter.]`,
     );
   });
 

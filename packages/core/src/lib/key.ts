@@ -110,7 +110,7 @@ function assertReachable(spec: KeySpec): void {
   const reason = unreachableChords.get(spec.name);
   if (reason === undefined) return;
   throw new ValidationError(
-    `[core] "${formatSpec(spec)}" can never fire as a shortcut: ${reason}.`,
+    `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: ${reason}.`,
   );
 }
 
@@ -141,7 +141,7 @@ function namedSpec(
 
 function parseKeyString(source: string): KeySpec {
   if (source === '') {
-    throw new ValidationError('[core] A shortcut cannot be an empty string.');
+    throw new ValidationError('[@inquirer/core] A shortcut cannot be an empty string.');
   }
   const { chord, name: rawName } = splitChord(source);
 
@@ -151,7 +151,7 @@ function parseKeyString(source: string): KeySpec {
     const parsed = modifiers.get(modifier);
     if (parsed === undefined) {
       throw new ValidationError(
-        `[core] Unknown modifier "${modifier}" in the shortcut "${source}": use ctrl or shift.`,
+        `[@inquirer/core] Unknown modifier "${modifier}" in the shortcut "${source}": use ctrl or shift.`,
       );
     }
     if (parsed === 'ctrl') ctrl = true;
@@ -160,7 +160,7 @@ function parseKeyString(source: string): KeySpec {
 
   if (rawName === '') {
     throw new ValidationError(
-      `[core] The shortcut "${source}" names no key after its modifiers.`,
+      `[@inquirer/core] The shortcut "${source}" names no key after its modifiers.`,
     );
   }
 
@@ -180,7 +180,7 @@ function normalizeSpec(input: KeySpec | string): KeySpec {
   let name = input.name;
   let shift = input.shift;
   if (typeof name !== 'string' || name === '') {
-    throw new ValidationError('[core] A shortcut must name a key.');
+    throw new ValidationError('[@inquirer/core] A shortcut must name a key.');
   }
   if (shiftedLetterRegex.test(name)) {
     name = name.toLowerCase();

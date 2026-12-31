@@ -1658,7 +1658,7 @@ describe('checkbox prompt', () => {
     });
 
     await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [core] "ctrl+i" can never fire as a shortcut: the terminal sends the same byte as tab.]`,
+      `[ValidationError: [@inquirer/core] "ctrl+i" can never fire as a shortcut: the terminal sends the same byte as tab.]`,
     );
     await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
