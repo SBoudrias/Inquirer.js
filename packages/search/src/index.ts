@@ -121,17 +121,17 @@ function isSameTerm(name: string, term: string): boolean {
   return name.normalize() === term.normalize();
 }
 
-// Rewrite readline's line when a key landed in it that does not belong to the
-// term: the tab character, or any key pressed while validating.
-function replaceLine(rl: InquirerReadline, line: string): void {
-  rl.clearLine(0);
-  rl.write(line);
-}
-
-// Undo just the tab readline inserted, keeping the cursor in place.
-function removeInsertedTab(rl: InquirerReadline, term: string): void {
-  if (rl.line !== term) {
+// Put the prompt's own term back on readline's line, after readline applied a
+// key to it that does not belong to the term.
+function restoreLine(rl: InquirerReadline, term: string): void {
+  if (rl.line.length === term.length + 1) {
+    // A typed character (a tab): remove just it, so the cursor stays in place.
     rl.write('', { name: 'backspace' });
+  }
+  // Anything else puts the whole line back, which moves the cursor to the end.
+  if (rl.line !== term) {
+    rl.clearLine(0);
+    rl.write(term);
   }
 }
 
@@ -279,30 +279,32 @@ export default createPrompt(
           return;
         }
 
-        const name = stripVTControlCharacters(choice.name);
         // The line event cleared readline's line, unless keys pressed while
-        // validating restored it; clear first so writing a term back does not
-        // duplicate it.
-        rl.clearLine(0);
+        // validating restored it.
+        const name = stripVTControlCharacters(choice.name);
         if (isSameTerm(name, searchTerm)) {
-          rl.write(searchTerm);
+          restoreLine(rl, searchTerm);
           dispatch({
             type: 'reject',
             error: isValid || 'You must provide a valid value',
           });
         } else {
           // Reset line with new search term
+          rl.clearLine(0);
           rl.write(name);
           dispatch({ type: 'input', term: name });
         }
       };
 
       if (state.status === 'validating') {
-        replaceLine(rl, searchTerm);
+        // Keys pressed while validating don't reach the term. Rewrite the line
+        // on every key, so the cursor goes back to its end.
+        rl.clearLine(0);
+        rl.write(searchTerm);
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
-        removeInsertedTab(rl, searchTerm);
+        restoreLine(rl, searchTerm);
         return;
       }
       if (isEnterKey(key)) {
@@ -317,15 +319,14 @@ export default createPrompt(
         const completion = tabCompletion(active, searchTerm);
         if (completion === undefined) {
           // Nothing to complete.
-          removeInsertedTab(rl, searchTerm);
+          restoreLine(rl, searchTerm);
         } else {
-          replaceLine(rl, completion);
+          rl.clearLine(0);
+          rl.write(completion);
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
-        if (rl.line !== searchTerm) {
-          replaceLine(rl, searchTerm);
-        }
+        restoreLine(rl, searchTerm);
         if (status !== 'loading') {
           const target = adjacentChoice(active, key);
           if (target) {
