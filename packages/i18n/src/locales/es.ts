@@ -5,7 +5,7 @@ export const locale: Locale = {
   confirm: {
     yesLabel: 'Sí',
     noLabel: 'No',
-    invalidAnswer: (si, no) => `Responde con "${si}" o "${no}"`,
+    invalidAnswer: (si, no) => `La respuesta debe ser "${si}" o "${no}"`,
   },
   select: {
     helpNavigate: 'navegar',
@@ -29,7 +29,7 @@ export const locale: Locale = {
   },
   editor: {
     helpLaunch: 'abrir el editor',
-    validationError: 'Debe proporcionar un valor válido',
+    validationError: 'Se debe proporcionar un valor válido',
   },
   password: {
     maskedText: '[entrada oculta]',

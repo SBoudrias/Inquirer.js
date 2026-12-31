@@ -91,7 +91,7 @@ const confirmTheme: ConfirmTheme = {
   keywords: {
     yes: 'Yes',
     no: 'No',
-    error: ({ yes, no }) => `You must answer with "${yes}" or "${no}"`,
+    error: ({ yes, no }) => `The answer must be "${yes}" or "${no}"`,
   },
   style: {
     confirmDefault: (text: string) => {

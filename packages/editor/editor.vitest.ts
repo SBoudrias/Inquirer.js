@@ -194,7 +194,7 @@ describe('editor prompt', () => {
     await editPromise;
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Add a description
-      > You must provide a valid value
+      > A valid value must be provided
       ⏎ launch your editor"
     `);
 
@@ -249,7 +249,7 @@ describe('editor prompt', () => {
     await editorAction(undefined, 'foo bar');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Add a description
-      > You must provide a valid value
+      > A valid value must be provided
       ⏎ launch your editor"
     `);
 
@@ -293,7 +293,7 @@ describe('editor prompt', () => {
     await editorAction(undefined, 'foo bar');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Add a description
-      > You must provide a valid value
+      > A valid value must be provided
       ⏎ launch your editor"
     `);
 

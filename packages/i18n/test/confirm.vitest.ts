@@ -120,7 +120,7 @@ describe('confirm (zh)', () => {
     });
     screen.type('foobar');
     screen.keypress('enter');
-    expect(screen.getScreen()).toContain('请输入“Ya”或“Nein”');
+    expect(screen.getScreen()).toContain('回答必须是“Ya”或“Nein”');
 
     for (const _ of 'foobar') screen.keypress('backspace');
     screen.type('Nein');

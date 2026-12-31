@@ -24,7 +24,7 @@ type EditorTheme = {
 const editorTheme: EditorTheme = {
   validationFailureMode: 'keep',
   style: {
-    validationError: 'You must provide a valid value',
+    validationError: 'A valid value must be provided',
   },
 };
 
