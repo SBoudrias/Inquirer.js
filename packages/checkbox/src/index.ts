@@ -41,7 +41,7 @@ type CheckboxTheme = {
     ) => string;
     description: (text: string) => string;
   };
-  i18n: { disabledError: string };
+  i18n: { disabledError: string; requiredError: string };
   /** The keys of the `all` and `invert` shortcuts; `null` turns one off. */
   shortcuts: Record<'all' | 'invert', ShortcutKey | string | null>;
 };
@@ -60,7 +60,10 @@ const checkboxTheme: CheckboxTheme = {
       selectedChoices.map((choice) => choice.short).join(', '),
     description: (text: string) => styleText('cyan', text),
   },
-  i18n: { disabledError: 'This option is disabled and cannot be toggled.' },
+  i18n: {
+    disabledError: 'This option is disabled and cannot be toggled.',
+    requiredError: 'At least one choice must be selected',
+  },
   shortcuts: { all: { name: 'a' }, invert: { name: 'i' } },
 };
 
@@ -185,7 +188,7 @@ export default createPrompt(
         .filter((choice) => choice.checked);
       const isValid =
         required && selection.length === 0
-          ? 'At least one choice must be selected'
+          ? theme.i18n.requiredError
           : await validate(selection);
       setStatus('idle');
       if (isValid === true) {

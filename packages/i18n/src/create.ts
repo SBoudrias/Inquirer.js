@@ -203,7 +203,10 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translateCheckboxLabel(locale.checkbox, label),
           ),
         },
-        i18n: { disabledError: locale.checkbox.disabledError },
+        i18n: {
+          disabledError: locale.checkbox.disabledError,
+          requiredError: locale.checkbox.requiredError,
+        },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 
