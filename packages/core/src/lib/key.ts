@@ -216,11 +216,7 @@ export const isTabKey = (key: KeypressEvent): boolean =>
 export const isNumberKey = (key: KeypressEvent): boolean =>
   '1234567890'.split('').some((name) => matchKeypress(key, { name }));
 
-/**
- * Whether the key submits: `enter`, which readline also reports as `return`.
- * `matchKeypress` refuses a plain enter spec (no shortcut can take it), so
- * this reads the key directly.
- */
+/** Whether the key submits: `enter`, which readline also reports as `return`. */
 export const isEnterKey = (key: KeypressEvent): boolean =>
   matchKeypress(key, { name: 'enter' });
 
