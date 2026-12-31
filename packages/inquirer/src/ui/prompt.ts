@@ -430,6 +430,10 @@ export default class PromptsRunner<A extends Answers> {
     signal: AbortSignal,
   ) => {
     const question = await this.prepareQuestion(rawQuestion);
+    if (signal.aborted) {
+      throw new AbortPromptError({ cause: signal.reason });
+    }
+
     const prompt = this.prompts[question.type];
 
     if (prompt == null) {
@@ -440,10 +444,6 @@ export default class PromptsRunner<A extends Answers> {
       ? (q, opt) =>
           new Promise<A>((resolve, reject) => {
             const { signal } = opt;
-            if (signal.aborted) {
-              reject(new AbortPromptError({ cause: signal.reason }));
-              return;
-            }
 
             /* oxlint-disable typescript/no-unsafe-type-assertion */
             const rl = readline.createInterface(

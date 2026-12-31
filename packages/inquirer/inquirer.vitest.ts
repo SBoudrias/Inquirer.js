@@ -2216,6 +2216,29 @@ describe('AbortSignal support', () => {
     await expect(promise).rejects.toThrow(AbortPromptError);
   });
 
+  it('does not start a prompt if cancelled while resolving its message', async () => {
+    const controller = new AbortController();
+    const localPrompt = createTestPromptModule({ signal: controller.signal });
+    const prompt = vi.fn().mockResolvedValue('bar');
+    localPrompt.registerPrompt('stub', prompt);
+
+    const promise = localPrompt({
+      type: 'stub',
+      name: 'q1',
+      async message() {
+        await Promise.resolve();
+        controller.abort('cancelled');
+        return 'message';
+      },
+    });
+
+    await expect(promise).rejects.toMatchObject({
+      name: 'AbortPromptError',
+      cause: 'cancelled',
+    });
+    expect(prompt).not.toHaveBeenCalled();
+  });
+
   it('legacy prompts can be aborted by module signal', async () => {
     const abortController = new AbortController();
     const localPrompt = createTestPromptModule({
