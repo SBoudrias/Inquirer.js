@@ -159,6 +159,25 @@ const scripts = {
       },
     ),
 
+  checkboxRequired: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.checkbox,
+          {
+            message: 'Fruits?',
+            choices: [{ name: 'apple', value: 'apple' }],
+            required: true,
+          },
+          { signal },
+        ),
+      async ({ events, nextRender }) => {
+        // Submitting with nothing selected.
+        events.keypress('enter');
+        await nextRender();
+      },
+    ),
+
   search: (prompts: PromptSet) =>
     show(
       (signal) =>
@@ -316,18 +335,24 @@ test.prop(
 
 // --- a translated message, not just a filled one ---------------------------
 
-test.prop([catalogArb], { numRuns: 20 })(
-  'a localized checkbox shows its own disabled-choice error, translated',
-  async (catalog) => {
-    const message = catalog.strings.checkbox.disabledError;
-    expect(message, `${catalog.name} has no checkbox.disabledError`).toBeTypeOf('string');
-    expect(message?.trim(), `${catalog.name} checkbox.disabledError`).not.toBe('');
+// The checkbox errors a locale may leave out, and the script that shows each.
+const checkboxErrors = [
+  { key: 'disabledError', script: 'checkboxDisabled' },
+  { key: 'requiredError', script: 'checkboxRequired' },
+] as const;
+
+test.prop([catalogArb, fc.constantFrom(...checkboxErrors)], { numRuns: 30 })(
+  'a localized checkbox shows its own errors, translated',
+  async (catalog, { key, script }) => {
+    const message = catalog.strings.checkbox[key];
+    expect(message, `${catalog.name} has no checkbox.${key}`).toBeTypeOf('string');
+    expect(message?.trim(), `${catalog.name} checkbox.${key}`).not.toBe('');
 
     // The English prompt's error, read off the prompt itself rather than
     // spelled out here.
-    const english = addedLine(await showScreenOf(plainPrompts, 'checkboxDisabled'));
+    const english = addedLine(await showScreenOf(plainPrompts, script));
     const localized = addedLine(
-      await showScreenOf(createLocalizedPrompts(catalog.strings), 'checkboxDisabled'),
+      await showScreenOf(createLocalizedPrompts(catalog.strings), script),
     );
 
     expect(localized).toContain(message);

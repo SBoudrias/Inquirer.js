@@ -220,25 +220,6 @@ describe('root entry point (public API)', () => {
     },
   );
 
-  it.each(locales)(
-    '$name: renders its required checkbox error',
-    async ({ name, strings }) => {
-      vi.stubEnv('LANG', name);
-      const i18n = await import('../src/index.ts');
-
-      const answer = i18n.checkbox({
-        message: 'Fruits?',
-        choices: ['pomme', 'poire'],
-        required: true,
-      });
-      screen.keypress('enter');
-      expect(screen.getScreen()).toContain(strings.checkbox.requiredError);
-      screen.keypress('space');
-      screen.keypress('enter');
-      await expect(answer).resolves.toEqual(['pomme']);
-    },
-  );
-
   it('memoizes detection: an unchanged env reuses the cached locale', async () => {
     // With no locale env var, detection falls through to the Intl API: the
     // spy counts how many times it is consulted.
