@@ -143,16 +143,15 @@ const answer = await checkbox({
 
 ## Options
 
-| Property  | Type                                    | Required | Description                                                                                                                                                                                           |
-| --------- | --------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| message   | `string`                                | yes      | The question to ask                                                                                                                                                                                   |
-| choices   | `Choice[]`                              | yes      | List of the available choices.                                                                                                                                                                        |
-| pageSize  | `number`                                | no       | By default, lists of choice longer than 7 will be paginated. Use this option to control how many choices will appear on the screen at once.                                                           |
-| loop      | `boolean`                               | no       | Defaults to `true`. When set to `false`, the cursor will be constrained to the top and bottom of the choice list without looping.                                                                     |
-| required  | `boolean`                               | no       | When set to `true`, ensures at least one choice must be selected.                                                                                                                                     |
-| validate  | `async (Choice[]) => boolean \| string` | no       | On submit, validate the choices. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
-| shortcuts | [See Shortcuts](#Shortcuts)             | no       | Customize shortcut keys for `all` and `invert`.                                                                                                                                                       |
-| theme     | [See Theming](#Theming)                 | no       | Customize look of the prompt.                                                                                                                                                                         |
+| Property | Type                                    | Required | Description                                                                                                                                                                                           |
+| -------- | --------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| message  | `string`                                | yes      | The question to ask                                                                                                                                                                                   |
+| choices  | `Choice[]`                              | yes      | List of the available choices.                                                                                                                                                                        |
+| pageSize | `number`                                | no       | By default, lists of choice longer than 7 will be paginated. Use this option to control how many choices will appear on the screen at once.                                                           |
+| loop     | `boolean`                               | no       | Defaults to `true`. When set to `false`, the cursor will be constrained to the top and bottom of the choice list without looping.                                                                     |
+| required | `boolean`                               | no       | When set to `true`, ensures at least one choice must be selected.                                                                                                                                     |
+| validate | `async (Choice[]) => boolean \| string` | no       | On submit, validate the choices. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
+| theme    | [See Theming](#Theming)                 | no       | Customize look of the prompt.                                                                                                                                                                         |
 
 `Separator` objects can be used in the `choices` array to render non-selectable lines in the choice list. By default it'll render a line, but you can provide the text as argument (`new Separator('-- Dependencies --')`). This option is often used to add labels to groups within long list of options.
 
@@ -188,22 +187,30 @@ Also note the `choices` array can contain `Separator`s to help organize long lis
 
 ## Keybindings
 
-Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation keybindings globally.
+| Key       | Action                                                  |
+| --------- | ------------------------------------------------------- |
+| `↑` / `↓` | move through the list                                   |
+| `space`   | toggle the active choice                                |
+| `a`       | toggle all choices (customizable via `theme.shortcuts`) |
+| `i`       | invert selection (customizable via `theme.shortcuts`)   |
+| `1`–`9`   | toggle the choice at that position                      |
+| `⏎`       | submit                                                  |
 
-You can override the environment setting per prompt with `theme.keybindings`.
-
-With `vim`, `j` and `k` move through the list unless `shortcuts.all` or `shortcuts.invert` is `j` or `k` (in any case). Then vim motions are off for the prompt, so the shortcut works, and the arrow keys (plus `ctrl+n`/`ctrl+p` with `emacs`) still move.
+Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation modes globally, or override them per prompt with `theme.keybindings`: `vim` adds `k`/`j` and `emacs` adds `ctrl+p`/`ctrl+n`. A shortcut on a lowercase `j` or `k` turns `vim` navigation off for that prompt, and one on `ctrl+p` or `ctrl+n` turns `emacs` off, so the shortcut works while the arrow keys still move.
 
 ## Shortcuts
 
-You can customize the shortcut keys for `all` and `invert` or disable them by setting them to `null`.
+The `all` and `invert` actions have shortcut keys, `a` and `i` by default. Change them with `theme.shortcuts`, or set one to `null` to disable it.
 
 ```ts
-type Shortcuts = {
-  all?: string | null; // default: 'a'
-  invert?: string | null; // default: 'i'
-};
+await checkbox({
+  message: 'Select',
+  choices,
+  theme: { shortcuts: { all: 'ctrl+a', invert: null } },
+});
 ```
+
+Write a key the way the help line prints it (`'a'`, `'A'`, `'ctrl+a'`, `'shift+tab'`), or as an object: `{ name: 'a', ctrl: true }` is `ctrl+a`, `{ name: 'a', shift: true }` is `A`. Two shortcuts can't share a key.
 
 ## Theming
 
@@ -240,9 +247,17 @@ type Theme = {
     disabledUnchecked: string;
   };
   i18n: { disabledError: string };
+  shortcuts: {
+    all: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+    invert: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+  };
   keybindings: readonly ('emacs' | 'vim')[];
 };
 ```
+
+### `theme.shortcuts`
+
+The keys of the `all` and `invert` shortcuts; `null` disables one. See [Shortcuts](#Shortcuts).
 
 ### `theme.style.keysHelpTip`
 

@@ -211,6 +211,17 @@ Pressing `tab` also triggers the term autocomplete.
 
 You can see this behavior in action in [our search demo](https://github.com/SBoudrias/Inquirer.js/blob/main/packages/demo/src/demos/search.ts).
 
+## Keys
+
+The prompt responds to these keys:
+
+| Key        | Action                                                |
+| ---------- | ----------------------------------------------------- |
+| `↑` / `↓`  | move through the results                              |
+| `⏎`        | select the active choice                              |
+| `tab`      | replace the search term with the active choice's name |
+| typed text | update the search term                                |
+
 ## Theming
 
 You can theme a prompt by passing a `theme` object option. The theme object only need to includes the keys you wish to modify, we'll fallback on the defaults for the rest.

@@ -32,4 +32,91 @@ describe('makeTheme()', () => {
     expect(Object.hasOwn(theme, '__proto__')).toBe(true);
     expect('polluted' in {}).toBe(false);
   });
+
+  it('replaces a shortcut whole, instead of merging its modifiers', () => {
+    // `{ name: 'r' }` is the plain letter, not the default's `ctrl+t` with its
+    // name swapped: a shortcut entry is a value, not a nested theme.
+    const theme = makeTheme<{
+      shortcuts: { toggleMask: { name: string; ctrl?: boolean } };
+    }>(
+      { shortcuts: { toggleMask: { name: 't', ctrl: true } } },
+      { shortcuts: { toggleMask: { name: 'r' } } },
+    );
+
+    expect(theme.shortcuts.toggleMask).toEqual({ name: 'r' });
+  });
+
+  it('refuses two shortcuts on the same key, naming both', () => {
+    // `formatKey` prints one label per key, so equal labels are the same key:
+    // the second shortcut could never fire.
+    expect(() =>
+      makeTheme({
+        shortcuts: { all: { name: 'a' }, invert: { name: 'a' } },
+      } as object),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] The "all" and "invert" shortcuts are both "a". Give each action its own key.]`,
+    );
+
+    // `null` turns a shortcut off, so it does not collide.
+    expect(() =>
+      makeTheme({
+        shortcuts: { all: { name: 'a' }, invert: null },
+      } as object),
+    ).not.toThrow();
+  });
+
+  it.each([
+    ['ctrl+i', 'ctrl+i', 'the terminal sends the same byte as tab'],
+    [{ name: 'i', ctrl: true }, 'ctrl+i', 'the terminal sends the same byte as tab'],
+    ['ctrl+j', 'ctrl+j', 'the terminal sends the same byte as enter'],
+    ['ctrl+m', 'ctrl+m', 'the terminal sends the same byte as enter'],
+    ['ctrl+h', 'ctrl+h', 'the terminal sends the same byte as backspace'],
+    [
+      'ctrl+space',
+      'ctrl+space',
+      'the terminal sends a NUL byte, which readline reports as ctrl+`',
+    ],
+    ['enter', '⏎', 'the prompt reads enter to submit'],
+    ['return', '⏎', 'the prompt reads enter to submit'],
+    [
+      { name: 'enter', ctrl: false, shift: false },
+      '⏎',
+      'the prompt reads enter to submit',
+    ],
+  ])('refuses a shortcut on %o', (spec, label, reason) => {
+    expect(() => makeTheme({ shortcuts: { toggle: spec } } as object)).toThrow(
+      `[@inquirer/core] "${label}" can never fire as a shortcut: ${reason}.`,
+    );
+  });
+
+  it.each([
+    { shortcuts: { all: { name: 'k' } }, from: ['vim', 'emacs'], to: ['emacs'] },
+    { shortcuts: { invert: 'j' }, from: ['vim'], to: [] },
+    {
+      shortcuts: { invert: { name: 'n', ctrl: true } },
+      from: ['vim', 'emacs'],
+      to: ['vim'],
+    },
+    { shortcuts: { all: 'ctrl+p' }, from: ['emacs'], to: [] },
+    // Both modifiers are strict, so these are other keys than the motions.
+    { shortcuts: { all: { name: 'J' } }, from: ['vim'], to: ['vim'] },
+    { shortcuts: { invert: { name: 'n' } }, from: ['emacs'], to: ['emacs'] },
+    { shortcuts: { invert: { name: 'backspace' } }, from: ['vim'], to: ['vim'] },
+    {
+      shortcuts: { all: null, invert: null },
+      from: ['vim', 'emacs'],
+      to: ['vim', 'emacs'],
+    },
+  ])('turns $from into $to with the shortcuts $shortcuts', ({ shortcuts, from, to }) => {
+    const theme = makeTheme({ shortcuts, keybindings: from } as object);
+    expect(theme.keybindings).toEqual(to);
+  });
+
+  it('keeps a shortcut on enter with ctrl or shift', () => {
+    expect(() =>
+      makeTheme({
+        shortcuts: { send: 'ctrl+enter', toggle: { name: 'enter', shift: true } },
+      } as object),
+    ).not.toThrow();
+  });
 });

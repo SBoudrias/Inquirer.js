@@ -220,6 +220,131 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
+  it('toggles on the theme.shortcuts.toggleMask chord instead of ctrl+t', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: { name: 'o', ctrl: true } } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password ****
+      ctrl+o toggle visibility"
+    `);
+
+    // ctrl+t does not toggle.
+    events.keypress({ name: 't', ctrl: true });
+    expect(getScreen()).toContain('****');
+
+    events.keypress({ name: 'o', ctrl: true });
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password John
+      ctrl+o toggle visibility"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('reads a toggle chord written as a string', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: 'ctrl+o' } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toContain('ctrl+o toggle visibility');
+    events.keypress({ name: 'o', ctrl: true });
+    expect(getScreen()).toContain('? Enter your password John');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('disables the toggle and its help line with theme.shortcuts.toggleMask null', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: null } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot('"? Enter your password ****"');
+
+    events.keypress({ name: 't', ctrl: true });
+    expect(getScreen()).toMatchInlineSnapshot('"? Enter your password ****"');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it('keeps a toggle chord on shift+enter, which does not submit', async () => {
+    const { answer, events, getScreen } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: { name: 'enter', shift: true } } },
+    });
+
+    events.type('John');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password ****
+      shift+⏎ toggle visibility"
+    `);
+
+    // Enter is matched unshifted only, so the chord reveals instead of
+    // submitting.
+    events.keypress({ name: 'enter', shift: true });
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Enter your password John
+      shift+⏎ toggle visibility"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('John');
+  });
+
+  it.each([
+    { chord: { name: 'r' }, label: 'a printable letter', press: 'r' as const },
+    { chord: { name: 'tab' }, label: 'tab', press: 'tab' as const },
+    {
+      chord: { name: 'u', ctrl: true },
+      label: 'a readline line-editing chord',
+      press: { name: 'u', ctrl: true },
+    },
+  ])(
+    'keeps the typed value when the toggle chord is $label',
+    async ({ chord, press }) => {
+      const { answer, events, getScreen } = await render(password, {
+        message: 'Enter your password',
+        mask: true,
+        theme: { shortcuts: { toggleMask: chord } },
+      });
+
+      events.type('abc');
+      events.keypress(press);
+      // The chord toggled the mask, and readline's edit of its own line (the
+      // typed letter, the tab, the wiped line) did not reach the value.
+      expect(getScreen()).toContain('abc');
+
+      events.type('d');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('abcd');
+    },
+  );
+
+  it('refuses a chord no terminal can send, with the reason', async () => {
+    const { answer } = await render(password, {
+      message: 'Enter your password',
+      theme: { shortcuts: { toggleMask: { name: 'm', ctrl: true } } },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] "ctrl+m" can never fire as a shortcut: the terminal sends the same byte as enter.]`,
+    );
+  });
+
   it('reveals by default and toggles on ctrl+t (mask: true)', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',

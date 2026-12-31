@@ -130,13 +130,12 @@ const answer = await password({ message: 'Enter your name' });
 
 ## Options
 
-| Property   | Type                                                        | Required | Description                                                                                                                                                                                                             |
-| ---------- | ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| message    | `string`                                                    | yes      | The question to ask                                                                                                                                                                                                     |
-| mask       | `boolean \| string`                                         | no       | Show a `*` mask over the input, use a custom mask character, or keep it transparent.                                                                                                                                    |
-| toggleMask | `boolean`                                                   | no       | Allow the user to press `ctrl+t` to temporarily reveal the typed value. Defaults to `true`; set to `false` to disable both the shortcut and its help line.                                                              |
-| validate   | `string => boolean \| string \| Promise<boolean \| string>` | no       | On submit, validate the filtered answered content. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
-| theme      | [See Theming](#Theming)                                     | no       | Customize look of the prompt.                                                                                                                                                                                           |
+| Property | Type                                                        | Required | Description                                                                                                                                                                                                             |
+| -------- | ----------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| message  | `string`                                                    | yes      | The question to ask                                                                                                                                                                                                     |
+| mask     | `boolean \| string`                                         | no       | Show a `*` mask over the input, use a custom mask character, or keep it transparent.                                                                                                                                    |
+| validate | `string => boolean \| string \| Promise<boolean \| string>` | no       | On submit, validate the filtered answered content. When returning a string, it'll be used as the error message displayed to the user. Note: returning a rejected promise, we'll assume a code error happened and crash. |
+| theme    | [See Theming](#Theming)                                     | no       | Customize look of the prompt.                                                                                                                                                                                           |
 
 ## Theming
 
@@ -157,10 +156,24 @@ type Theme = {
     maskedText: string;
     keysHelpTip: (keys: [key: string, action: string][]) => string | undefined;
   };
+  shortcuts: {
+    toggleMask: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
+  };
 };
 ```
 
 `maskedText` is the inline tip shown when `mask` is off and the value is hidden (default: `[input is masked]`).
+
+### `theme.shortcuts.toggleMask`
+
+The key that reveals or hides the typed value, `ctrl+t` by default. Write it the way the help line prints it (`'ctrl+o'`) or as an object (`{ name: 'o', ctrl: true }`). `null` disables the shortcut and its help line. Use a chord rather than a plain letter, since the user types letters into the value.
+
+```js
+await password({
+  message: 'Password',
+  theme: { shortcuts: { toggleMask: 'ctrl+o' } },
+});
+```
 
 ### `theme.style.keysHelpTip`
 

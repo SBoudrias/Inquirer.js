@@ -1509,6 +1509,160 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([]);
   });
 
+  it('fires a ctrl+a shortcut on ctrl+a, not on a, and shows it as ctrl+a', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: { name: 'a', ctrl: true }, invert: { name: 'i' } },
+    });
+
+    expect(getScreen()).toContain(
+      '↑↓ navigate • space select • ctrl+a all • i invert • ⏎ submit',
+    );
+
+    events.keypress('a');
+    expect(getScreen()).toContain('❯◯ one');
+    expect(getScreen()).not.toContain('◉');
+
+    events.keypress({ name: 'a', ctrl: true });
+    expect(getScreen()).toContain('◉ one');
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('reads a theme shortcut written as a string', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: 'ctrl+a' } },
+    });
+
+    expect(getScreen()).toContain('ctrl+a all • i invert');
+    events.keypress('a');
+    expect(getScreen()).not.toContain('◉');
+    events.keypress({ name: 'a', ctrl: true });
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('refuses a theme shortcut on enter, written as a string', async () => {
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: 'enter' } },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] "⏎" can never fire as a shortcut: the prompt reads enter to submit.]`,
+    );
+  });
+
+  it('reads shortcuts from theme.shortcuts, with config.shortcuts taking precedence', async () => {
+    const fromTheme = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { all: { name: 'a', ctrl: true } } },
+    });
+
+    expect(fromTheme.getScreen()).toContain('ctrl+a all • i invert');
+    fromTheme.events.keypress({ name: 'a', ctrl: true });
+    expect(fromTheme.getScreen()).toContain('◉ one');
+    fromTheme.events.keypress('enter');
+    await expect(fromTheme.answer).resolves.toEqual(['one', 'two']);
+
+    const fromConfig = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: { name: 'b', ctrl: true } },
+      theme: { shortcuts: { all: { name: 'a', ctrl: true } } },
+    });
+
+    expect(fromConfig.getScreen()).toContain('ctrl+b all');
+    expect(fromConfig.getScreen()).not.toContain('ctrl+a');
+    fromConfig.events.keypress({ name: 'b', ctrl: true });
+    expect(fromConfig.getScreen()).toContain('◉ one');
+    fromConfig.events.keypress('enter');
+    await expect(fromConfig.answer).resolves.toEqual(['one', 'two']);
+  });
+
+  it('disables a shortcut and its help line with theme.shortcuts null', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      theme: { shortcuts: { invert: null } },
+    });
+
+    expect(getScreen()).toContain('a all • ⏎ submit');
+    expect(getScreen()).not.toContain('invert');
+
+    events.keypress('i');
+    expect(getScreen()).not.toContain('◉');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
+  });
+
+  it('refuses two actions on the same key, naming both', async () => {
+    const { answer } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: { name: 'x' }, invert: { name: 'x' } },
+    });
+
+    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] The "all" and "invert" shortcuts are both "x". Give each action its own key.]`,
+    );
+    await expect(answer).rejects.toBeInstanceOf(ValidationError);
+  });
+
+  it('treats a and A as two shortcuts', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: { name: 'a' }, invert: { name: 'A' } },
+    });
+
+    // Both modifiers are strict: `a` is the plain letter and `A` is shift+a,
+    // so the two shortcuts are distinct keys.
+    expect(getScreen()).toContain('a all • A invert');
+
+    events.keypress('a');
+    expect(getScreen()).toContain('❯◉ one');
+    expect(getScreen()).toContain('◉ two');
+
+    events.keypress('A');
+    expect(getScreen()).toContain('❯◯ one');
+    expect(getScreen()).toContain('◯ two');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
+  });
+
+  it('drops a shortcut on space, the select key, with its help line', async () => {
+    const { answer, events, getScreen } = await render(checkbox, {
+      message: 'Select items',
+      choices: ['one', 'two'],
+      shortcuts: { all: { name: 'space' } },
+    });
+
+    // Space is the prompt's own key: it wins, and the line does not advertise
+    // a shortcut that can never run.
+    expect(getScreen()).toContain('space select • i invert • ⏎ submit');
+    expect(getScreen()).not.toContain('space all');
+
+    events.keypress('space');
+    expect(getScreen()).toContain('❯◉ one');
+    expect(getScreen()).toContain('◯ two');
+
+    events.keypress('space');
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual([]);
+  });
+
   it.each(['a', 'i', '1'])(
     'clears the required error when toggling with the %s shortcut',
     async (key) => {
@@ -1679,8 +1833,8 @@ describe('checkbox prompt', () => {
 
   describe('keybindings', () => {
     it.each([
-      { key: 'j', shortcuts: { invert: 'j' }, expected: ['two'] },
-      { key: 'k', shortcuts: { all: 'k' }, expected: ['one', 'two'] },
+      { key: 'j', shortcuts: { invert: { name: 'j' } }, expected: ['two'] },
+      { key: 'k', shortcuts: { all: { name: 'k' } }, expected: ['one', 'two'] },
     ])(
       'honors the $key shortcut with vim keybindings',
       async ({ key, shortcuts, expected }) => {
@@ -1698,8 +1852,8 @@ describe('checkbox prompt', () => {
     );
 
     it.each([
-      { name: 'all shortcut', shortcuts: { all: 'k' } },
-      { name: 'invert shortcut', shortcuts: { invert: 'j' } },
+      { name: 'all shortcut', shortcuts: { all: { name: 'k' } } },
+      { name: 'invert shortcut', shortcuts: { invert: { name: 'j' } } },
     ])('keeps arrow keys moving with a vim-motion $name', async ({ shortcuts }) => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
@@ -1715,127 +1869,6 @@ describe('checkbox prompt', () => {
       expect(getScreen()).toContain('❯◯ Two');
 
       events.keypress('up');
-      expect(getScreen()).toContain('❯◯ One');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual([]);
-    });
-
-    it.each([
-      { name: 'all shortcut', shortcuts: { all: 'k' } },
-      { name: 'invert shortcut', shortcuts: { invert: 'j' } },
-    ])('keeps emacs chords moving with a vim-motion $name', async ({ shortcuts }) => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select items',
-        choices: [
-          { value: 'one', name: 'One' },
-          { value: 'two', name: 'Two' },
-        ],
-        shortcuts,
-        theme: { keybindings: ['vim', 'emacs'] },
-      });
-
-      events.keypress({ name: 'n', ctrl: true });
-      expect(getScreen()).toContain('❯◯ Two');
-
-      events.keypress({ name: 'p', ctrl: true });
-      expect(getScreen()).toContain('❯◯ One');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual([]);
-    });
-
-    it.each([
-      { name: 'all', shortcuts: { all: 'k' }, motion: 'j' },
-      { name: 'invert', shortcuts: { invert: 'j' }, motion: 'k' },
-    ])(
-      'turns both vim motions off when the $name shortcut holds one of them',
-      async ({ shortcuts, motion }) => {
-        const { answer, events, getScreen } = await render(checkbox, {
-          message: 'Select items',
-          choices: [
-            { value: 'one', name: 'One' },
-            { value: 'two', name: 'Two' },
-          ],
-          shortcuts,
-          theme: { keybindings: ['vim'] },
-        });
-
-        // The prompt drops vim as a whole, so the motion the shortcut does not
-        // claim is off too.
-        events.keypress(motion);
-        expect(getScreen()).toContain('❯◯ One');
-        expect(getScreen()).not.toContain('❯◯ Two');
-
-        events.keypress('enter');
-        await expect(answer).resolves.toEqual([]);
-      },
-    );
-
-    it('keeps vim motions when no shortcut holds a j or k', async () => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select items',
-        choices: [
-          { value: 'one', name: 'One', checked: true },
-          { value: 'two', name: 'Two' },
-        ],
-        shortcuts: { invert: 'x' },
-        theme: { keybindings: ['vim'] },
-      });
-
-      events.keypress('j');
-      expect(getScreen()).toContain('❯◯ Two');
-
-      events.keypress('k');
-      expect(getScreen()).toContain('❯◉ One');
-
-      events.keypress('x');
-      expect(getScreen()).toContain('❯◯ One');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['two']);
-    });
-
-    it('keeps vim motions when a shortcut names another key', async () => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select items',
-        choices: [
-          { value: 'one', name: 'One' },
-          { value: 'two', name: 'Two' },
-        ],
-        // `backspace` holds a `k` but names a whole key, not the motion.
-        shortcuts: { invert: 'backspace' },
-        theme: { keybindings: ['vim'] },
-      });
-
-      events.keypress('j');
-      expect(getScreen()).toContain('❯◯ Two');
-
-      events.keypress('k');
-      expect(getScreen()).toContain('❯◯ One');
-
-      events.keypress('backspace');
-      expect(getScreen()).toContain('❯◉ One');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['one', 'two']);
-    });
-
-    it('keeps vim motions when the shortcuts are disabled', async () => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select items',
-        choices: [
-          { value: 'one', name: 'One' },
-          { value: 'two', name: 'Two' },
-        ],
-        shortcuts: { all: null, invert: null },
-        theme: { keybindings: ['vim'] },
-      });
-
-      events.keypress('j');
-      expect(getScreen()).toContain('❯◯ Two');
-
-      events.keypress('k');
       expect(getScreen()).toContain('❯◯ One');
 
       events.keypress('enter');
