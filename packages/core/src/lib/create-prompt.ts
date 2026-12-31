@@ -4,7 +4,12 @@ import type { Prompt, InquirerReadline } from '@inquirer/type';
 import MuteStream from 'mute-stream';
 import { onExit as onSignalExit } from 'signal-exit';
 import ScreenManager from './screen-manager.ts';
-import { withHooks, effectScheduler, runAllCleanups } from './hook-engine.ts';
+import {
+  withHooks,
+  withUpdates,
+  effectScheduler,
+  runAllCleanups,
+} from './hook-engine.ts';
 import { AbortPromptError, ExitPromptError } from './errors.ts';
 import { KeyDispatch } from './key-dispatch.ts';
 import path from 'node:path';
@@ -114,7 +119,6 @@ export function createPrompt<Value, Config>(
     // a chance to prevent it (see `KeyDispatch`).
     const keys = new KeyDispatch(input, createInterface);
     const { rl } = keys;
-    cleanups.add(keys.attach());
 
     // Mute the output after readline has initialized so readline can perform
     // any terminal setup writes (e.g. Windows Console API initialization)
@@ -129,15 +133,21 @@ export function createPrompt<Value, Config>(
     // then exit the store immediately so external listeners (notably
     // signal-exit's libuv Signal handles) register in the caller's async
     // context and never retain this prompt's HookStore.
-    const { clearEffects, disposeEffects, runCycle } = withHooks(keys, (cycle) => ({
-      // Clear hook effects synchronously before the prompt settles: readline
-      // emits keypresses synchronously within a single data event, so a
-      // microtask-deferred cleanup would let same-tick input keep driving a
-      // settled prompt.
-      clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
-      disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
-      runCycle: AsyncResource.bind(cycle),
-    }));
+    const { clearEffects, disposeEffects, runCycle, batchUpdates } = withHooks(
+      keys,
+      (cycle) => ({
+        // Clear hook effects synchronously before the prompt settles: readline
+        // emits keypresses synchronously within a single data event, so a
+        // microtask-deferred cleanup would let same-tick input keep driving a
+        // settled prompt.
+        clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
+        disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
+        runCycle: AsyncResource.bind(cycle),
+        batchUpdates: AsyncResource.bind((fn: () => void) => withUpdates(fn)),
+      }),
+    );
+    // One render per key, after all its handlers and readline's edit.
+    cleanups.add(keys.attach(batchUpdates));
 
     // The promise resolvers and effectScheduler cleanups are both idempotent,
     // so repeated settlement attempts are harmless no-ops. If a hook cleanup

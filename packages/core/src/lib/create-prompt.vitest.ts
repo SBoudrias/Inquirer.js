@@ -347,6 +347,43 @@ describe('createPrompt key dispatch', () => {
     );
   });
 
+  it('lets a later useKeypress handler prevent the key', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [value, setValue] = useState('');
+      useKeypress((key) => {
+        if (isEnterKey(key)) done(value);
+      });
+      useKeypress((key, rl) => {
+        if (key.name === 'x') key.preventDefault();
+        else setValue(rl.line);
+      });
+      return `? ${value}`;
+    });
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('axb\r');
+
+    await expect(answer).resolves.toBe('ab');
+  });
+
+  it('names the modifiers of the key preventDefault() came too late for', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(() => {
+      useKeypress((key, rl) => {
+        if (rl.line === '') key.preventDefault();
+      });
+      return '?';
+    });
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('\u0014');
+
+    await expect(answer).rejects.toThrow('the key "ctrl+t"');
+  });
+
   it('lets ctrl+c reject a prompt that prevents every key', async () => {
     const input = new MuteStream();
     input.unmute();

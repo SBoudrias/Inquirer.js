@@ -1,5 +1,6 @@
 import type { InquirerReadline } from '@inquirer/type';
 import type { KeypressEvent } from './key.ts';
+import { formatKey } from './key.ts';
 import { ValidationError } from './errors.ts';
 
 /** The key readline's input decoder emits. */
@@ -33,6 +34,12 @@ const lineFree: ReadonlySet<PropertyKey> = new Set(['input', 'output']);
 function alwaysReachesReadline(key: ReadlineKey, line: string): boolean {
   if (!key.ctrl || key.shift) return false;
   return key.name === 'c' || key.name === 'z' || (key.name === 'd' && line === '');
+}
+
+// The key as a shortcut spells it (`ctrl+t`), or its characters when readline
+// gave it no name (`!`).
+function printKey(key: ReadlineKey): string {
+  return key.name ? formatKey(key) : (key.sequence ?? '');
 }
 
 /**
@@ -69,8 +76,12 @@ export class KeyDispatch {
     this.#readlineListeners = readlineListeners;
   }
 
-  /** Take the keys over from readline; the disposer stops the dispatch. */
-  attach(): () => void {
+  /**
+   * Take the keys over from readline; the disposer stops the dispatch.
+   * `batch` merges the state updates of a key's handlers into one render.
+   */
+  attach(batch: (fn: () => void) => void): () => void {
+    this.#batch = batch;
     for (const listener of this.#readlineListeners) {
       this.rl.input.removeListener('keypress', listener);
     }
@@ -87,26 +98,35 @@ export class KeyDispatch {
     return () => this.#handlers.delete(handler);
   }
 
+  #batch: (fn: () => void) => void = (fn) => fn();
+  #detached = false;
+
   readonly #detach = (): void => {
+    this.#detached = true;
     this.rl.input.removeListener('keypress', this.#dispatch);
     this.rl.removeListener('close', this.#detach);
   };
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
     const keypress = this.#keypress(input, key);
-    // A handler that settles the prompt removes the rest while they are
-    // iterated: a Set skips the removed ones.
-    for (const handler of this.#handlers) {
-      handler(keypress);
-    }
-    keypress.applyEdit();
-    this.afterKey();
+    this.#batch(() => {
+      // A handler that settles the prompt removes the rest while they are
+      // iterated: a Set skips the removed ones.
+      for (const handler of this.#handlers) {
+        handler(keypress);
+      }
+      // Every handler's synchronous part is over: readline gets the key now,
+      // before the batched render reads the line.
+      keypress.applyEdit();
+    });
+    if (!this.#detached) this.afterKey();
   };
 
   #keypress(input: string | undefined, key: ReadlineKey): Keypress {
     let state: 'pending' | 'applied' | 'prevented' = 'pending';
     const applyEdit = () => {
-      if (state !== 'pending') return;
+      // A handler can still use `rl` after an await, once readline closed.
+      if (state !== 'pending' || this.#detached) return;
       state = 'applied';
       for (const listener of this.#readlineListeners) {
         listener(input, key);
@@ -120,7 +140,7 @@ export class KeyDispatch {
       if (uncancelable || state === 'prevented') return;
       if (state === 'applied') {
         throw new ValidationError(
-          `[@inquirer/core] preventDefault() was called after readline applied the key "${key.name || key.sequence}": call it before the handler uses rl or awaits.`,
+          `[@inquirer/core] preventDefault() was called after readline applied the key "${printKey(key)}": call it before the handler uses rl or awaits.`,
         );
       }
       state = 'prevented';

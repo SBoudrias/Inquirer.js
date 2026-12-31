@@ -19,6 +19,7 @@ export { useEffect } from './lib/use-effect.ts';
 export { useMemo } from './lib/use-memo.ts';
 export { useRef } from './lib/use-ref.ts';
 export { useKeypress } from './lib/use-keypress.ts';
+export type { CancelableKeypressEvent } from './lib/key-dispatch.ts';
 export { useAsyncSource } from './lib/use-async-source.ts';
 export { makeTheme } from './lib/make-theme.ts';
 export type { Theme, Status } from './lib/theme.ts';

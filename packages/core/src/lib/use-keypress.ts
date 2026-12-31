@@ -4,7 +4,7 @@ import type { CancelableKeypressEvent, Keypress } from './key-dispatch.ts';
 import { useRef } from './use-ref.ts';
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
-import { keyDispatch, withUpdates } from './hook-engine.ts';
+import { keyDispatch } from './hook-engine.ts';
 
 /**
  * Run `userHandler` on every key, before readline edits its line with it.
@@ -37,21 +37,18 @@ export function useKeypress(
       if (ignore && isClosedReadlineError) return;
       setFailure({ error });
     };
-    const handler = AsyncResource.bind(({ event, rl, applyEdit }: Keypress) => {
+    // The dispatch batches the key's handlers into one render, after
+    // readline's edit.
+    const handler = AsyncResource.bind(({ event, rl }: Keypress) => {
       if (ignore) return;
-      withUpdates(() => {
-        try {
-          const result = signal.current(event, rl);
-          if (result != null && typeof result.then === 'function') {
-            Promise.resolve(result).catch(fail);
-          }
-          // The handler's synchronous part is over: readline gets the key now,
-          // before the batched render reads the line.
-          applyEdit();
-        } catch (error: unknown) {
-          fail(error);
+      try {
+        const result = signal.current(event, rl);
+        if (result != null && typeof result.then === 'function') {
+          Promise.resolve(result).catch(fail);
         }
-      });
+      } catch (error: unknown) {
+        fail(error);
+      }
     });
 
     const remove = keyDispatch().add(handler);
