@@ -124,6 +124,20 @@ describe('search prompt', () => {
     expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
   });
 
+  it('submits a typed term that names the active choice while its async lookup is pending', async () => {
+    const { promise } = Promise.withResolvers<Array<string>>();
+    const { answer, events, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source: (term: string | undefined) => (term ? promise : ['Alberta']),
+    });
+
+    events.type('Alberta');
+    await nextRender();
+    events.keypress('enter');
+
+    await expect(answer).resolves.toEqual('Alberta');
+  });
+
   it('waits for a refreshed batch after editing back to the previous query', async () => {
     let results = ['Alberta'];
     const { answer, events, nextRender } = await render(search, {

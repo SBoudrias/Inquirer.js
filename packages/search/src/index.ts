@@ -174,26 +174,16 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
   return target === active ? undefined : target;
 }
 
-// Whether Enter may submit the active choice: the shown batch answers the
-// term, or the term already is the active choice's name (Tab completed it, or
-// it was typed out), so the answer is the same whatever the pending lookup
-// returns.
-function canSubmit(
-  source: { pending: boolean },
-  active: { name: string },
-  term: string,
-): boolean {
-  return !source.pending || isSameTerm(stripVTControlCharacters(active.name), term);
-}
-
 // The prompt's status: the state's own status, except that an idle prompt
-// whose source is pending is loading. While loading, typing still changes the
-// term and only Enter, Tab and up/down do nothing; while validating, the
-// keypress handler ignores every key.
-function promptStatus(state: SearchState, source: { status: string }): Status {
-  return state.status === 'idle' && source.status === 'pending'
-    ? 'loading'
-    : state.status;
+// whose shown batch does not answer the term yet is loading. While loading,
+// typing still changes the term and Tab and up/down do nothing; while
+// validating, the keypress handler ignores every key.
+//
+// A synchronous source is loading for the one microtask its batch takes to
+// settle; the prefix waits before it shows a spinner, so that frame paints
+// as idle.
+function promptStatus(state: SearchState, source: { pending: boolean }): Status {
+  return state.status === 'idle' && source.pending ? 'loading' : state.status;
 }
 
 // The styled error shown in place of the choices, by precedence: a rejected
@@ -330,22 +320,28 @@ export default createPrompt(
         }
       };
 
-      if (state.status === 'validating') {
+      // `status` is this render's: each key renders before the next one in its
+      // chunk runs, so it holds even when the keys arrived together.
+      if (status === 'validating') {
         // Keys pressed while validating don't reach the term: the line is put
         // back to the term. A key that only moves the cursor leaves the line
         // equal to the term, so the cursor stays where it moved.
         restoreLine(rl, searchTerm);
         return;
       }
-      // `pending` tells whether the shown batch still answers an older term.
-      // Each key renders before the next one in its chunk runs, so it holds
-      // even when the keys arrived together.
-      if (source.pending && isTabKey(key)) {
+      if (status === 'loading' && isTabKey(key)) {
         restoreLine(rl, searchTerm);
         return;
       }
       if (isEnterKey(key)) {
-        if (active && status === 'idle' && canSubmit(source, active, searchTerm)) {
+        // While loading, the active choice is still the answer when the term
+        // already is its name (Tab completed it, or it was typed out): the
+        // answer is the same whatever the lookup returns.
+        if (
+          active &&
+          (status === 'idle' ||
+            isSameTerm(stripVTControlCharacters(active.name), searchTerm))
+        ) {
           await submitChoice(active);
         } else {
           // Reset the readline line value to the previous value. On line event, the value
@@ -363,7 +359,7 @@ export default createPrompt(
         }
       } else if (isUpKey(key) || isDownKey(key)) {
         restoreLine(rl, searchTerm);
-        if (!source.pending) {
+        if (status === 'idle') {
           const target = adjacentChoice(active, key);
           if (target) {
             target.setActive();
