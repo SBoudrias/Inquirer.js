@@ -11,7 +11,7 @@ import {
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
 import { cursorHide, cursorShow } from '@inquirer/ansi';
-import type { PartialDeep } from '@inquirer/type';
+import type { InquirerReadline, PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 
 type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
@@ -79,6 +79,20 @@ function formatValue({
   return formattedValue;
 }
 
+// Readline has already applied the key to its line (a letter, a tab, ctrl+u's
+// wipe, keys typed while validating): put the prompt's own value back. One
+// typed character is removed with a backspace, which keeps the cursor in place;
+// the guarded rewrite is what makes sure the line ends up as the value.
+function restoreLine(rl: InquirerReadline, value: string): void {
+  if (rl.line.length === value.length + 1) {
+    rl.write('', { name: 'backspace' });
+  }
+  if (rl.line !== value) {
+    rl.clearLine(0);
+    rl.write(value);
+  }
+}
+
 export default createPrompt<string, PasswordConfig>((config, done) => {
   const { validate = () => true } = config;
   const theme = useMemo(
@@ -121,24 +135,13 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
         // Keys pressed while validating were ignored, but readline still added them to its line.
         // Reset the readline line value to the previous value. On line event, the value
         // get cleared, forcing the user to re-enter the value instead of fixing it.
-        rl.clearLine(0);
-        rl.write(value);
+        restoreLine(rl, value);
         setError(isValid || 'You must provide a valid value');
         setStatus('idle');
       }
     } else if (matchKeypress(key, theme.shortcuts.toggleMask)) {
-      // readline has already applied the key to its line (a letter, a tab,
-      // ctrl+u's wipe): put the line back so the key doesn't reach the value.
-      if (rl.line.length === value.length + 1) {
-        // A typed character: remove just it, so the cursor stays in place.
-        rl.write('', { name: 'backspace' });
-      }
-      // Anything else (ctrl+y's yank, ctrl+u's wipe) puts the whole line back,
-      // which moves the cursor to the end.
-      if (rl.line !== value) {
-        rl.clearLine(0);
-        rl.write(value);
-      }
+      // The key must not reach the value.
+      restoreLine(rl, value);
       setRevealed((prev) => !prev);
     } else {
       setValue(rl.line);
