@@ -148,16 +148,12 @@ function isDisabledGetter(
 
 const labelKeys = ['name', 'short', 'description'] as const;
 
-// Choice labels can be numbers (or other primitives), but the prompts only render strings.
+// Choice labels can be numbers, but the prompts only render strings.
 function stringifyLabels(choice: Partial<Record<(typeof labelKeys)[number], unknown>>) {
   return Object.fromEntries(
     labelKeys.flatMap((key) => {
       const label = choice[key];
-      return typeof label === 'number' ||
-        typeof label === 'bigint' ||
-        typeof label === 'boolean'
-        ? [[key, String(label)]]
-        : [];
+      return typeof label === 'number' ? [[key, String(label)]] : [];
     }),
   );
 }
