@@ -14,8 +14,8 @@ import { cursorHide, cursorShow } from '@inquirer/ansi';
 import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 
-// A shortcut a user writes: the string form, or the object form core matches.
-type ShortcutKey = NonNullable<Parameters<typeof matchKeypress>[1]>;
+// A shortcut key, in the object form core's matcher reads.
+type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
 
 type PasswordTheme = {
   style: {
@@ -34,7 +34,7 @@ const passwordTheme: PasswordTheme = {
   style: {
     maskedText: '[input is masked]',
   },
-  shortcuts: { toggleMask: 'ctrl+t' },
+  shortcuts: { toggleMask: { name: 't', ctrl: true } },
 };
 
 type PasswordConfig = {

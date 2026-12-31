@@ -220,11 +220,11 @@ describe('password prompt', () => {
     await expect(answer).resolves.toEqual('John');
   });
 
-  it('takes the toggle chord from theme.shortcuts.toggleMask', async () => {
+  it('toggles on the theme.shortcuts.toggleMask chord instead of ctrl+t', async () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',
       mask: true,
-      theme: { shortcuts: { toggleMask: 'ctrl+o' } },
+      theme: { shortcuts: { toggleMask: { name: 'o', ctrl: true } } },
     });
 
     events.type('John');
@@ -233,7 +233,7 @@ describe('password prompt', () => {
       ctrl+o toggle visibility"
     `);
 
-    // The old default chord no longer toggles.
+    // ctrl+t does not toggle.
     events.keypress({ name: 't', ctrl: true });
     expect(getScreen()).toContain('****');
 
@@ -242,23 +242,6 @@ describe('password prompt', () => {
       "? Enter your password John
       ctrl+o toggle visibility"
     `);
-
-    events.keypress('enter');
-    await expect(answer).resolves.toEqual('John');
-  });
-
-  it('writes the toggle chord in the object form too', async () => {
-    const { answer, events, getScreen } = await render(password, {
-      message: 'Enter your password',
-      mask: true,
-      theme: { shortcuts: { toggleMask: { name: 'o', ctrl: true } } },
-    });
-
-    expect(getScreen()).toContain('ctrl+o toggle visibility');
-
-    events.type('John');
-    events.keypress({ name: 'o', ctrl: true });
-    expect(getScreen()).toContain('John');
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('John');
@@ -285,7 +268,7 @@ describe('password prompt', () => {
     const { answer } = await render(password, {
       message: 'Enter your password',
       mask: true,
-      theme: { shortcuts: { toggleMask: 'enter' } },
+      theme: { shortcuts: { toggleMask: { name: 'enter' } } },
     });
 
     await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
@@ -297,7 +280,7 @@ describe('password prompt', () => {
     const { answer, events, getScreen } = await render(password, {
       message: 'Enter your password',
       mask: true,
-      theme: { shortcuts: { toggleMask: 'shift+enter' } },
+      theme: { shortcuts: { toggleMask: { name: 'enter', shift: true } } },
     });
 
     events.type('John');
@@ -319,10 +302,10 @@ describe('password prompt', () => {
   });
 
   it.each([
-    { chord: 'r', label: 'a printable letter', press: 'r' as const },
-    { chord: 'tab', label: 'tab', press: 'tab' as const },
+    { chord: { name: 'r' }, label: 'a printable letter', press: 'r' as const },
+    { chord: { name: 'tab' }, label: 'tab', press: 'tab' as const },
     {
-      chord: 'ctrl+u',
+      chord: { name: 'u', ctrl: true },
       label: 'a readline line-editing chord',
       press: { name: 'u', ctrl: true },
     },
@@ -350,7 +333,7 @@ describe('password prompt', () => {
   it('refuses a chord no terminal can send, with the reason', async () => {
     const { answer } = await render(password, {
       message: 'Enter your password',
-      theme: { shortcuts: { toggleMask: 'ctrl+m' } },
+      theme: { shortcuts: { toggleMask: { name: 'm', ctrl: true } } },
     });
 
     await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(

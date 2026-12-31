@@ -4,7 +4,7 @@ import { formatKey, matchKeypress } from './key.ts';
 import type { KeypressEvent } from './key.ts';
 
 // A spec a user writes: the object form or its string form.
-type SpecObject = { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' };
+type SpecObject = { name: string; ctrl?: boolean; shift?: boolean };
 type KeySpecInput = string | SpecObject;
 
 // A spec the parser accepts: the object form (`{ name: 'a' }`, `{ name: 'tab',
@@ -69,9 +69,7 @@ const specStringArb: fc.Arbitrary<string> = fc
   });
 
 // Both modifiers are strict, so the object form round-trips like the string
-// one — including `ctrl: false` and `shift: false`. Only the don't-care values
-// (`ctrl: 'any'`, `shift: 'any'`) have no string spelling, and are left out of
-// this generator: the property below is about the specs a user writes.
+// one — including `ctrl: false` and `shift: false`.
 const specObjectArb: fc.Arbitrary<KeySpecInput> = fc
   .tuple(
     fc.constantFrom<undefined | boolean>(undefined, true, false),

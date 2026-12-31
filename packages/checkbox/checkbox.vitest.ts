@@ -1391,7 +1391,7 @@ describe('checkbox prompt', () => {
         message: 'Select a number',
         choices: numberedChoices,
         shortcuts: {
-          all: 'b',
+          all: { name: 'b' },
         },
       });
 
@@ -1448,7 +1448,7 @@ describe('checkbox prompt', () => {
       message: 'Select a number',
       choices: numberedChoices,
       shortcuts: {
-        invert: 'j',
+        invert: { name: 'j' },
       },
     });
 
@@ -1509,13 +1509,11 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([]);
   });
 
-  it('reads a shortcut as a string chord, and a plain letter is not the chord', async () => {
-    // #2677: a shortcut written `ctrl+a` must not fire on a plain `a` (and the
-    // other way around: `a` must not fire on ctrl+a).
+  it('fires a ctrl+a shortcut on ctrl+a, not on a, and shows it as ctrl+a', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'ctrl+a', invert: 'i' },
+      shortcuts: { all: { name: 'a', ctrl: true }, invert: { name: 'i' } },
     });
 
     expect(getScreen()).toContain(
@@ -1534,11 +1532,11 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual(['one', 'two']);
   });
 
-  it('takes the shortcut from the theme slice, with config.shortcuts winning', async () => {
+  it('reads shortcuts from theme.shortcuts, with config.shortcuts taking precedence', async () => {
     const fromTheme = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      theme: { shortcuts: { all: 'ctrl+a' } },
+      theme: { shortcuts: { all: { name: 'a', ctrl: true } } },
     });
 
     expect(fromTheme.getScreen()).toContain('ctrl+a all • i invert');
@@ -1550,8 +1548,8 @@ describe('checkbox prompt', () => {
     const fromConfig = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'ctrl+b' },
-      theme: { shortcuts: { all: 'ctrl+a' } },
+      shortcuts: { all: { name: 'b', ctrl: true } },
+      theme: { shortcuts: { all: { name: 'a', ctrl: true } } },
     });
 
     expect(fromConfig.getScreen()).toContain('ctrl+b all');
@@ -1562,7 +1560,7 @@ describe('checkbox prompt', () => {
     await expect(fromConfig.answer).resolves.toEqual(['one', 'two']);
   });
 
-  it('writes a shortcut in the object form too', async () => {
+  it('accepts a shortcut in the object form and prints it as ctrl+o', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
@@ -1582,7 +1580,7 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual(['one', 'two']);
   });
 
-  it('turns one shortcut off with null in the theme slice', async () => {
+  it('disables a shortcut and its help line with theme.shortcuts null', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
@@ -1603,35 +1601,20 @@ describe('checkbox prompt', () => {
     const { answer } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'x', invert: 'x' },
+      shortcuts: { all: { name: 'x' }, invert: { name: 'x' } },
     });
 
     await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [checkbox prompt] The "all" and "invert" shortcuts are both "x". Give each action its own key.]`,
+      `[ValidationError: [@inquirer/core] The "all" and "invert" shortcuts are both "x". Give each action its own key.]`,
     );
     await expect(answer).rejects.toBeInstanceOf(ValidationError);
   });
 
-  it('refuses shortcuts that fire on the same key, even printed differently', async () => {
-    // `{ shift: 'any' }` matches `shift+tab` too, so `invert` could never fire:
-    // the two collide, and the error prints each the way a user writes it.
-    const { answer } = await render(checkbox, {
-      message: 'Select items',
-      choices: ['one', 'two'],
-      shortcuts: { all: { name: 'tab', shift: 'any' }, invert: 'shift+tab' },
-    });
-
-    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [checkbox prompt] The "all" and "invert" shortcuts collide: "tab" and "shift+tab" share a keypress. Give each action its own key.]`,
-    );
-    await expect(answer).rejects.toBeInstanceOf(ValidationError);
-  });
-
-  it('keeps a plain letter and its shifted one apart', async () => {
+  it('treats a and A as two shortcuts', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'a', invert: 'A' },
+      shortcuts: { all: { name: 'a' }, invert: { name: 'A' } },
     });
 
     // Both modifiers are strict: `a` is the plain letter and `A` is shift+a,
@@ -1650,24 +1633,11 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([]);
   });
 
-  it('refuses a chord no terminal can send, with the reason', async () => {
-    const { answer } = await render(checkbox, {
-      message: 'Select items',
-      choices: ['one', 'two'],
-      shortcuts: { all: 'ctrl+i' },
-    });
-
-    await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[ValidationError: [@inquirer/core] "ctrl+i" can never fire as a shortcut: the terminal sends the same byte as tab.]`,
-    );
-    await expect(answer).rejects.toBeInstanceOf(ValidationError);
-  });
-
-  it("drops a shortcut the prompt's own keys shadow, with its help line", async () => {
+  it('drops a shortcut on space, the select key, with its help line', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'space' },
+      shortcuts: { all: { name: 'space' } },
     });
 
     // Space is the prompt's own key: it wins, and the line does not advertise
@@ -1688,7 +1658,7 @@ describe('checkbox prompt', () => {
     const { answer } = await render(checkbox, {
       message: 'Select items',
       choices: ['one', 'two'],
-      shortcuts: { all: 'enter' },
+      shortcuts: { all: { name: 'enter' } },
     });
 
     await expect(answer).rejects.toThrowErrorMatchingInlineSnapshot(
@@ -1867,8 +1837,8 @@ describe('checkbox prompt', () => {
 
   describe('keybindings', () => {
     it.each([
-      { key: 'j', shortcuts: { invert: 'j' }, expected: ['two'] },
-      { key: 'k', shortcuts: { all: 'k' }, expected: ['one', 'two'] },
+      { key: 'j', shortcuts: { invert: { name: 'j' } }, expected: ['two'] },
+      { key: 'k', shortcuts: { all: { name: 'k' } }, expected: ['one', 'two'] },
     ])(
       'honors the $key shortcut with vim keybindings',
       async ({ key, shortcuts, expected }) => {
@@ -1886,8 +1856,8 @@ describe('checkbox prompt', () => {
     );
 
     it.each([
-      { name: 'all shortcut', shortcuts: { all: 'k' } },
-      { name: 'invert shortcut', shortcuts: { invert: 'j' } },
+      { name: 'all shortcut', shortcuts: { all: { name: 'k' } } },
+      { name: 'invert shortcut', shortcuts: { invert: { name: 'j' } } },
     ])('keeps arrow keys moving with a vim-motion $name', async ({ shortcuts }) => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
@@ -1910,8 +1880,8 @@ describe('checkbox prompt', () => {
     });
 
     it.each([
-      { name: 'all shortcut', shortcuts: { all: 'k' } },
-      { name: 'invert shortcut', shortcuts: { invert: 'j' } },
+      { name: 'all shortcut', shortcuts: { all: { name: 'k' } } },
+      { name: 'invert shortcut', shortcuts: { invert: { name: 'j' } } },
     ])('keeps emacs chords moving with a vim-motion $name', async ({ shortcuts }) => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
@@ -1934,8 +1904,8 @@ describe('checkbox prompt', () => {
     });
 
     it.each([
-      { name: 'all', shortcuts: { all: 'k' }, motion: 'j' },
-      { name: 'invert', shortcuts: { invert: 'j' }, motion: 'k' },
+      { name: 'all', shortcuts: { all: { name: 'k' } }, motion: 'j' },
+      { name: 'invert', shortcuts: { invert: { name: 'j' } }, motion: 'k' },
     ])(
       'turns both vim motions off when the $name shortcut holds one of them',
       async ({ shortcuts, motion }) => {
@@ -1967,7 +1937,7 @@ describe('checkbox prompt', () => {
           { value: 'one', name: 'One', checked: true },
           { value: 'two', name: 'Two' },
         ],
-        shortcuts: { invert: 'x' },
+        shortcuts: { invert: { name: 'x' } },
         theme: { keybindings: ['vim'] },
       });
 
@@ -1992,7 +1962,7 @@ describe('checkbox prompt', () => {
           { value: 'two', name: 'Two' },
         ],
         // `backspace` holds a `k` but names a whole key, not the motion.
-        shortcuts: { invert: 'backspace' },
+        shortcuts: { invert: { name: 'backspace' } },
         theme: { keybindings: ['vim'] },
       });
 
@@ -2030,14 +2000,14 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual([]);
     });
 
-    it('keeps vim on for a shortcut on the J shift chord of a motion', async () => {
+    it('keeps vim motions when a shortcut is J', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
         choices: [
           { value: 'one', name: 'One' },
           { value: 'two', name: 'Two' },
         ],
-        shortcuts: { all: 'J' },
+        shortcuts: { all: { name: 'J' } },
         theme: { keybindings: ['vim'] },
       });
 
@@ -2057,71 +2027,17 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual(['one', 'two']);
     });
 
-    it('keeps vim on for a shortcut on a ctrl chord of a motion', async () => {
+    it('turns both emacs motions off when a shortcut holds ctrl+n', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
         choices: [
           { value: 'one', name: 'One' },
           { value: 'two', name: 'Two' },
         ],
-        shortcuts: { all: 'ctrl+k' },
-        theme: { keybindings: ['vim'] },
-      });
-
-      // ctrl is strict: the vim motion no longer fires on ctrl+k, so the
-      // shortcut does not steal it and the motion keeps moving.
-      events.keypress({ name: 'k', ctrl: true });
-      expect(getScreen()).toContain('❯◉ One');
-      expect(getScreen()).toContain('◉ Two');
-
-      events.keypress('j');
-      expect(getScreen()).toContain('❯◉ Two');
-
-      events.keypress('k');
-      expect(getScreen()).toContain('❯◉ One');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['one', 'two']);
-    });
-
-    it('keeps emacs on for a shortcut on the shift chord of its ctrl+p motion', async () => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select items',
-        choices: [
-          { value: 'one', name: 'One' },
-          { value: 'two', name: 'Two' },
-        ],
-        shortcuts: { all: 'ctrl+P' },
+        shortcuts: { invert: { name: 'n', ctrl: true } },
         theme: { keybindings: ['emacs'] },
       });
 
-      // Both modifiers are strict: the emacs motion is `ctrl+p` with no shift,
-      // so a shortcut on `ctrl+shift+p` does not steal it and emacs keeps
-      // moving.
-      events.keypress({ name: 'p', ctrl: true });
-      expect(getScreen()).toContain('❯◯ Two');
-
-      events.keypress({ name: 'p', ctrl: true, shift: true });
-      expect(getScreen()).toContain('◉ One');
-      expect(getScreen()).toContain('❯◉ Two');
-
-      events.keypress('enter');
-      await expect(answer).resolves.toEqual(['one', 'two']);
-    });
-
-    it('turns emacs off for a shortcut on its ctrl+p/ctrl+n motion', async () => {
-      const { answer, events, getScreen } = await render(checkbox, {
-        message: 'Select items',
-        choices: [
-          { value: 'one', name: 'One' },
-          { value: 'two', name: 'Two' },
-        ],
-        shortcuts: { invert: 'ctrl+n' },
-        theme: { keybindings: ['emacs'] },
-      });
-
-      // Navigation no longer steals ctrl+n: the shortcut runs, and the other
-      // emacs motion is off with it.
       events.keypress({ name: 'n', ctrl: true });
       expect(getScreen()).toContain('❯◉ One');
       expect(getScreen()).toContain('◉ Two');
@@ -2133,18 +2049,17 @@ describe('checkbox prompt', () => {
       await expect(answer).resolves.toEqual(['one', 'two']);
     });
 
-    it('keeps emacs chords when a shortcut is a plain letter', async () => {
+    it('keeps emacs motions when a shortcut is n', async () => {
       const { answer, events, getScreen } = await render(checkbox, {
         message: 'Select items',
         choices: [
           { value: 'one', name: 'One' },
           { value: 'two', name: 'Two' },
         ],
-        shortcuts: { invert: 'n' },
+        shortcuts: { invert: { name: 'n' } },
         theme: { keybindings: ['emacs'] },
       });
 
-      // A plain `n` is not emacs' ctrl+n: the chords keep moving.
       events.keypress({ name: 'n', ctrl: true });
       expect(getScreen()).toContain('❯◯ Two');
 

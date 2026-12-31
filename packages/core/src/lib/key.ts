@@ -18,10 +18,10 @@ export type Keybinding = 'emacs' | 'vim';
 type KeySpec = {
   /** readline's `key.name`: `'a'`, `'tab'`, `'enter'`, `'space'`, `'up'`. */
   name: string;
-  /** `true` requires ctrl, omitted requires it is not held, `'any'` ignores it. */
-  ctrl?: boolean | 'any';
-  /** `true` requires shift, omitted requires it is not held, `'any'` ignores it. */
-  shift?: boolean | 'any';
+  /** `true` requires ctrl, omitted means it is not held. */
+  ctrl?: boolean;
+  /** `true` requires shift, omitted means it is not held. */
+  shift?: boolean;
 };
 
 const keybindings = ['emacs', 'vim'] as const satisfies ReadonlyArray<Keybinding>;
@@ -106,9 +106,8 @@ function formatSpec(spec: KeySpec): string {
 }
 
 function assertReachable(spec: KeySpec): void {
-  // A prompt reads Enter to submit, so a plain Enter — or a spec that matches
-  // a plain press through `'any'` — can never be a shortcut. ctrl or shift
-  // makes it another key, which a shortcut can take.
+  // A prompt reads Enter to submit, so a plain Enter can never be a shortcut.
+  // ctrl or shift makes it another key, which a shortcut can take.
   if (spec.name === 'enter' && spec.ctrl !== true && spec.shift !== true) {
     throw new ValidationError(
       `[@inquirer/core] "${formatSpec(spec)}" can never fire as a shortcut: the prompt reads enter to submit.`,
@@ -208,10 +207,9 @@ function specMatches(key: KeypressEvent, spec: KeySpec): boolean {
   if (canonicalName(key.name) !== spec.name) return false;
   // A spec matches the modifiers it names, and only those: holding a modifier
   // changes the key the terminal sends, so `a` must not fire on `A` or
-  // `ctrl+a` (#2677). `'any'` is the explicit don't-care, for a wrapper that
-  // does not care.
-  if (spec.ctrl !== 'any' && isHeld(key.ctrl) !== (spec.ctrl === true)) return false;
-  if (spec.shift !== 'any' && isHeld(key.shift) !== (spec.shift === true)) return false;
+  // `ctrl+a` (#2677).
+  if (isHeld(key.ctrl) !== (spec.ctrl === true)) return false;
+  if (isHeld(key.shift) !== (spec.shift === true)) return false;
   return true;
 }
 
@@ -224,11 +222,7 @@ function specMatches(key: KeypressEvent, spec: KeySpec): boolean {
  */
 export function matchKeypress(
   key: KeypressEvent,
-  spec:
-    | { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' }
-    | string
-    | null
-    | undefined,
+  spec: { name: string; ctrl?: boolean; shift?: boolean } | string | null | undefined,
 ): boolean {
   if (spec == null) return false;
   return specMatches(key, normalizeSpec(spec));
@@ -237,14 +231,13 @@ export function matchKeypress(
 /**
  * The user-facing string of a spec: `'ctrl+t'`, `'⏎'`, `'shift+tab'`, `'A'`.
  *
- * `formatKey` and the parser round-trip: for every keypress,
- * `matchKeypress(key, spec)` and `matchKeypress(key, formatKey(spec))` agree.
- * The object-only forms have no spelling in a string: the don't-care values
- * `ctrl: 'any'` and `shift: 'any'`. On the other hand `{ name: 'a', shift:
- * false }` is `{ name: 'a' }` (both modifiers are strict) and prints `'a'`.
+ * Every spec has a string spelling, and `formatKey` and the parser round-trip:
+ * for every keypress, `matchKeypress(key, spec)` and
+ * `matchKeypress(key, formatKey(spec))` agree. Both modifiers are strict, so
+ * `{ name: 'a', shift: false }` is `{ name: 'a' }` and prints `'a'`.
  */
 export function formatKey(
-  spec: { name: string; ctrl?: boolean | 'any'; shift?: boolean | 'any' } | string,
+  spec: { name: string; ctrl?: boolean; shift?: boolean } | string,
 ): string {
   return formatSpec(normalizeSpec(spec));
 }

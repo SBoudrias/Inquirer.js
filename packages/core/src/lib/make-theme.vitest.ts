@@ -32,4 +32,36 @@ describe('makeTheme()', () => {
     expect(Object.hasOwn(theme, '__proto__')).toBe(true);
     expect('polluted' in {}).toBe(false);
   });
+
+  it('replaces a shortcut whole, instead of merging its modifiers', () => {
+    // `{ name: 'r' }` is the plain letter, not the default's `ctrl+t` with its
+    // name swapped: a shortcut entry is a value, not a nested theme.
+    const theme = makeTheme<{
+      shortcuts: { toggleMask: { name: string; ctrl?: boolean } };
+    }>(
+      { shortcuts: { toggleMask: { name: 't', ctrl: true } } },
+      { shortcuts: { toggleMask: { name: 'r' } } },
+    );
+
+    expect(theme.shortcuts.toggleMask).toEqual({ name: 'r' });
+  });
+
+  it('refuses two shortcuts on the same key, naming both', () => {
+    // `formatKey` prints one label per key, so equal labels are the same key:
+    // the second shortcut could never fire.
+    expect(() =>
+      makeTheme({
+        shortcuts: { all: { name: 'a' }, invert: { name: 'a' } },
+      } as object),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[ValidationError: [@inquirer/core] The "all" and "invert" shortcuts are both "a". Give each action its own key.]`,
+    );
+
+    // `null` turns a shortcut off, so it does not collide.
+    expect(() =>
+      makeTheme({
+        shortcuts: { all: { name: 'a' }, invert: null },
+      } as object),
+    ).not.toThrow();
+  });
 });

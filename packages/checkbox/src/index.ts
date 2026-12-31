@@ -24,8 +24,8 @@ import figures from '@inquirer/figures';
 
 type CheckboxShortcutAction = 'all' | 'invert';
 
-// A shortcut a user writes: the string form, or the object form core matches.
-type ShortcutKey = NonNullable<Parameters<typeof matchKeypress>[1]>;
+// A shortcut key, in the object form core's matcher reads.
+type ShortcutKey = { name: string; ctrl?: boolean; shift?: boolean };
 
 /** The shortcuts a user can rebind; `null` turns one off. */
 type CheckboxShortcutOverrides = {
@@ -72,7 +72,7 @@ const checkboxTheme: CheckboxTheme = {
     description: (text: string) => styleText('cyan', text),
   },
   i18n: { disabledError: 'This option is disabled and cannot be toggled.' },
-  shortcuts: { all: 'a', invert: 'i' },
+  shortcuts: { all: { name: 'a' }, invert: { name: 'i' } },
 };
 
 // The rebindable actions, with the word the help line shows next to each key
@@ -81,36 +81,11 @@ const shortcutActions: ReadonlyArray<CheckboxShortcutAction> = ['all', 'invert']
 
 // The keys the prompt reads itself: a shortcut landing on one of them is
 // dropped — the built-in wins — so the help line never advertises a dead key.
-const ownKeys = ['up', 'down', 'space'];
-
-function shadowsOwnKey(spec: ShortcutKey): boolean {
-  return ownKeys.some((own) => collides(own, spec));
-}
-
-// The key a printed cell names: `formatKey` printed the string a user writes,
-// so the key is the cell's last token once its chord prefix is dropped, and a
-// capital is readline's `{ name: 'a', shift: true }`. The matcher reads the same
-// names and glyphs on both sides, so the token needs no table here.
-function keyNameOf(cell: string): string {
-  let name = cell;
-  if (name.startsWith('ctrl+')) name = name.slice('ctrl+'.length);
-  if (name.startsWith('shift+')) name = name.slice('shift+'.length);
-  return /^[A-Z]$/.test(name) ? name.toLowerCase() : name;
-}
-
-// Two specs collide when one keypress fires both: some ctrl/shift combination
-// of the first spec's key that the second matches too. Comparing the printed
-// strings would miss a spec that ignores a modifier — `{ name: 'tab', shift:
-// 'any' }` prints `tab` and still matches `shift+tab`.
-function collides(left: ShortcutKey, right: ShortcutKey): boolean {
-  const name = keyNameOf(formatKey(left));
-  return [false, true].some((ctrl) =>
-    [false, true].some((shift) => {
-      const press = { name, ctrl, shift };
-      return matchKeypress(press, left) && matchKeypress(press, right);
-    }),
-  );
-}
+// `formatKey` prints a shortcut's label, so a label equal to one of these is
+// the same key.
+const ownKeyLabels: ReadonlySet<string> = new Set(
+  ['up', 'down', 'space'].map((name) => formatKey({ name })),
+);
 
 // A shortcut kept for the prompt: the spec the match reads, and the label the
 // help line prints (formatted once here).
@@ -118,35 +93,22 @@ type ResolvedShortcut = { spec: ShortcutKey; label: string };
 type ResolvedShortcuts = Partial<Record<CheckboxShortcutAction, ResolvedShortcut>>;
 
 // Merge the theme slice (it carries the defaults) with `config.shortcuts`, the
-// per-call value winning, then check the table: an unreachable chord is a
-// config error, two actions whose keys collide are refused (the error names
-// both), and a key the prompt's own keys shadow is dropped.
+// per-call value winning, then drop a shortcut landing on a key the prompt
+// reads itself. `makeTheme` has already refused an unreachable chord and two
+// actions on one key.
 function resolveShortcuts(
   fromTheme: CheckboxTheme['shortcuts'],
   fromConfig: CheckboxShortcutOverrides | undefined,
 ): ResolvedShortcuts {
   const resolved: ResolvedShortcuts = {};
-  const claimed: Array<{ action: CheckboxShortcutAction; input: ShortcutKey }> = [];
 
   for (const action of shortcutActions) {
     const configured = fromConfig?.[action];
     const input = configured === undefined ? fromTheme[action] : configured;
     if (input == null) continue;
 
-    // Formatting parses the spec, which throws on a chord no terminal sends.
     const printed = formatKey(input);
-    const other = claimed.find((entry) => collides(entry.input, input));
-    if (other !== undefined) {
-      const otherPrinted = formatKey(other.input);
-      throw new ValidationError(
-        printed === otherPrinted
-          ? `[checkbox prompt] The "${other.action}" and "${action}" shortcuts are both "${printed}". Give each action its own key.`
-          : `[checkbox prompt] The "${other.action}" and "${action}" shortcuts collide: "${otherPrinted}" and "${printed}" share a keypress. Give each action its own key.`,
-      );
-    }
-    claimed.push({ action, input });
-
-    if (shadowsOwnKey(input)) continue;
+    if (ownKeyLabels.has(printed)) continue;
     resolved[action] = { spec: input, label: printed };
   }
 
@@ -212,8 +174,20 @@ export default createPrompt(
   <const Value>(config: CheckboxConfig<Value>, done: (value: Array<Value>) => void) => {
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
     const theme = useMemo(
-      () => makeTheme<CheckboxTheme>(checkboxTheme, config.theme),
-      [config.theme],
+      () =>
+        makeTheme<CheckboxTheme>(
+          checkboxTheme,
+          config.theme,
+          // The deprecated `config.shortcuts` merges like a theme slice, so
+          // `makeTheme` validates it with the rest of the shortcuts table.
+          // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy shortcuts option
+          config.shortcuts === undefined ? undefined : { shortcuts: config.shortcuts },
+        ),
+      [
+        config.theme,
+        // oxlint-disable-next-line typescript/no-deprecated -- the legacy shortcuts option is a memo dependency
+        config.shortcuts,
+      ],
     );
     // `config.shortcuts` is deprecated in `theme.shortcuts`' favour and still
     // wins over it; the resolved table drives both the match and the help line.

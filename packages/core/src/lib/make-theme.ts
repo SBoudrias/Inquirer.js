@@ -1,5 +1,6 @@
 import type { Prettify, PartialDeep } from '@inquirer/type';
-import { getDefaultKeybindings } from './key.ts';
+import { ValidationError } from './errors.ts';
+import { formatKey, getDefaultKeybindings } from './key.ts';
 import { defaultTheme } from './theme.ts';
 import type { Theme } from './theme.ts';
 
@@ -29,6 +30,21 @@ function setOwnValue(target: Record<string, unknown>, key: string, value: unknow
   }
 }
 
+// A theme's `shortcuts` field is a table of keys, not a nested theme: each
+// entry is a value, so an override replaces the whole spec. Deep merging
+// `{ name: 'r' }` over `{ name: 't', ctrl: true }` would keep `ctrl`.
+function mergeShortcuts(
+  target: Record<string, unknown>,
+  source: Record<string, unknown>,
+): void {
+  for (const key in source) {
+    if (!Object.hasOwn(source, key)) continue;
+    const value = source[key];
+    if (value === undefined) continue;
+    setOwnValue(target, key, value);
+  }
+}
+
 function mergeInto(
   target: Record<string, unknown>,
   source: Record<string, unknown>,
@@ -44,11 +60,51 @@ function mergeInto(
     const prevValue = Object.hasOwn(target, key) ? target[key] : undefined;
     if (isPlainObject(prevValue) && isPlainObject(value)) {
       const merged: Record<string, unknown> = { ...prevValue };
-      mergeInto(merged, value);
+      if (key === 'shortcuts') {
+        mergeShortcuts(merged, value);
+      } else {
+        mergeInto(merged, value);
+      }
       setOwnValue(target, key, merged);
     } else {
       setOwnValue(target, key, value);
     }
+  }
+}
+
+// What `formatKey` reads as a shortcut key: the object form (`{ name, ctrl?,
+// shift? }`) or its string form. Anything else is not a shortcut key, and the
+// prompt's own read reports it.
+function shortcutSpec(
+  value: unknown,
+): string | { name: string; ctrl?: boolean; shift?: boolean } | undefined {
+  if (typeof value === 'string') return value;
+  if (!isPlainObject(value)) return undefined;
+  const { name, ctrl, shift } = value;
+  if (typeof name !== 'string') return undefined;
+  return {
+    name,
+    ...(typeof ctrl === 'boolean' ? { ctrl } : {}),
+    ...(typeof shift === 'boolean' ? { shift } : {}),
+  };
+}
+
+// A theme's `shortcuts` record is a table of keys: `formatKey` prints one label
+// per key, so two entries with the same label are the same key and one of them
+// could never fire. `null` entries turn a shortcut off and are skipped.
+function assertUniqueShortcuts(shortcuts: Record<string, unknown>): void {
+  const claimed = new Map<string, string>();
+  for (const [action, value] of Object.entries(shortcuts)) {
+    const spec = shortcutSpec(value);
+    if (spec === undefined) continue;
+    const printed = formatKey(spec);
+    const other = claimed.get(printed);
+    if (other !== undefined) {
+      throw new ValidationError(
+        `[@inquirer/core] The "${other}" and "${action}" shortcuts are both "${printed}". Give each action its own key.`,
+      );
+    }
+    claimed.set(printed, action);
   }
 }
 
@@ -64,6 +120,11 @@ export function makeTheme<SpecificTheme extends object>(
     if (theme != null) {
       mergeInto(output, theme);
     }
+  }
+
+  const shortcuts = output['shortcuts'];
+  if (isPlainObject(shortcuts)) {
+    assertUniqueShortcuts(shortcuts);
   }
 
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion
