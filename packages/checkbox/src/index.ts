@@ -212,13 +212,12 @@ export default createPrompt(
       toggle(item);
     };
 
-    useKeypress(async (key, rl) => {
-      // Checkbox handles keys directly rather than editing a line buffer;
-      // clearing readline's line prevents spaces and shortcut keys from
-      // accumulating in rl.line and Node readline's _undoStack.
-      if (rl.line.length > 0) {
-        rl.clearLine(0);
-      }
+    useKeypress(async (key) => {
+      // Checkbox handles keys directly rather than editing a line buffer: they
+      // are kept from readline, so its line stays empty. All but Ctrl+D on an
+      // idle prompt, which ends the input; while validating, every key is
+      // kept from readline, Ctrl+D too.
+      if (status !== 'idle' || !matchKeypress(key, 'ctrl+d')) key.preventDefault();
 
       if (status !== 'idle') return;
 

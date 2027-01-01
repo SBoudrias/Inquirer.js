@@ -102,24 +102,28 @@ describe('input prompt', () => {
     },
   );
 
-  it('rejects on Ctrl+D while a TTY answer is still validating', async () => {
-    const stdin = Object.assign(new PassThrough(), { isTTY: true });
-    const stdout = new PassThrough();
-    const answer = input(
-      {
-        message: 'What is your name',
-        validate: () => new Promise<boolean>(() => {}),
-      },
-      { input: stdin, output: stdout },
-    );
+  it.each(['', 'John'])(
+    'ignores Ctrl+D while a TTY answer is still validating (answer "%s")',
+    async (typed) => {
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const { promise: validation, resolve: resolveValidation } =
+        Promise.withResolvers<boolean>();
+      const answer = input(
+        { message: 'What is your name', validate: () => validation },
+        { input: stdin, output: new PassThrough() },
+      );
 
-    await setImmediate(); // Wait for the deferred first render on a TTY.
-    stdin.write('John');
-    stdin.write('\r');
-    stdin.write('\u0004'); // EOF on the now-empty line, while validation is pending.
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write(typed);
+      stdin.write('\r');
+      // Ctrl+C interrupts a validation; Ctrl+D, even on an empty line, does not.
+      stdin.write('\u0004');
+      await setImmediate();
 
-    await expect(answer).rejects.toThrow(ExitPromptError);
-  });
+      resolveValidation(true);
+      await expect(answer).resolves.toBe(typed);
+    },
+  );
 
   it('renders consecutive prompts on the same output stream', async () => {
     const stdout = new PassThrough();

@@ -67,12 +67,16 @@ export default createPrompt<string, InputConfig>((config, done) => {
   }
 
   useKeypress(async (key, rl) => {
-    // Ignore keypress while our prompt is doing other processing.
+    // While validating, keys reach neither the prompt nor readline: Ctrl+D
+    // can't end the input, and the answer stays on the line.
     if (status !== 'idle') {
+      key.preventDefault();
       return;
     }
 
     if (isEnterKey(key)) {
+      // Readline keeps its line: a rejected answer stays there to be fixed.
+      key.preventDefault();
       const answer = value || defaultValue;
       setStatus('loading');
 
@@ -82,14 +86,9 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setStatus('done');
         done(answer);
       } else {
-        // Keys pressed while validating were ignored, but readline still added them to its line.
-        rl.clearLine(0);
         if (theme.validationFailureMode === 'clear') {
+          rl.clearLine(0);
           setValue('');
-        } else {
-          // Reset the readline line value to the previous value. On line event, the value
-          // get cleared, forcing the user to re-enter the value instead of fixing it.
-          rl.write(value);
         }
         setError(isValid);
         setStatus('idle');

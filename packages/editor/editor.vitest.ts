@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { AbortPromptError, ExitPromptError } from '@inquirer/core';
+import { AbortPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import { editAsync } from '@inquirer/external-editor';
 import editor from './src/index.ts';
@@ -420,16 +420,36 @@ describe('editor prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Add a description"`);
   });
 
-  it('keeps the process alive when a validate throw races EOF', async () => {
-    // Regression test for the split try/catch around editAsync vs. validate:
-    // EOF (#2428) rejects the prompt with ExitPromptError while the submitted
-    // answer is still validating, and closes the readline. If the pending
-    // validate() then throws, the old shared catch called rl.resume() on the
-    // closed readline — an unhandled ERR_USE_AFTER_CLOSE out of the
-    // fire-and-forget startEditor(), crashing the process after the caller
-    // had already handled the exit.
+  it('ignores Ctrl+D while the edited answer is validating', async () => {
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
     const stdout = new PassThrough();
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<boolean>();
+    const answer = editor(
+      { message: 'Add a description', validate: () => validation },
+      { input: stdin, output: stdout },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('\r'); // Launch the editor.
+    await setImmediate();
+    resolveEdit('value from editor');
+    await setImmediate(); // The prompt is now in the 'Validating...' phase.
+
+    stdin.write('\u0004');
+    await setImmediate();
+
+    resolveValidation(true);
+    await expect(answer).resolves.toBe('value from editor');
+  });
+
+  it('keeps the process alive when a validate throw races an abort', async () => {
+    // An abort while the edited answer validates settles the prompt and closes
+    // the readline. If the pending validate() then throws, nothing may resume
+    // the closed readline: an ERR_USE_AFTER_CLOSE out of the fire-and-forget
+    // startEditor() would crash the process after the caller handled the abort.
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const controller = new AbortController();
     let rejectValidate!: (error: Error) => void;
     const unhandled = withUnhandledRejections();
     const answer = editor(
@@ -440,27 +460,20 @@ describe('editor prompt', () => {
             rejectValidate = reject;
           }),
       },
-      { input: stdin, output: stdout },
+      { input: stdin, output: new PassThrough(), signal: controller.signal },
     );
 
     await setImmediate(); // Wait for the deferred first render on a TTY.
     stdin.write('\r'); // Launch the editor.
     await setImmediate();
-    resolveEdit('value from editor'); // The mock resolves editAsync.
-    await setImmediate();
+    resolveEdit('value from editor');
     await setImmediate(); // The prompt is now in the 'Validating...' phase.
 
-    // Attach the rejection handler before the EOF, so the ExitPromptError is
-    // never left unhandled across a macrotask boundary.
-    const onExit = expect(answer).rejects.toThrow(ExitPromptError);
-    stdin.write('\u0004'); // EOF: closes readline, prompt rejects with ExitPromptError.
-    await onExit;
+    const onAbort = expect(answer).rejects.toThrow(AbortPromptError);
+    controller.abort();
+    await onAbort;
 
-    // The pending validate throws — after the readline is closed. The prompt
-    // already settled, so nothing may throw out of startEditor() here: an
-    // unhandled rejection would take down the process.
     rejectValidate(new Error('Validator crashed'));
-    await setImmediate();
     await setImmediate();
     await setImmediate();
     expect(unhandled()).toEqual([]);
