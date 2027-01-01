@@ -1,4 +1,4 @@
-import { readlineWidth, breakLines } from '../utils.ts';
+import { breakLines } from '../utils.ts';
 import { terminal } from '../hook-engine.ts';
 
 function hasAtLeastNonNullItems(
@@ -191,7 +191,7 @@ export function usePagination<T>({
   /** Allows creating an infinitely looping list. `true` if unspecified. */
   loop?: boolean;
 }): string {
-  const width = readlineWidth(terminal().output);
+  const width = terminal().width;
   const itemCount = items.length;
   const isEmpty = itemCount === 0;
 

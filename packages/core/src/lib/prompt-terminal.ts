@@ -4,6 +4,7 @@ import type { KeypressEvent } from './key.ts';
 import { formatKey, matchKeypress } from './key.ts';
 import { ValidationError } from './errors.ts';
 import ScreenManager from './screen-manager.ts';
+import { listenTo } from './utils.ts';
 
 /** The key readline's input decoder emits. */
 type ReadlineKey = KeypressEvent & { sequence?: string };
@@ -104,15 +105,23 @@ export class PromptTerminal {
     return this.rl.output;
   }
 
-  /** Paint a frame: the prompt line, and the content under it. */
-  render(content: string, bottomContent?: string): void {
+  /** The output's width in columns, or 80 when it reports none. */
+  get width(): number {
+    return this.#screen.width;
+  }
+
+  /**
+   * Paint a frame: what a prompt's view returns, the prompt line alone or
+   * with the content under it.
+   */
+  render(view: string | [content: string, bottomContent: string | undefined]): void {
+    const [content, bottomContent] = typeof view === 'string' ? [view] : view;
     this.#screen.render(content, bottomContent);
   }
 
   /** Listen to readline's `SIGINT` or `close`; the disposer removes it. */
   on(event: 'SIGINT' | 'close', listener: () => void): () => void {
-    this.rl.on(event, listener);
-    return () => this.rl.removeListener(event, listener);
+    return listenTo(this.rl, event, listener);
   }
 
   /**
@@ -128,29 +137,40 @@ export class PromptTerminal {
     onError: (error: unknown) => void;
   }): () => void {
     this.#batch = batch;
-    this.#onError = onError;
     const { input } = this.rl;
     for (const listener of this.#readlineListeners) {
       input.removeListener('keypress', listener);
     }
-    input.on('keypress', this.#dispatch);
-    // Re-renders only happen when state changes, but readline's cursor can
-    // still move on keys like Left/Right and needs a manual update because
-    // output is muted. Added after the dispatch, so it runs after the key's
-    // render and readline's edit; keys that arrive in a `data` event get it
-    // again from `release()`.
-    input.on('keypress', this.#checkCursor);
-    // Readline emits every keypress of a paste within one `data` event. `hold`
-    // must run before readline's own `data` listener, and `release` after it.
-    input.prependListener('data', this.#screen.hold);
-    input.on('data', this.#release);
+    const stopKeys = [
+      listenTo(input, 'keypress', this.#dispatch),
+      // Re-renders only happen when state changes, but readline's cursor can
+      // still move on keys like Left/Right and needs a manual update because
+      // output is muted. Added after the dispatch, so it runs after the key's
+      // render and readline's edit; keys that arrive in a `data` event get it
+      // again from `release()`.
+      listenTo(input, 'keypress', () => this.#screen.checkCursorPos()),
+    ];
+    const detachKeys = () => {
+      this.#detached = true;
+      for (const stop of stopKeys) stop();
+    };
     // Readline stops reading keys once closed (piped input that ended), and
     // so do the dispatch and the cursor check.
-    this.rl.on('close', this.#detachKeys);
+    stopKeys.push(listenTo(this.rl, 'close', detachKeys));
+    // Readline emits every keypress of a paste within one `data` event. `hold`
+    // must run before readline's own `data` listener, and `release` after it.
+    const stopHold = listenTo(input, 'data', this.#screen.hold, { prepend: true });
+    const stopRelease = listenTo(input, 'data', () => {
+      try {
+        this.#screen.release();
+      } catch (error: unknown) {
+        onError(error);
+      }
+    });
     return () => {
-      this.#detachKeys();
-      input.removeListener('data', this.#screen.hold);
-      input.removeListener('data', this.#release);
+      detachKeys();
+      stopHold();
+      stopRelease();
     };
   }
 
@@ -167,27 +187,7 @@ export class PromptTerminal {
   }
 
   #batch: (fn: () => void) => void = (fn) => fn();
-  #onError: (error: unknown) => void = () => {};
   #detached = false;
-
-  readonly #checkCursor = (): void => {
-    this.#screen.checkCursorPos();
-  };
-
-  readonly #release = (): void => {
-    try {
-      this.#screen.release();
-    } catch (error: unknown) {
-      this.#onError(error);
-    }
-  };
-
-  readonly #detachKeys = (): void => {
-    this.#detached = true;
-    this.rl.input.removeListener('keypress', this.#dispatch);
-    this.rl.input.removeListener('keypress', this.#checkCursor);
-    this.rl.removeListener('close', this.#detachKeys);
-  };
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
     const { keypress, applyEdit } = this.#keypress(input, key);

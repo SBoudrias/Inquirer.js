@@ -10,6 +10,7 @@ import {
 } from './hook-engine.ts';
 import { AbortPromptError, ExitPromptError } from './errors.ts';
 import { PromptTerminal } from './prompt-terminal.ts';
+import { listenTo } from './utils.ts';
 import path from 'node:path';
 
 // Capture the real setImmediate at module load time so it works even when test
@@ -137,8 +138,7 @@ export function createPrompt<Value, Config>(
         abort();
         return promptPromise;
       }
-      signal.addEventListener('abort', abort);
-      cleanups.add(() => signal.removeEventListener('abort', abort));
+      cleanups.add(listenTo(signal, 'abort', abort));
     }
 
     cleanups.add(
@@ -196,11 +196,7 @@ export function createPrompt<Value, Config>(
             );
           }
 
-          if (typeof nextView === 'string') {
-            terminal.render(nextView);
-          } else {
-            terminal.render(nextView[0], nextView[1]);
-          }
+          terminal.render(nextView);
 
           effectScheduler.run();
         } catch (error: unknown) {
