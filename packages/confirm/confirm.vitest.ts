@@ -160,8 +160,13 @@ describe('confirm prompt', () => {
       > The answer must be "Yes" or "No""
     `);
 
-    // The user can edit the rejected input and answer again.
-    for (const _ of 'foobar') events.keypress('backspace');
+    // The user can edit the rejected input and answer again: it is still on
+    // the line, so Backspace removes its last character.
+    events.keypress('backspace');
+    expect(getScreen().split('\n')[0]?.trimEnd()).toBe(
+      '? Do you want to proceed? (Y/n) fooba',
+    );
+    for (const _ of 'fooba') events.keypress('backspace');
     events.type('n');
     events.keypress('enter');
 
@@ -442,6 +447,8 @@ describe('confirm prompt', () => {
       message: 'Do you want to proceed?',
     });
 
+    // Tab replaces what was typed rather than appending to it.
+    events.type('y');
     events.keypress('tab');
     expect(getScreen()).toContain('? Do you want to proceed? (Y/n) No');
 
