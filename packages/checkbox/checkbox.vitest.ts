@@ -928,7 +928,7 @@ describe('checkbox prompt', () => {
       ❯◯ parser
        - locked (disabled)
 
-      > You must select a valid value
+      > A valid selection must be made
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 

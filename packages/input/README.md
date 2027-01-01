@@ -160,10 +160,13 @@ type Theme = {
     defaultAnswer: (text: string) => string;
   };
   validationFailureMode: 'keep' | 'clear';
+  i18n: { requiredError: string; validationError: string };
 };
 ```
 
 `validationFailureMode` defines the behavior of the prompt when the value submitted is invalid. By default, we'll keep the value allowing the user to edit it. When the theme option is set to `clear`, we'll remove and reset to an empty string.
+
+`i18n.requiredError` is the message shown when a `required` prompt is submitted empty (default: `A value must be provided`). `i18n.validationError` is the message shown when `validate` returns `false` instead of a message (default: `A valid value must be provided`).
 
 # License
 

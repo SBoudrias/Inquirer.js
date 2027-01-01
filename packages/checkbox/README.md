@@ -246,7 +246,7 @@ type Theme = {
     disabledChecked: string;
     disabledUnchecked: string;
   };
-  i18n: { disabledError: string; requiredError: string };
+  i18n: { disabledError: string; requiredError: string; validationError: string };
   shortcuts: {
     all: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
     invert: string | { name: string; ctrl?: boolean; shift?: boolean } | null;

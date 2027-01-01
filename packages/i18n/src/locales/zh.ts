@@ -19,11 +19,13 @@ export const locale: Locale = {
     helpInvert: '反选',
     disabledError: '该选项已被禁用，无法选择。',
     requiredError: '必须至少选择一个选项',
+    validationError: '必须做出有效的选择',
   },
   search: {
     helpNavigate: '导航',
     helpSelect: '选择',
     disabledError: '该选项已被禁用，无法选择。',
+    validationError: '必须选择一个有效的选项',
   },
   rawlist: {
     disabledError: '该选项已被禁用，无法选择。',
@@ -35,6 +37,14 @@ export const locale: Locale = {
   password: {
     maskedText: '[输入已隐藏]',
     helpToggle: '切换可见性',
+    validationError: '必须提供有效的值',
+  },
+  input: {
+    requiredError: '必须提供一个值',
+    validationError: '必须提供有效的值',
+  },
+  number: {
+    validationError: '必须提供有效的数字',
   },
 };
 

@@ -19,11 +19,13 @@ export const locale: Locale = {
     helpInvert: 'invertir',
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
     requiredError: 'Se debe seleccionar al menos una opción',
+    validationError: 'Se debe hacer una selección válida',
   },
   search: {
     helpNavigate: 'navegar',
     helpSelect: 'seleccionar',
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
+    validationError: 'Se debe seleccionar una opción válida',
   },
   rawlist: {
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
@@ -35,6 +37,14 @@ export const locale: Locale = {
   password: {
     maskedText: '[entrada oculta]',
     helpToggle: 'alternar visibilidad',
+    validationError: 'Se debe proporcionar un valor válido',
+  },
+  input: {
+    requiredError: 'Se debe proporcionar un valor',
+    validationError: 'Se debe proporcionar un valor válido',
+  },
+  number: {
+    validationError: 'Se debe proporcionar un número válido',
   },
 };
 

@@ -19,11 +19,13 @@ export const locale: Locale = {
     helpInvert: 'inverser',
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
     requiredError: 'Au moins une option doit être sélectionnée',
+    validationError: 'Une sélection valide doit être faite',
   },
   search: {
     helpNavigate: 'naviguer',
     helpSelect: 'sélectionner',
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
+    validationError: 'Une option valide doit être sélectionnée',
   },
   rawlist: {
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
@@ -35,6 +37,14 @@ export const locale: Locale = {
   password: {
     maskedText: '[saisie masquée]',
     helpToggle: 'afficher/masquer',
+    validationError: 'Une valeur valide doit être fournie',
+  },
+  input: {
+    requiredError: 'Une valeur doit être fournie',
+    validationError: 'Une valeur valide doit être fournie',
+  },
+  number: {
+    validationError: 'Un nombre valide doit être fourni',
   },
 };
 

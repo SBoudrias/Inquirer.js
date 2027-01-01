@@ -195,7 +195,7 @@ describe('password prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Enter your password *
-      > You must provide a valid value
+      > A valid value must be provided
       ctrl+t toggle visibility"
     `);
 
@@ -555,7 +555,7 @@ describe('password prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Enter your password 123
-      > You must provide a valid value
+      > A valid value must be provided
       ctrl+t toggle visibility"
     `);
 

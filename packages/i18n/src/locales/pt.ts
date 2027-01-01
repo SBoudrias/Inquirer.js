@@ -19,11 +19,13 @@ export const locale: Locale = {
     helpInvert: 'inverter',
     disabledError: 'Esta opção está desativada e não pode ser selecionada.',
     requiredError: 'Pelo menos uma opção deve ser selecionada',
+    validationError: 'Uma seleção válida deve ser feita',
   },
   search: {
     helpNavigate: 'navegar',
     helpSelect: 'selecionar',
     disabledError: 'Esta opção está desativada e não pode ser selecionada.',
+    validationError: 'Uma opção válida deve ser selecionada',
   },
   rawlist: {
     disabledError: 'Esta opção está desativada e não pode ser selecionada.',
@@ -35,6 +37,14 @@ export const locale: Locale = {
   password: {
     maskedText: '[entrada mascarada]',
     helpToggle: 'alternar visibilidade',
+    validationError: 'Um valor válido deve ser fornecido',
+  },
+  input: {
+    requiredError: 'Um valor deve ser fornecido',
+    validationError: 'Um valor válido deve ser fornecido',
+  },
+  number: {
+    validationError: 'Um número válido deve ser fornecido',
   },
 };
 

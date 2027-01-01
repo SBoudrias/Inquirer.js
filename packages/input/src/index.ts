@@ -16,10 +16,20 @@ import { stripVTControlCharacters } from 'node:util';
 
 type InputTheme = {
   validationFailureMode: 'keep' | 'clear';
+  i18n: {
+    /** Shown when a `required` prompt is submitted empty. */
+    requiredError: string;
+    /** Shown when `validate` returns `false` instead of a message. */
+    validationError: string;
+  };
 };
 
 const inputTheme: InputTheme = {
   validationFailureMode: 'keep',
+  i18n: {
+    requiredError: 'A value must be provided',
+    validationError: 'A valid value must be provided',
+  },
 };
 
 type InputConfig = {
@@ -52,7 +62,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
   async function validate(value: string): Promise<true | string> {
     const { required, pattern, patternError = 'Invalid input' } = config;
     if (required && !value) {
-      return 'You must provide a value';
+      return theme.i18n.requiredError;
     }
 
     if (pattern && value.search(pattern) === -1) {
@@ -60,7 +70,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
     }
 
     if (typeof config.validate === 'function') {
-      return (await config.validate(value)) || 'You must provide a valid value';
+      return (await config.validate(value)) || theme.i18n.validationError;
     }
 
     return true;

@@ -1105,7 +1105,7 @@ describe('promptModule(...)', () => {
     screen.type('1');
     screen.keypress('enter');
     await screen.next();
-    expect(screen.getScreen()).toContain('You must provide a valid value');
+    expect(screen.getScreen()).toContain('A valid value must be provided');
 
     screen.keypress('enter');
     await expect(answers).resolves.toEqual({ name1: '1' });
