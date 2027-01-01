@@ -57,6 +57,7 @@ type SearchConfig<Value = string> = {
 
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
+// The message `validate()` gave for a value it rejected.
 type Rejection = { value: unknown; message: string };
 
 // Flow state of the prompt: the query the source searches on, and the
@@ -188,17 +189,23 @@ function promptStatus(state: SearchState, source: { pending: boolean }): Status 
   return state.status === 'idle' && source.pending ? 'loading' : state.status;
 }
 
-// A refresh can change the selection before or after validation finishes.
-// Keep the rejection until Enter would submit a different value.
+// The rejected choice's error, while the active choice still has the rejected
+// value. A batch that settles around `validate()` can put another choice
+// under the cursor, or none: the screen then shows that list, so Enter never
+// submits a choice hidden behind an error about another one.
 function currentRejection(
   state: SearchState,
-  active: Choice<unknown> | undefined,
+  active: { value: unknown } | undefined,
 ): string | undefined {
   if (state.status !== 'idle' || state.error === undefined) return undefined;
-  if (active && !Object.is(active.value, state.error.value)) return undefined;
-  return state.error.message;
+  return active !== undefined && Object.is(active.value, state.error.value)
+    ? state.error.message
+    : undefined;
 }
 
+// The styled error shown in place of the choices, by precedence: the rejected
+// choice's error (`currentRejection`), then a failed source, then a search
+// that came back empty.
 function errorMessage(
   theme: Theme<SearchTheme>,
   rejection: string | undefined,
@@ -305,7 +312,9 @@ export default createPrompt(
       // back on readline's line: the rejected term with its error, or the
       // choice's name as a new term.
       const submitChoice = async (selected: NonNullable<typeof active>) => {
-        // The list can reuse this live item for a different value during validation.
+        // `selected` reads the list's live data, which a batch settling during
+        // `validate()` can refresh with another choice: validate, answer and
+        // label the choice as it was when Enter submitted it.
         const choice = selected.toData();
         dispatch({ type: 'submit' });
         const isValid = await validate(choice.value);

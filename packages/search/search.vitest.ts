@@ -228,27 +228,51 @@ describe('search prompt', () => {
     },
   );
 
+  // The batch Tab's completion fetches settles while `validate()` rejects AB:
+  // the error shows only while Enter would submit AB again.
   it.each([
-    { value: 'AB', showError: true },
-    { value: 'other', showError: false },
+    { refreshed: 'AB', shows: '> Unavailable', hides: '❯ Alberta' },
+    { refreshed: 'ZZ', shows: '❯ Alberta', hides: '> Unavailable' },
   ])(
-    'keeps a rejection only for the rejected value ($value)',
-    async ({ value, showError }) => {
+    'shows the rejection of AB over a refreshed Alberta choice of value $refreshed only when it is AB',
+    async ({ refreshed, shows, hides }) => {
       const { answer, events, getScreen, nextRender } = await render(search, {
         message: 'Select a place',
-        source: (term?: string) => [{ name: 'Alberta', value: term ? value : 'AB' }],
+        source: (term?: string) => [{ name: 'Alberta', value: term ? refreshed : 'AB' }],
         validate: vi.fn().mockReturnValueOnce('Unavailable').mockReturnValue(true),
       });
 
       events.type('\t\r');
       await nextRender();
-      const screen = getScreen();
+      expect(getScreen()).toContain(shows);
+      expect(getScreen()).not.toContain(hides);
       events.keypress('enter');
-      await expect(answer).resolves.toBe(value);
-      expect(screen.includes('> Unavailable')).toBe(showError);
-      expect(screen.includes('❯ Alberta')).toBe(!showError);
+      await expect(answer).resolves.toBe(refreshed);
     },
   );
+
+  it('shows a failed search rather than the rejection of a choice it removed', async () => {
+    const controller = new AbortController();
+    const lookup = Promise.withResolvers<string[]>();
+    const { answer, events, getScreen, nextRender } = await render(
+      search,
+      {
+        message: 'Select a file',
+        source: (term?: string) => (term ? lookup.promise : ['dist/']),
+        validate: () => 'A file is required',
+      },
+      { signal: controller.signal },
+    );
+
+    events.type('\t\r');
+    lookup.reject(new Error('Cannot read dist/'));
+    await nextRender();
+    expect(getScreen()).toContain('> Cannot read dist/');
+    expect(getScreen()).not.toContain('A file is required');
+
+    controller.abort();
+    await expect(answer).rejects.toThrow();
+  });
 
   it('answers with the refreshed first choice once its batch settled', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {
