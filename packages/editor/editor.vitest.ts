@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { AbortPromptError } from '@inquirer/core';
+import { AbortPromptError, ExitPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import { editAsync } from '@inquirer/external-editor';
 import editor from './src/index.ts';
@@ -591,5 +591,39 @@ describe('editor prompt', () => {
 
     await editorAction(undefined, 'new value');
     await expect(answer).resolves.toEqual('new value');
+  });
+
+  it(
+    'rejects with ExitPromptError when Ctrl+D follows typed keys on a TTY',
+    { timeout: 1000 },
+    async () => {
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const answer = editor(
+        { message: 'Add a description' },
+        { input: stdin, output: new PassThrough() },
+      );
+
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write('abc ');
+      stdin.write('\u0004');
+
+      await expect(answer).rejects.toThrow(ExitPromptError);
+    },
+  );
+
+  it('ignores Ctrl+D arriving in the same chunk after Enter launches the editor', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = editor(
+      { message: 'Add a description' },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('\r\u0004');
+    await setImmediate();
+    expect(editAsync).toHaveBeenCalledTimes(1);
+
+    resolveEdit('value from editor');
+    await expect(answer).resolves.toBe('value from editor');
   });
 });

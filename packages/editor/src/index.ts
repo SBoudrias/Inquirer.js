@@ -9,6 +9,7 @@ import {
   useKeypress,
   usePrefix,
   isEnterKey,
+  matchKeypress,
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
@@ -137,10 +138,14 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   }, []);
 
   useKeypress((key, rl) => {
-    // While validating, keys reach neither the prompt nor readline: Ctrl+D
-    // can't end the input.
-    if (status !== 'idle') {
+    // Nothing is typed in this prompt: keys are kept from readline, so its line
+    // stays empty. All but Ctrl+D on an idle prompt, which ends the input; while
+    // the editor is open or validating, Ctrl+D is kept from readline too.
+    if (status !== 'idle' || isEditorOpen.current || !matchKeypress(key, 'ctrl+d')) {
       key.preventDefault();
+    }
+
+    if (status !== 'idle') {
       return;
     }
 
