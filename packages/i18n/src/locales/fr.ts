@@ -27,9 +27,17 @@ export const locale: Locale = {
     helpSelect: 'sélectionner',
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
     validationError: 'Une option valide doit être sélectionnée',
+    noResults: 'Aucun résultat trouvé',
+    searchFailed: 'La recherche a échoué',
+  },
+  expand: {
+    emptyError: 'Une touche doit être saisie',
+    invalidChoice: (touche) => `Aucune option n'a la touche « ${touche} »`,
   },
   rawlist: {
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
+    emptyError: 'Une touche doit être saisie',
+    invalidChoice: (touche) => `Aucune option n'a la touche « ${touche} »`,
   },
   editor: {
     helpLaunch: 'ouvrir votre éditeur',

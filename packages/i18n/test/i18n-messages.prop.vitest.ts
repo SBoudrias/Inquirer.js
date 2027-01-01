@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { setImmediate } from 'node:timers/promises';
+import { stripVTControlCharacters } from 'node:util';
 import { expect, vi } from 'vitest';
 import { fc, test } from '@fast-check/vitest';
 import { render } from '@inquirer/testing';
@@ -47,7 +48,13 @@ const messageKeys: ReadonlyArray<
   ['search.helpNavigate', (locale) => locale.search.helpNavigate],
   ['search.helpSelect', (locale) => locale.search.helpSelect],
   ['search.validationError', (locale) => locale.search.validationError],
+  ['search.noResults', (locale) => locale.search.noResults],
+  ['search.searchFailed', (locale) => locale.search.searchFailed],
+  ['expand.emptyError', (locale) => locale.expand?.emptyError],
+  ['expand.invalidChoice', (locale) => locale.expand?.invalidChoice?.('x')],
   ['rawlist.disabledError', (locale) => locale.rawlist.disabledError],
+  ['rawlist.emptyError', (locale) => locale.rawlist.emptyError],
+  ['rawlist.invalidChoice', (locale) => locale.rawlist.invalidChoice?.('x')],
   ['editor.helpLaunch', (locale) => locale.editor.helpLaunch],
   ['editor.validationError', (locale) => locale.editor.validationError],
   ['password.maskedText', (locale) => locale.password.maskedText],
@@ -83,6 +90,7 @@ type PromptSet = Pick<
   | 'select'
   | 'checkbox'
   | 'search'
+  | 'expand'
   | 'rawlist'
   | 'editor'
   | 'password'
@@ -144,6 +152,14 @@ const disabledChoices = [
   { name: 'one', value: '1' },
   { name: 'two', value: '2', disabled: true },
 ];
+
+const expandChoices = [
+  { key: 'y', name: 'Overwrite', value: 'overwrite' },
+  { key: 'n', name: 'Skip', value: 'skip' },
+] as const;
+
+// What a search source may reject with that carries no message to show.
+const notAnError: unknown = 'not an Error';
 
 // One entry per prompt that renders locale strings: render it and report the
 // screen where those strings appear.
@@ -253,6 +269,103 @@ const scripts = {
         events.type('2');
         events.keypress('enter');
         await setImmediate();
+      },
+    ),
+
+  rawlistEmpty: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.rawlist,
+          { message: 'Action?', choices: disabledChoices },
+          { signal },
+        ),
+      async ({ events }) => {
+        // Submitting the empty line.
+        events.keypress('enter');
+        await setImmediate();
+      },
+    ),
+
+  rawlistInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.rawlist,
+          { message: 'Action?', choices: disabledChoices },
+          { signal },
+        ),
+      async ({ events }) => {
+        // A key no choice has.
+        events.type('9');
+        events.keypress('enter');
+        await setImmediate();
+      },
+    ),
+
+  expandEmpty: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.expand,
+          { message: 'Overwrite?', choices: expandChoices, expanded: true },
+          { signal },
+        ),
+      async ({ events }) => {
+        // The empty line with no default, the list open so `h` doesn't apply.
+        events.keypress('enter');
+        await setImmediate();
+      },
+    ),
+
+  expandInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.expand,
+          { message: 'Overwrite?', choices: expandChoices },
+          { signal },
+        ),
+      async ({ events }) => {
+        // A key no choice has.
+        events.type('q');
+        events.keypress('enter');
+        await setImmediate();
+      },
+    ),
+
+  searchNoResults: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.search,
+          { message: 'Find?', source: () => Promise.resolve([]) },
+          { signal },
+        ),
+      async ({ events, nextRender }) => {
+        // An empty result only reads as "no results" for a typed term.
+        events.type('x');
+        await nextRender();
+      },
+    ),
+
+  searchFailed: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.search,
+          {
+            message: 'Find?',
+            // A failure without a message of its own: not an Error.
+            source: () => {
+              throw notAnError;
+            },
+          },
+          { signal },
+        ),
+      async ({ events, nextRender }) => {
+        events.type('x');
+        await nextRender();
       },
     ),
 
@@ -517,5 +630,59 @@ test.prop([catalogArb, fc.constantFrom(...optionalErrors)], { numRuns: 60 })(
 
     expect(localized).toContain(message);
     expect(localized).not.toBe(english);
+  },
+);
+
+// The expand, rawlist and search messages a locale may leave out, how to read
+// each off a catalog, and the script that shows it.
+const promptMessages = [
+  {
+    key: 'expand.emptyError',
+    read: (locale: Locale) => locale.expand?.emptyError,
+    script: 'expandEmpty',
+  },
+  {
+    key: 'expand.invalidChoice',
+    read: (locale: Locale) => locale.expand?.invalidChoice?.('q'),
+    script: 'expandInvalid',
+  },
+  {
+    key: 'rawlist.emptyError',
+    read: (locale: Locale) => locale.rawlist.emptyError,
+    script: 'rawlistEmpty',
+  },
+  {
+    key: 'rawlist.invalidChoice',
+    read: (locale: Locale) => locale.rawlist.invalidChoice?.('9'),
+    script: 'rawlistInvalid',
+  },
+  {
+    key: 'search.noResults',
+    read: (locale: Locale) => locale.search.noResults,
+    script: 'searchNoResults',
+  },
+  {
+    key: 'search.searchFailed',
+    read: (locale: Locale) => locale.search.searchFailed,
+    script: 'searchFailed',
+  },
+] as const;
+
+test.prop([catalogArb, fc.constantFrom(...promptMessages)], { numRuns: 40 })(
+  'a localized expand, rawlist or search shows its own messages, translated',
+  async (catalog, { key, read, script }) => {
+    const message = read(catalog.strings);
+    expect(message, `${catalog.name} has no ${key}`).toBeTypeOf('string');
+
+    // The typed key is styled on screen, so the check reads the visible text.
+    const localized = stripVTControlCharacters(
+      (await showScreenOf(createLocalizedPrompts(catalog.strings), script)).screen,
+    );
+    const english = stripVTControlCharacters(
+      (await showScreenOf(plainPrompts, script)).screen,
+    );
+
+    expect(localized).toContain(message);
+    expect(english).not.toContain(message);
   },
 );

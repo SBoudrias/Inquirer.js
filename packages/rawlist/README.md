@@ -200,7 +200,11 @@ type Theme = {
     description: (text: string) => string;
     disabled: (text: string) => string;
   };
-  i18n: { disabledError: string };
+  i18n: {
+    disabledError: string;
+    emptyError: string; // Enter on an empty line
+    invalidChoice: (value: string) => string; // receives the typed key, styled
+  };
   keybindings: readonly ('emacs' | 'vim')[];
 };
 ```

@@ -529,7 +529,7 @@ describe('rawlist prompt', () => {
         3) 3
         4) 4
         5) 5
-      > Please input a value"
+      > A key must be entered"
     `);
 
     abortController.abort();
@@ -565,7 +565,7 @@ describe('rawlist prompt', () => {
         3) 3
         4) 4
         5) 5
-      > "A" isn't an available option"
+      > No option has the key "A""
     `);
 
     abortController.abort();
@@ -592,7 +592,7 @@ describe('rawlist prompt', () => {
         3) 3
         4) 4
         5) 5
-      > "2x" isn't an available option"
+      > No option has the key "2x""
     `);
 
     abortController.abort();
@@ -610,7 +610,7 @@ describe('rawlist prompt', () => {
 
     events.type('9');
     events.keypress('enter');
-    expect(getScreen()).toContain(`"9" isn't an available option`);
+    expect(getScreen()).toContain('No option has the key "9"');
 
     events.keypress('down');
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -632,7 +632,7 @@ describe('rawlist prompt', () => {
 
     events.type('2x');
     events.keypress('enter');
-    expect(getScreen()).toContain('"2x" isn\'t an available option');
+    expect(getScreen()).toContain('No option has the key "2x"');
 
     // The rejected input stays on the line, so typing appends to it and
     // Backspace edits it instead of starting over.

@@ -27,9 +27,17 @@ export const locale: Locale = {
     helpSelect: 'seleccionar',
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
     validationError: 'Se debe seleccionar una opción válida',
+    noResults: 'No se encontraron resultados',
+    searchFailed: 'La búsqueda falló',
+  },
+  expand: {
+    emptyError: 'Se debe introducir una tecla',
+    invalidChoice: (key) => `Ninguna opción tiene la tecla "${key}"`,
   },
   rawlist: {
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
+    emptyError: 'Se debe introducir una tecla',
+    invalidChoice: (key) => `Ninguna opción tiene la tecla "${key}"`,
   },
   editor: {
     helpLaunch: 'abrir el editor',

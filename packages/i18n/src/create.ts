@@ -225,6 +225,8 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
         i18n: {
           disabledError: locale.search.disabledError,
           validationError: locale.search.validationError,
+          noResults: locale.search.noResults,
+          searchFailed: locale.search.searchFailed,
         },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
@@ -233,11 +235,25 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
     },
 
     expand<Value>(this: void, config: ExpandConfig<Value>, context?: Context) {
-      return expandPrompt(config, context);
+      const localeTheme = {
+        i18n: {
+          emptyError: locale.expand?.emptyError,
+          invalidChoice: locale.expand?.invalidChoice,
+        },
+      };
+      const theme = makeTheme(localeTheme, config.theme);
+
+      return expandPrompt({ ...config, theme }, context);
     },
 
     rawlist<Value>(this: void, config: RawlistConfig<Value>, context?: Context) {
-      const localeTheme = { i18n: { disabledError: locale.rawlist.disabledError } };
+      const localeTheme = {
+        i18n: {
+          disabledError: locale.rawlist.disabledError,
+          emptyError: locale.rawlist.emptyError,
+          invalidChoice: locale.rawlist.invalidChoice,
+        },
+      };
       const theme = makeTheme(localeTheme, config.theme);
 
       return rawlistPrompt({ ...config, theme }, context);

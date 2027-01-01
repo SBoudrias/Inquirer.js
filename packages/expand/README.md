@@ -202,8 +202,21 @@ type Theme = {
     defaultAnswer: (text: string) => string;
     highlight: (text: string) => string;
   };
+  i18n: {
+    emptyError: string;
+    invalidChoice: (value: string) => string;
+  };
 };
 ```
+
+### `theme.i18n`
+
+The messages the prompt shows, to reword or translate them:
+
+- `emptyError`: shown when Enter is pressed on an empty line and there's no default. Defaults to `A key must be entered`.
+- `invalidChoice`: shown when the entered key matches no choice. It receives the typed key (styled) and defaults to `` (value) => `No option has the key "${value}"` ``.
+
+[`@inquirer/i18n`](https://github.com/SBoudrias/Inquirer.js/tree/main/packages/i18n) sets them for every language it ships.
 
 # License
 
