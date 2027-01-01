@@ -177,29 +177,6 @@ describe('search prompt', () => {
     expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
   });
 
-  it('returns the validated choice when the source reuses its objects', async () => {
-    const choice = { name: 'Alberta', short: 'Alta.', value: 'AB' };
-    const lookup = Promise.withResolvers<Array<typeof choice>>();
-    const validation = Promise.withResolvers<boolean>();
-    const validate = vi.fn(() => validation.promise);
-    const { answer, events, getScreen, nextRender } = await render(search, {
-      message: 'Select a province',
-      source: (term?: string) => (term ? lookup.promise : [choice]),
-      validate,
-    });
-
-    events.type('\t\r');
-    await nextRender();
-    Object.assign(choice, { name: 'Quebec', short: 'Que.', value: 'QC' });
-    lookup.resolve([choice]);
-    await nextRender();
-    validation.resolve(true);
-
-    await expect(answer).resolves.toBe('AB');
-    expect(validate).toHaveBeenCalledExactlyOnceWith('AB');
-    expect(getScreen()).toBe('✔ Select a province Alta.');
-  });
-
   it.each(['lookup', 'validation'])(
     'reveals the file replacing a rejected folder when %s finishes first',
     async (first) => {

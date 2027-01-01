@@ -305,13 +305,9 @@ export default createPrompt(
       // Validate the choice, then complete the prompt with it, or reject it.
       // The term stays on readline's line; a rejected choice's name becomes
       // the new term.
-      const submitChoice = async (selected: NonNullable<typeof active>) => {
-        // `selected` reads the list's live data, which a batch settling during
-        // `validate()` can refresh with another choice: validate, answer and
-        // label the choice as it was when Enter submitted it.
-        const choice = selected.toData();
+      const submitChoice = async (choice: NonNullable<typeof active>) => {
         const { version } = source;
-        if (!selected.isSelectable()) {
+        if (!choice.isSelectable()) {
           dispatch({
             type: 'reject',
             error: { message: theme.i18n.disabledError, version },
