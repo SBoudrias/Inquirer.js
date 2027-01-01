@@ -147,12 +147,17 @@ export function matchKeypress(
 }
 
 /**
- * The label a help line prints for a spec: `'ctrl+t'`, `'↑'`, `'shift+tab'`,
- * `'A'`. The label is itself a spec that matches the same keypresses.
+ * The label for a spec or a keypress: `'ctrl+t'`, `'↑'`, `'shift+tab'`, `'A'`,
+ * `'?'`. The label is itself a spec that matches the same keypresses.
  */
 export function formatKey(
-  spec: { name: string; ctrl?: boolean; shift?: boolean } | string,
+  key: { name: string; sequence?: string; ctrl?: boolean; shift?: boolean } | string,
 ): string {
+  // A keypress readline gives no name (`?`, `é`) is its typed character.
+  const spec =
+    typeof key === 'object' && !key.name && key.sequence
+      ? { ...key, name: key.sequence }
+      : key;
   const { name, ctrl, shift } = normalizeSpec(spec);
   // readline reports `A` as `{ name: 'a', shift: true }`: shift prints as the
   // capital on a letter, and as `shift+` on a named key.

@@ -1,6 +1,7 @@
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
 import { HookError, ValidationError } from './errors.ts';
+import type { PromptTerminal } from './prompt-terminal.ts';
 
 // Capture the real queueMicrotask at module load time so it keeps working
 // when test frameworks mock timers (vi.useFakeTimers()) — a deferred paint
@@ -37,7 +38,9 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 }
 
 type HookStore = {
-  rl: InquirerReadline | undefined;
+  // The prompt's terminal. `undefined` once the prompt settled, so the store
+  // no longer retains it.
+  terminal: PromptTerminal | undefined;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -53,9 +56,9 @@ type HookStore = {
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
 
-function createStore(rl: InquirerReadline): HookStore {
+function createStore(terminal: PromptTerminal): HookStore {
   return {
-    rl,
+    terminal,
     hooks: [],
     hooksCleanup: new Map(),
     hooksEffect: [],
@@ -68,13 +71,13 @@ function createStore(rl: InquirerReadline): HookStore {
 
 // Run callback in with the hook engine setup.
 export function withHooks<T>(
-  rl: InquirerReadline,
+  terminal: PromptTerminal,
   cb: (cycle: (render: () => void) => void) => T,
 ): T {
-  const store = createStore(rl);
+  const store = createStore(terminal);
 
   function cycle(render: () => void) {
-    if (!store.rl) return;
+    if (!store.terminal) return;
     store.handleChange = () => {
       store.index = 0;
       render();
@@ -120,12 +123,14 @@ export function depsEqual(
   return true;
 }
 
-export function readline(): InquirerReadline {
-  const { rl } = getStore();
-  if (!rl) {
+// The prompt's terminal: its streams, and where `useKeypress` registers its
+// handler.
+export function terminal(): PromptTerminal {
+  const { terminal: current } = getStore();
+  if (!current) {
     throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
   }
-  return rl;
+  return current;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
@@ -246,13 +251,14 @@ export const effectScheduler = {
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
-    if (!store.rl) return;
+    if (!store.terminal) return;
 
     store.hooksEffect.push(() => {
-      if (!store.rl) return;
+      const rl = store.terminal?.rl;
+      if (!rl) return;
       store.hooksCleanup.get(pointer)?.();
 
-      const cleanFn = cb(store.rl);
+      const cleanFn = cb(rl);
       if (cleanFn != null && typeof cleanFn !== 'function') {
         throw new ValidationError(
           'useEffect return value must be a cleanup function or nothing.',
@@ -292,7 +298,7 @@ export const effectScheduler = {
     const store = getStore();
     if (store.settled) return;
     store.settled = true;
-    store.rl = undefined;
+    store.terminal = undefined;
     store.hooks.length = 0;
     store.handleChange = noop;
     this.clearAll();
