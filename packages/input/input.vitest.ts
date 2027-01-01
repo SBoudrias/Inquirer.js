@@ -125,6 +125,54 @@ describe('input prompt', () => {
     },
   );
 
+  it('clears the whole line on Escape, restorable with Ctrl+Y', async () => {
+    const { answer, events, getScreen } = await render(input, { message: 'Name' });
+
+    events.type('John Doe');
+    events.keypress('left');
+    events.keypress('left');
+    events.keypress('escape');
+    expect(getScreen()).toMatchInlineSnapshot(`"? Name"`);
+
+    events.keypress({ name: 'y', ctrl: true });
+    expect(getScreen()).toMatchInlineSnapshot(`"? Name John Doe"`);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('John Doe');
+  });
+
+  it('rejects when Escape reaches an empty terminal prompt', { timeout: 1000 }, async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = input(
+      { message: 'What is your name' },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    // A lone Escape byte, which readline emits once no sequence follows it.
+    stdin.write('\u001B');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+
+  it('ignores Escape while a TTY answer is still validating', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<boolean>();
+    const answer = input(
+      { message: 'What is your name', validate: () => validation },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('John\r');
+    stdin.emit('keypress', null, { name: 'escape' });
+    await setImmediate();
+
+    resolveValidation(true);
+    await expect(answer).resolves.toBe('John');
+  });
+
   it('renders consecutive prompts on the same output stream', async () => {
     const stdout = new PassThrough();
     let screen = '';

@@ -15,7 +15,6 @@ const noopKeys = [
   'pageup',
   'pagedown',
   'delete',
-  'escape',
 ] as const;
 
 const choicesOf = (count: number): Choice[] =>

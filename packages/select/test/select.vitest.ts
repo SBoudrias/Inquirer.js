@@ -1,6 +1,8 @@
+import { PassThrough } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, expectTypeOf, vi, afterEach } from 'vitest';
 import { render } from '@inquirer/testing';
-import { ValidationError } from '@inquirer/core';
+import { ExitPromptError, ValidationError } from '@inquirer/core';
 import select, { Separator } from '../src/index.ts';
 
 const numberedChoices = [
@@ -77,6 +79,21 @@ describe('select prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot('"✔ Select a number 3"');
 
     await expect(answer).resolves.toEqual(3);
+  });
+
+  it('rejects when Escape reaches a terminal prompt', { timeout: 1000 }, async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = select(
+      { message: 'Select a number', choices: numberedChoices },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('\u001B[B'); // Down: navigating leaves the line empty.
+    // A lone Escape byte, which readline emits once no sequence follows it.
+    stdin.write('\u001B');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
   });
 
   it('allow selecting the first option', async () => {
@@ -1097,7 +1114,7 @@ describe('select prompt', () => {
     await expect(second.answer).resolves.toEqual('accented');
   });
 
-  it.each(['left', 'right', 'home', 'end', 'pageup', 'pagedown', 'delete', 'escape'])(
+  it.each(['left', 'right', 'home', 'end', 'pageup', 'pagedown', 'delete'])(
     'keeps the cursor in place when pressing %s',
     async (key) => {
       const { answer, events, getScreen } = await render(select, {

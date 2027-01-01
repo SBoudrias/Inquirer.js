@@ -221,6 +221,7 @@ The prompt responds to these keys:
 | `⏎`        | select the active choice                              |
 | `tab`      | replace the search term with the active choice's name |
 | typed text | update the search term                                |
+| `esc`      | clear the search term; exit when it is already empty  |
 
 ## Theming
 
