@@ -41,7 +41,7 @@ function alwaysReachesReadline(key: ReadlineKey): boolean {
 /**
  * The prompt's terminal: its readline, with core handling its keys, and the
  * screen it paints. Readline edits its line from a `keypress` listener it adds
- * to the input when it is created; once attached, the terminal detaches that
+ * to the input when it is created; once it takes the keys, the terminal detaches that
  * listener and runs, per key: the prompt's `useKeypress` handlers, then
  * readline's listener (unless a handler prevented the key).
  *
@@ -125,17 +125,17 @@ export class PromptTerminal {
   }
 
   /**
-   * Take the keys over from readline, and keep the screen in step with them;
-   * the disposer stops both. `batch` merges the state updates of a key's
-   * handlers into one render; `onError` gets an error a paint throws.
+   * Take the keys over from readline, and keep the screen in step with them,
+   * until `close()`. `batch` merges the state updates of a key's handlers into
+   * one render; `onError` gets an error a paint throws.
    */
-  attach({
+  takeKeys({
     batch,
     onError,
   }: {
     batch: (fn: () => void) => void;
     onError: (error: unknown) => void;
-  }): () => void {
+  }): void {
     this.#batch = batch;
     const { input } = this.rl;
     for (const listener of this.#readlineListeners) {
@@ -167,7 +167,7 @@ export class PromptTerminal {
         onError(error);
       }
     });
-    return () => {
+    this.#releaseKeys = () => {
       detachKeys();
       stopHold();
       stopRelease();
@@ -180,13 +180,18 @@ export class PromptTerminal {
     return () => this.#handlers.delete(handler);
   }
 
-  /** Leave the prompt's last frame on screen (or erase it), and close readline. */
+  /**
+   * Give the input back (no more key or paste listeners), leave the prompt's
+   * last frame on screen (or erase it), and close readline.
+   */
   close({ clearContent }: { clearContent: boolean }): void {
+    this.#releaseKeys();
     this.#screen.done({ clearContent });
     this.rl.close();
   }
 
   #batch: (fn: () => void) => void = (fn) => fn();
+  #releaseKeys: () => void = () => {};
   #detached = false;
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {

@@ -217,7 +217,7 @@ export function createPrompt<Value, Config>(
       // readline alone, or the check would write a cursor move before the
       // first paint. Each key renders once, after all its handlers and
       // readline's edit.
-      cleanups.add(terminal.attach({ batch: batchUpdates, onError: rejectPrompt }));
+      terminal.takeKeys({ batch: batchUpdates, onError: rejectPrompt });
     };
 
     // Proper Readable streams (like process.stdin) may have OS-level buffered
