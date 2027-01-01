@@ -21,6 +21,8 @@ type InputTheme = {
     requiredError: string;
     /** Shown when `validate` returns `false` instead of a message. */
     validationError: string;
+    /** Shown when the answer does not match `pattern` and no `patternError` is set. */
+    patternError: string;
   };
 };
 
@@ -29,6 +31,7 @@ const inputTheme: InputTheme = {
   i18n: {
     requiredError: 'A value must be provided',
     validationError: 'A valid value must be provided',
+    patternError: 'The value does not match the expected pattern',
   },
 };
 
@@ -41,6 +44,7 @@ type InputConfig = {
   validate?: (value: string) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<InputTheme>>;
   pattern?: RegExp;
+  /** @deprecated Use `theme.i18n.patternError` instead. */
   patternError?: string;
 };
 
@@ -60,7 +64,8 @@ export default createPrompt<string, InputConfig>((config, done) => {
   const prefix = usePrefix({ status, theme });
 
   async function validate(value: string): Promise<true | string> {
-    const { required, pattern, patternError = 'Invalid input' } = config;
+    // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy patternError option
+    const { required, pattern, patternError = theme.i18n.patternError } = config;
     if (required && !value) {
       return theme.i18n.requiredError;
     }

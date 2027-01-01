@@ -190,6 +190,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translateSelectLabel(locale.select, label),
           ),
         },
+        i18n: { disabledError: locale.select.disabledError },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 
@@ -224,6 +225,8 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
         i18n: {
           disabledError: locale.search.disabledError,
           validationError: locale.search.validationError,
+          noResults: locale.search.noResults,
+          searchFailed: locale.search.searchFailed,
         },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
@@ -232,11 +235,25 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
     },
 
     expand<Value>(this: void, config: ExpandConfig<Value>, context?: Context) {
-      return expandPrompt(config, context);
+      const localeTheme = {
+        i18n: {
+          emptyError: locale.expand?.emptyError,
+          invalidChoice: locale.expand?.invalidChoice,
+        },
+      };
+      const theme = makeTheme(localeTheme, config.theme);
+
+      return expandPrompt({ ...config, theme }, context);
     },
 
     rawlist<Value>(this: void, config: RawlistConfig<Value>, context?: Context) {
-      const localeTheme = { i18n: { disabledError: locale.rawlist.disabledError } };
+      const localeTheme = {
+        i18n: {
+          disabledError: locale.rawlist.disabledError,
+          emptyError: locale.rawlist.emptyError,
+          invalidChoice: locale.rawlist.invalidChoice,
+        },
+      };
       const theme = makeTheme(localeTheme, config.theme);
 
       return rawlistPrompt({ ...config, theme }, context);
@@ -261,6 +278,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
         i18n: {
           requiredError: locale.input?.requiredError,
           validationError: locale.input?.validationError,
+          patternError: locale.input?.patternError,
         },
       };
       const theme = makeTheme(localeTheme, config.theme);
@@ -273,7 +291,15 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
       config: NumberConfig<Required>,
       context?: Context,
     ) {
-      const localeTheme = { i18n: { validationError: locale.number?.validationError } };
+      const localeTheme = {
+        i18n: {
+          validationError: locale.number?.validationError,
+          minError: locale.number?.minError,
+          maxError: locale.number?.maxError,
+          rangeError: locale.number?.rangeError,
+          stepError: locale.number?.stepError,
+        },
+      };
       const theme = makeTheme(localeTheme, config.theme);
 
       return numberPrompt({ ...config, theme }, context);

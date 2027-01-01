@@ -22,7 +22,11 @@ type RawlistTheme = {
     disabled: (text: string) => string;
     description: (text: string) => string;
   };
-  i18n: { disabledError: string };
+  i18n: {
+    disabledError: string;
+    emptyError: string;
+    invalidChoice: (value: string) => string;
+  };
 };
 
 const rawlistTheme: RawlistTheme = {
@@ -30,7 +34,11 @@ const rawlistTheme: RawlistTheme = {
     disabled: (text: string) => styleText('dim', text),
     description: (text: string) => styleText('cyan', text),
   },
-  i18n: { disabledError: 'This option is disabled and cannot be selected.' },
+  i18n: {
+    disabledError: 'This option is disabled and cannot be selected.',
+    emptyError: 'A key must be entered',
+    invalidChoice: (value: string) => `No option has the key "${value}"`,
+  },
 };
 
 type Choice<Value> = {
@@ -228,9 +236,9 @@ export default createPrompt(
             done(selectedChoice.value);
           }
         } else if (value === '') {
-          setError('Please input a value');
+          setError(theme.i18n.emptyError);
         } else {
-          setError(`"${styleText('red', value)}" isn't an available option`);
+          setError(theme.i18n.invalidChoice(styleText('red', value)));
         }
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
         // The prompt owns navigation: readline neither recalls history nor

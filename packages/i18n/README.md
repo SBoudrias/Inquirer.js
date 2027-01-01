@@ -112,7 +112,11 @@ const deLocale: Locale = {
     noLabel: 'Nein',
     invalidAnswer: (yes, no) => `Die Antwort muss "${yes}" oder "${no}" sein`,
   },
-  select: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
+  select: {
+    helpNavigate: 'Navigieren',
+    helpSelect: 'Auswählen',
+    disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+  },
   checkbox: {
     helpNavigate: 'Navigieren',
     helpSelect: 'Auswählen',
@@ -122,9 +126,20 @@ const deLocale: Locale = {
     disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
     requiredError: 'Mindestens eine Option muss ausgewählt werden',
   },
-  search: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
+  search: {
+    helpNavigate: 'Navigieren',
+    helpSelect: 'Auswählen',
+    noResults: 'Keine Ergebnisse gefunden',
+    searchFailed: 'Die Suche ist fehlgeschlagen',
+  },
+  expand: {
+    emptyError: 'Eine Taste muss eingegeben werden',
+    invalidChoice: (key) => `Keine Option hat die Taste "${key}"`,
+  },
   rawlist: {
     disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+    emptyError: 'Eine Taste muss eingegeben werden',
+    invalidChoice: (key) => `Keine Option hat die Taste "${key}"`,
   },
   editor: {
     helpLaunch: 'Editor öffnen',
@@ -138,8 +153,16 @@ const deLocale: Locale = {
   input: {
     requiredError: 'Ein Wert muss angegeben werden',
     validationError: 'Ein gültiger Wert muss angegeben werden',
+    patternError: 'Der Wert entspricht nicht dem erwarteten Muster',
   },
-  number: { validationError: 'Eine gültige Zahl muss angegeben werden' },
+  number: {
+    validationError: 'Eine gültige Zahl muss angegeben werden',
+    minError: (min) => `Der Wert muss mindestens ${min} sein`,
+    maxError: (max) => `Der Wert darf höchstens ${max} sein`,
+    rangeError: (min, max) => `Der Wert muss zwischen ${min} und ${max} liegen`,
+    stepError: (step, min) =>
+      `Der Wert muss ein Vielfaches von ${step}${min == null ? '' : ` ab ${min}`} sein`,
+  },
 };
 
 // Option A — use directly

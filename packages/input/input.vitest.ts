@@ -951,7 +951,7 @@ describe('input prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Enter a number 123a
-      > Invalid input"
+      > The value does not match the expected pattern"
     `);
 
     events.keypress('backspace');

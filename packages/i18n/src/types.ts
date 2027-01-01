@@ -18,6 +18,11 @@ export interface SelectStrings {
   helpNavigate: string;
   /** Help text for selection key */
   helpSelect: string;
+  /**
+   * Message shown when submitting a disabled choice. Optional: a locale that
+   * omits it keeps the English default.
+   */
+  disabledError?: string;
 }
 
 /**
@@ -69,6 +74,16 @@ export interface SearchStrings {
    * message. Optional: a locale that omits it keeps the English default.
    */
   validationError?: string;
+  /**
+   * Message shown in place of the choices when the source returns none.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  noResults?: string;
+  /**
+   * Message shown when the source fails without an error message of its own.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  searchFailed?: string;
 }
 
 /**
@@ -77,6 +92,28 @@ export interface SearchStrings {
 export interface RawlistStrings {
   /** Message shown when trying to submit a disabled choice */
   disabledError: string;
+  /**
+   * Message shown when submitting an empty line. Optional: a locale that
+   * omits it keeps the English default.
+   */
+  emptyError?: string;
+  /**
+   * Message shown when the submitted key matches no choice (receives the
+   * typed key, styled). Optional: a locale that omits it keeps the English
+   * default.
+   */
+  invalidChoice?: (value: string) => string;
+}
+
+/**
+ * Localized strings for the expand prompt. Every key is optional: a locale
+ * that omits one keeps the English default.
+ */
+export interface ExpandStrings {
+  /** Message shown when submitting an empty line with no default */
+  emptyError?: string;
+  /** Message shown when the submitted key matches no choice (receives the typed key, styled) */
+  invalidChoice?: (value: string) => string;
 }
 
 /**
@@ -113,6 +150,8 @@ export type InputStrings = {
   requiredError?: string;
   /** Message shown when `validate` rejects the value without a message */
   validationError?: string;
+  /** Message shown when the answer does not match `pattern` and no `patternError` is set */
+  patternError?: string;
 };
 
 /**
@@ -125,6 +164,14 @@ export type NumberStrings = {
    * without a message
    */
   validationError?: string;
+  /** Message shown when the answer is below `min` and no `max` is set */
+  minError?: (min: number) => string;
+  /** Message shown when the answer is above `max` and no `min` is set */
+  maxError?: (max: number) => string;
+  /** Message shown when the answer is outside `min`..`max`, both set */
+  rangeError?: (min: number, max: number) => string;
+  /** Message shown when the answer is off `step`; receives `min` only when it is set */
+  stepError?: (step: number, min?: number) => string;
 };
 
 /**
@@ -135,6 +182,8 @@ export interface Locale {
   select: SelectStrings;
   checkbox: CheckboxStrings;
   search: SearchStrings;
+  /** Optional: a locale that omits it keeps the English expand prompt */
+  expand?: ExpandStrings;
   rawlist: RawlistStrings;
   editor: EditorStrings;
   password: PasswordStrings;

@@ -32,6 +32,8 @@ type SearchTheme = {
     disabledError: string;
     /** Shown when `validate` returns `false` instead of a message. */
     validationError: string;
+    noResults: string;
+    searchFailed: string;
   };
 };
 
@@ -45,6 +47,8 @@ const searchTheme: SearchTheme = {
   i18n: {
     disabledError: 'This option is disabled and cannot be selected.',
     validationError: 'A valid choice must be selected',
+    noResults: 'No results found',
+    searchFailed: 'Search failed',
   },
 };
 
@@ -205,11 +209,11 @@ function errorMessage(
     return theme.style.error(
       source.error instanceof Error && source.error.message
         ? source.error.message
-        : 'Search failed',
+        : theme.i18n.searchFailed,
     );
   }
   if (isEmptyResult) {
-    return theme.style.error('No results found');
+    return theme.style.error(theme.i18n.noResults);
   }
   return undefined;
 }

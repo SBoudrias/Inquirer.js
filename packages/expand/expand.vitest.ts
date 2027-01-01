@@ -289,7 +289,7 @@ describe('expand prompt', () => {
         a) Overwrite this one and all next
         d) Show diff
         x) Abort
-      > Please input a value"
+      > A key must be entered"
     `);
 
     abortController.abort();
@@ -353,7 +353,7 @@ describe('expand prompt', () => {
     events.keypress('enter');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Overwrite this file? (yadxH) 4
-      > "4" isn't an available option"
+      > No option has the key "4""
     `);
 
     abortController.abort();
@@ -368,7 +368,7 @@ describe('expand prompt', () => {
 
     events.type('yq');
     events.keypress('enter');
-    expect(getScreen()).toContain('"yq" isn\'t an available option');
+    expect(getScreen()).toContain('No option has the key "yq"');
 
     // The rejected input stays on the line, so typing appends to it and
     // Backspace edits it instead of starting over.

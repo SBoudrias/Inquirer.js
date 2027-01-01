@@ -10,6 +10,7 @@ export const locale: Locale = {
   select: {
     helpNavigate: 'navegar',
     helpSelect: 'seleccionar',
+    disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
   },
   checkbox: {
     helpNavigate: 'navegar',
@@ -26,9 +27,17 @@ export const locale: Locale = {
     helpSelect: 'seleccionar',
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
     validationError: 'Se debe seleccionar una opción válida',
+    noResults: 'No se encontraron resultados',
+    searchFailed: 'La búsqueda falló',
+  },
+  expand: {
+    emptyError: 'Se debe introducir una tecla',
+    invalidChoice: (key) => `Ninguna opción tiene la tecla "${key}"`,
   },
   rawlist: {
     disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
+    emptyError: 'Se debe introducir una tecla',
+    invalidChoice: (key) => `Ninguna opción tiene la tecla "${key}"`,
   },
   editor: {
     helpLaunch: 'abrir el editor',
@@ -42,9 +51,15 @@ export const locale: Locale = {
   input: {
     requiredError: 'Se debe proporcionar un valor',
     validationError: 'Se debe proporcionar un valor válido',
+    patternError: 'El valor no coincide con el patrón esperado',
   },
   number: {
     validationError: 'Se debe proporcionar un número válido',
+    minError: (min) => `El valor debe ser como mínimo ${min}`,
+    maxError: (max) => `El valor debe ser como máximo ${max}`,
+    rangeError: (min, max) => `El valor debe estar entre ${min} y ${max}`,
+    stepError: (step, min) =>
+      `El valor debe ser un múltiplo de ${step}${min == null ? '' : ` a partir de ${min}`}`,
   },
 };
 
