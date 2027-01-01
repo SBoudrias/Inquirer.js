@@ -28,15 +28,17 @@ type SearchTheme = {
     searchTerm: (text: string) => string;
     description: (text: string) => string;
   };
+  i18n: { disabledError: string };
 };
 
 const searchTheme: SearchTheme = {
   icon: { cursor: figures.pointer },
   style: {
-    disabled: (text: string) => styleText('dim', `- ${text}`),
+    disabled: (text: string) => styleText('dim', text),
     searchTerm: (text: string) => styleText('cyan', text),
     description: (text: string) => styleText('cyan', text),
   },
+  i18n: { disabledError: 'This option is disabled and cannot be selected.' },
 };
 
 type SearchConfig<Value = string> = {
@@ -102,9 +104,9 @@ function searchReducer(state: SearchState, action: SearchAction): SearchState {
         ? { status: 'done', term: state.term, answer: action.answer }
         : state;
     case 'reject':
-      return state.status === 'validating'
-        ? { status: 'idle', term: state.term, error: action.error }
-        : state;
+      // From validating: `validate()` refused the choice. From idle: Enter
+      // on a disabled choice, refused before any validation.
+      return { status: 'idle', term: state.term, error: action.error };
     default:
       return state;
   }
@@ -165,7 +167,8 @@ function tabCompletion(
 }
 
 // The choice an up or down key moves the cursor to, or `undefined` when the
-// cursor stays: no active choice, or the list cannot move past it.
+// cursor stays: no active choice, or the list cannot move past it. The cursor
+// lands on disabled choices too; Enter on one shows the disabled error.
 function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
   active: Item | undefined,
   key: KeypressEvent,
@@ -275,7 +278,8 @@ export default createPrompt(
         if (item.disabled) {
           const disabledLabel =
             typeof item.disabled === 'string' ? item.disabled : '(disabled)';
-          return theme.style.disabled(`${item.name} ${disabledLabel}`);
+          const disabledCursor = isActive ? theme.icon.cursor : '-';
+          return theme.style.disabled(`${disabledCursor} ${item.name} ${disabledLabel}`);
         }
 
         return isActive
@@ -295,6 +299,12 @@ export default createPrompt(
       // back on readline's line: the rejected term with its error, or the
       // choice's name as a new term.
       const submitChoice = async (choice: NonNullable<typeof active>) => {
+        if (!choice.isSelectable()) {
+          // The line event cleared readline's line: the term goes back.
+          restoreLine(rl, searchTerm);
+          dispatch({ type: 'reject', error: theme.i18n.disabledError });
+          return;
+        }
         dispatch({ type: 'submit' });
         const isValid = await validate(choice.value);
 

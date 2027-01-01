@@ -409,7 +409,7 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([11, 12]);
   });
 
-  it('skips disabled options by arrow keys', async () => {
+  it('lands on disabled options by arrow keys and refuses to toggle them', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a topping',
       choices: [
@@ -428,7 +428,18 @@ describe('checkbox prompt', () => {
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Down skips disabled Pineapple and lands directly on Pepperoni
+    events.keypress('down');
+    events.keypress('space');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+       ◯ Ham
+      ❯- Pineapple (disabled)
+       ◯ Pepperoni
+
+      > This option is disabled and cannot be toggled.
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+
     events.keypress('down');
     events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`

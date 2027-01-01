@@ -178,7 +178,7 @@ export const projectTemplate = createPrompt<string, Config>((config, done) => {
 `useListPrompt({ choices, pageSize?, loop?, initialActive?, extend?, renderItem })` returns `{ choices, active, page }`:
 
 - `choices`: the non-separator choices, as read-only handles.
-- `active`: the focused choice, or `undefined` when none is selectable. `next()` and `prev()` skip separators and disabled choices (stopping at either end with `loop: false`), `setActive()` focuses a choice, `update(patch)` changes it in place, and `toData()` copies it into plain data for a caller's callback (`validate`).
+- `active`: the focused choice, or `undefined` when none is selectable. `next()` and `prev()` skip separators but stop on disabled choices (stopping at either end with `loop: false`), so the prompt must check `isSelectable()` before it accepts the active choice, `setActive()` focuses a choice, `update(patch)` changes it in place, and `toData()` copies it into plain data for a caller's callback (`validate`).
 - `page`: the visible slice, `pageSize` lines tall.
 
 A choice is a value, a `{ value, name?, short?, description?, disabled? }` object, or a `Separator`. `extend(choice, raw, index)` adds fields to each choice, such as a checkbox's `checked`, toggled with `choice.update({ checked: !choice.checked })`. `renderItem({ item, index, choiceIndex, isActive })` runs inside the hook, so state and theme values it reads are declared before the call; `choiceIndex` counts choices only, and is `-1` on a separator. A new `choices` array re-normalizes the list and runs `initialActive` again (the first selectable choice by default); a list that changes only on new data keeps one array, wrapped in `useMemo` when it is built in the render.
