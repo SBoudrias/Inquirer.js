@@ -23,6 +23,7 @@ export const locale: Locale = {
   search: {
     helpNavigate: '导航',
     helpSelect: '选择',
+    disabledError: '该选项已被禁用，无法选择。',
   },
   rawlist: {
     disabledError: '该选项已被禁用，无法选择。',

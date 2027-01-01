@@ -867,38 +867,68 @@ describe('search prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Select a country United States"`);
   });
 
+  it('lands on disabled results by arrow keys and refuses to select them', async () => {
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a country',
+      source: () => [
+        { value: 'Canada' },
+        { value: 'France', disabled: true },
+        { value: 'Spain' },
+      ],
+    });
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a country
+        Canada
+      ❯ France (disabled)
+        Spain
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a country
+      > This option is disabled and cannot be selected.
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    // Moving on dismisses the error and the prompt answers normally.
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a country
+        Canada
+      - France (disabled)
+      ❯ Spain
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('Spain');
+  });
+
   it.each([true, false])(
-    'steps over disabled results by arrow keys (loop=%s)',
+    'stops at a disabled result at the end of the list (loop=%s)',
     async (loop) => {
       const { answer, events, getScreen } = await render(search, {
         message: 'Select a country',
         loop,
-        source: () => [
-          { value: 'Canada' },
-          { value: 'France', disabled: true },
-          { value: 'Spain' },
-          { value: 'Germany', disabled: true },
-        ],
+        source: () => [{ value: 'Canada' }, { value: 'France', disabled: true }],
       });
 
       events.keypress('down');
-      expect(getScreen()).toMatchInlineSnapshot(`
-        "? Select a country
-          Canada
-        - France (disabled)
-        ❯ Spain
-        - Germany (disabled)
+      expect(getScreen()).toContain('❯ France (disabled)');
 
-        ↑↓ navigate • ⏎ select"
-      `);
-
-      // Past Spain only a disabled result is left: with loop the cursor
-      // wraps to Canada, without it the cursor stays on Spain.
+      // Past the last result the cursor wraps with loop and stays without it.
       events.keypress('down');
-      expect(getScreen()).toContain(loop ? '❯ Canada' : '❯ Spain');
+      expect(getScreen()).toContain(loop ? '❯ Canada' : '❯ France (disabled)');
 
+      if (!loop) events.keypress('up');
       events.keypress('enter');
-      await expect(answer).resolves.toEqual(loop ? 'Canada' : 'Spain');
+      await expect(answer).resolves.toEqual('Canada');
     },
   );
 
