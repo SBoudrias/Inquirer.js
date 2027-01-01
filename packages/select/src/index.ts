@@ -6,7 +6,6 @@ import {
   usePrefix,
   useRef,
   useEffect,
-  isBackspaceKey,
   isEnterKey,
   isUpKey,
   isDownKey,
@@ -208,14 +207,15 @@ export default createPrompt(
         } else {
           active.next().setActive();
         }
-      } else if (isBackspaceKey(key)) {
-        typed.current = '';
       } else if (character !== undefined) {
         typeAhead(key, character);
+      } else {
+        // A key that types nothing (backspace, left/right, escape) ends the
+        // type-ahead: the next character starts a new search.
+        typed.current = '';
       }
 
-      // A pause ends the type-ahead. A key that types nothing (left/right,
-      // escape) leaves it as is and restarts the delay, as any key does.
+      // A pause ends the type-ahead too.
       if (typed.current !== '') {
         searchTimeoutRef.current = setTimeout(() => {
           typed.current = '';

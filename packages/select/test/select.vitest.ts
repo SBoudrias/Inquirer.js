@@ -173,22 +173,6 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual(12);
   });
 
-  it('keeps the typed digits in order when an arrow key comes between them', async () => {
-    const { answer, events } = await render(select, {
-      message: 'Select a number',
-      choices: numberedChoices,
-    });
-
-    // The typed number is hidden and has no cursor: left must not move one
-    // and turn "12" into "21".
-    events.type('1');
-    events.keypress('left');
-    events.type('2');
-    events.keypress('enter');
-
-    await expect(answer).resolves.toEqual(12);
-  });
-
   it('select an option with a mix of letters and digits by index (7th option)', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select an option',
