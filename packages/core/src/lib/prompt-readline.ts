@@ -1,7 +1,7 @@
 import * as readline from 'node:readline';
 import type { InquirerReadline } from '@inquirer/type';
 import type { KeypressEvent } from './key.ts';
-import { formatKey } from './key.ts';
+import { formatKey, matchKeypress } from './key.ts';
 import { ValidationError } from './errors.ts';
 import ScreenManager from './screen-manager.ts';
 
@@ -30,21 +30,11 @@ export type Keypress = {
 // the line, so they leave the key's edit pending.
 const lineFree: ReadonlySet<PropertyKey> = new Set(['input', 'output']);
 
-function isCtrl(key: ReadlineKey, name: string): boolean {
-  return key.ctrl && !key.shift && key.name === name;
-}
-
 // The interrupt and suspend keys always reach readline: ctrl+c (SIGINT) and
 // ctrl+z (SIGTSTP). Ctrl+D is an ordinary key: readline ends the input with it
 // on an empty line, unless the prompt prevents it (while it validates).
 function alwaysReachesReadline(key: ReadlineKey): boolean {
-  return isCtrl(key, 'c') || isCtrl(key, 'z');
-}
-
-// The key as a shortcut spells it (`ctrl+t`), or its characters when readline
-// gave it no name (`!`).
-function printKey(key: ReadlineKey): string {
-  return key.name ? formatKey(key) : (key.sequence ?? '');
+  return matchKeypress(key, 'ctrl+c') || matchKeypress(key, 'ctrl+z');
 }
 
 /**
@@ -234,7 +224,9 @@ export class PromptReadline {
       if (uncancelable || state === 'prevented') return;
       if (state === 'applied') {
         throw new ValidationError(
-          `[@inquirer/core] preventDefault() was called after readline applied the key "${printKey(key)}": call it before the handler uses rl or awaits.`,
+          // formatKey needs a named key: `?` or `é` come with no name, as
+          // the typed character in `sequence`.
+          `[@inquirer/core] preventDefault() was called after readline applied the key "${key.name ? formatKey(key) : key.sequence}": call it before the handler uses rl or awaits.`,
         );
       }
       state = 'prevented';
