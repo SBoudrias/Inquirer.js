@@ -12,8 +12,8 @@ import rawlist from './src/index.ts';
 // The keys the listed choices advertise. Letters only, so a typed digit can
 // never be read as an index into the list.
 const KEYS = ['a', 'b', 'c'];
-const EMPTY_ERROR = 'Please input a value';
-const UNKNOWN_ERROR = "isn't an available option";
+const EMPTY_ERROR = 'A key must be entered';
+const UNKNOWN_ERROR = 'No option has the key';
 
 // The keys of the pattern: type, submit, remove a character, pick with the
 // arrows.

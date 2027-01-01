@@ -122,9 +122,20 @@ const deLocale: Locale = {
     disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
     requiredError: 'Mindestens eine Option muss ausgewählt werden',
   },
-  search: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
+  search: {
+    helpNavigate: 'Navigieren',
+    helpSelect: 'Auswählen',
+    noResults: 'Keine Ergebnisse gefunden',
+    searchFailed: 'Die Suche ist fehlgeschlagen',
+  },
+  expand: {
+    emptyError: 'Eine Taste muss eingegeben werden',
+    invalidChoice: (key) => `Keine Option hat die Taste "${key}"`,
+  },
   rawlist: {
     disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+    emptyError: 'Eine Taste muss eingegeben werden',
+    invalidChoice: (key) => `Keine Option hat die Taste "${key}"`,
   },
   editor: {
     helpLaunch: 'Editor öffnen',

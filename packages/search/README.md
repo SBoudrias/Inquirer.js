@@ -247,7 +247,12 @@ type Theme = {
   icon: {
     cursor: string;
   };
-  i18n: { disabledError: string; validationError: string };
+  i18n: {
+    disabledError: string;
+    validationError: string;
+    noResults: string; // the source returned no choice for the term
+    searchFailed: string; // the source failed without an error message
+  };
 };
 ```
 

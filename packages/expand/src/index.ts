@@ -60,6 +60,20 @@ type NormalizedChoice<Value> = {
   key: Key;
 };
 
+type ExpandTheme = {
+  i18n: {
+    emptyError: string;
+    invalidChoice: (value: string) => string;
+  };
+};
+
+const expandTheme: ExpandTheme = {
+  i18n: {
+    emptyError: 'A key must be entered',
+    invalidChoice: (value: string) => `No option has the key "${value}"`,
+  },
+};
+
 type ExpandConfig<Value = string> = {
   message: string;
   choices: readonly (
@@ -69,7 +83,7 @@ type ExpandConfig<Value = string> = {
   )[];
   default?: Key | 'h';
   expanded?: boolean;
-  theme?: PartialDeep<Theme>;
+  theme?: PartialDeep<Theme<ExpandTheme>>;
 };
 
 function normalizeChoices<Value>(
@@ -95,11 +109,9 @@ function normalizeChoices<Value>(
   });
 }
 
-const helpChoice = {
-  key: 'h',
-  name: 'Help, list all options',
-  value: undefined,
-};
+// The `h` key of the collapsed line. Only its key is ever shown: the expanded
+// list leaves it out, since it is already open.
+const helpChoice = { key: 'h' };
 
 const expand = createPrompt(
   <const Value>(config: ExpandConfig<Value>, done: (value: Value) => void) => {
@@ -111,7 +123,10 @@ const expand = createPrompt(
     const [value, setValue] = useState<string>('');
     const [expanded, setExpanded] = useState<boolean>(config.expanded ?? false);
     const [errorMsg, setError] = useState<string>();
-    const theme = useMemo(() => makeTheme(config.theme), [config.theme]);
+    const theme = useMemo(
+      () => makeTheme<ExpandTheme>(expandTheme, config.theme),
+      [config.theme],
+    );
     const prefix = usePrefix({ theme, status });
 
     useKeypress((event, rl) => {
@@ -139,10 +154,12 @@ const expand = createPrompt(
             // Set the value as we might've selected the default one.
             setValue(answer);
             done(selectedChoice.value);
-          } else if (value === '') {
-            setError('Please input a value');
           } else {
-            setError(`"${styleText('red', value)}" isn't an available option`);
+            setError(
+              value === ''
+                ? theme.i18n.emptyError
+                : theme.i18n.invalidChoice(styleText('red', value)),
+            );
           }
         }
       } else {
@@ -168,11 +185,9 @@ const expand = createPrompt(
       });
     }
 
-    const allChoices = expanded ? choices : [...choices, helpChoice];
-
     // Collapsed display style
     let longChoices = '';
-    let shortChoices = allChoices
+    let shortChoices = [...choices, helpChoice]
       .map((choice) => {
         if (Separator.isSeparator(choice)) return '';
 
@@ -191,7 +206,7 @@ const expand = createPrompt(
     // Expanded display style
     if (expanded) {
       shortChoices = '';
-      longChoices = allChoices
+      longChoices = choices
         .map((choice) => {
           if (Separator.isSeparator(choice)) {
             return ` ${choice.separator}`;

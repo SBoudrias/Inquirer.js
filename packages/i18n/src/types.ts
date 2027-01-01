@@ -69,6 +69,16 @@ export interface SearchStrings {
    * message. Optional: a locale that omits it keeps the English default.
    */
   validationError?: string;
+  /**
+   * Message shown in place of the choices when the source returns none.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  noResults?: string;
+  /**
+   * Message shown when the source fails without an error message of its own.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  searchFailed?: string;
 }
 
 /**
@@ -77,6 +87,28 @@ export interface SearchStrings {
 export interface RawlistStrings {
   /** Message shown when trying to submit a disabled choice */
   disabledError: string;
+  /**
+   * Message shown when submitting an empty line. Optional: a locale that
+   * omits it keeps the English default.
+   */
+  emptyError?: string;
+  /**
+   * Message shown when the submitted key matches no choice (receives the
+   * typed key, styled). Optional: a locale that omits it keeps the English
+   * default.
+   */
+  invalidChoice?: (value: string) => string;
+}
+
+/**
+ * Localized strings for the expand prompt. Every key is optional: a locale
+ * that omits one keeps the English default.
+ */
+export interface ExpandStrings {
+  /** Message shown when submitting an empty line with no default */
+  emptyError?: string;
+  /** Message shown when the submitted key matches no choice (receives the typed key, styled) */
+  invalidChoice?: (value: string) => string;
 }
 
 /**
@@ -135,6 +167,8 @@ export interface Locale {
   select: SelectStrings;
   checkbox: CheckboxStrings;
   search: SearchStrings;
+  /** Optional: a locale that omits it keeps the English expand prompt */
+  expand?: ExpandStrings;
   rawlist: RawlistStrings;
   editor: EditorStrings;
   password: PasswordStrings;
