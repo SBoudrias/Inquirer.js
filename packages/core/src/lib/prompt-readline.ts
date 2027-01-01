@@ -224,9 +224,7 @@ export class PromptReadline {
       if (uncancelable || state === 'prevented') return;
       if (state === 'applied') {
         throw new ValidationError(
-          // formatKey needs a named key: `?` or `é` come with no name, as
-          // the typed character in `sequence`.
-          `[@inquirer/core] preventDefault() was called after readline applied the key "${key.name ? formatKey(key) : key.sequence}": call it before the handler uses rl or awaits.`,
+          `[@inquirer/core] preventDefault() was called after readline applied the key "${formatKey(key)}": call it before the handler uses rl or awaits.`,
         );
       }
       state = 'prevented';

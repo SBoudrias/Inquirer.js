@@ -122,6 +122,13 @@ describe('formatKey()', () => {
     expect(formatKey({ name: 'enter', shift: true })).toBe('shift+⏎');
     expect(formatKey({ name: 'a', shift: true })).toBe('A');
   });
+
+  it('labels a keypress readline gives no name by its typed character', () => {
+    const question = { name: '', sequence: '?', ctrl: false, shift: false };
+    expect(formatKey(question)).toBe('?');
+    // The label is a spec for the same key.
+    expect(matchKeypress(question, formatKey(question))).toBe(true);
+  });
 });
 
 describe('shortcut parsing errors', () => {

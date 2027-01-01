@@ -123,7 +123,7 @@ useKeypress((key) => {
 });
 ```
 
-`formatKey(spec)` is the label for a help line, itself a spec that matches the same keys: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, `formatKey('shift+enter')` is `'shift+⏎'`.
+`formatKey(key)` is the label of a spec or a keypress, itself a spec that matches the same keys: `formatKey({ name: 't', ctrl: true })` is `'ctrl+t'`, `formatKey('shift+enter')` is `'shift+⏎'`, and a keypress with no name is its character (`'?'`).
 
 The shorthands are `matchKeypress` on one key: `isEnterKey` (Enter, which readline also reports as `return`), `isBackspaceKey`, `isSpaceKey`, `isTabKey` (not `shift+tab`) and `isNumberKey` (`0` to `9`); `isShiftKey` tells whether shift is held. `isUpKey(key, keybindings)` and `isDownKey(key, keybindings)` match the arrows, plus `k`/`j` when `keybindings` holds `'vim'` and `ctrl+p`/`ctrl+n` when it holds `'emacs'`. Prompts pass `theme.keybindings`, which defaults to the `INQUIRER_KEYBINDINGS` environment variable (`vim`, `emacs` or `vim,emacs`); a theme's own `keybindings` overrides it.
 
