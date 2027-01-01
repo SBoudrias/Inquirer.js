@@ -70,6 +70,10 @@ type SearchConfig<Value = string, PageSize extends number = number> = {
 
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
+// A refused choice's error, and the batch it was refused in: a later batch
+// can put another choice under the cursor, so the error only shows over its own.
+type Rejection = { message: string; version: number };
+
 // Flow state of the prompt: the query the source searches on, and the
 // submission of the active choice — idle, validating a `validate()` run, or
 // done. Only the idle state carries an error, so a validating or done prompt
@@ -79,7 +83,7 @@ type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 // The done state holds the label of the choice Enter confirmed: a batch that
 // settles during `validate()` can make another choice active.
 type SearchState =
-  | { status: 'idle'; term: string; error: string | undefined }
+  | { status: 'idle'; term: string; error: Rejection | undefined }
   | { status: 'validating'; term: string }
   | { status: 'done'; term: string; answer: string };
 
@@ -91,7 +95,7 @@ type SearchAction =
   | { type: 'navigate' }
   | { type: 'submit' }
   | { type: 'accept'; answer: string }
-  | { type: 'reject'; error: string };
+  | { type: 'reject'; error: Rejection };
 
 function searchReducer(state: SearchState, action: SearchAction): SearchState {
   if (state.status === 'done') return state;
@@ -190,16 +194,16 @@ function promptStatus(state: SearchState, source: { pending: boolean }): Status 
 }
 
 // The styled error shown in place of the choices, by precedence: a rejected
-// choice's error (only the idle state carries one), then a failed source, then
-// a search that came back empty.
+// choice's error while its batch is shown (only the idle state carries one),
+// then a failed source, then a search that came back empty.
 function errorMessage(
   theme: Theme<SearchTheme>,
   state: SearchState,
-  source: { status: string; error: unknown },
+  source: { status: string; error: unknown; version: number },
   isEmptyResult: boolean,
 ): string | undefined {
-  if (state.status === 'idle' && state.error !== undefined) {
-    return theme.style.error(state.error);
+  if (state.status === 'idle' && state.error?.version === source.version) {
+    return theme.style.error(state.error.message);
   }
   if (source.status === 'error') {
     return theme.style.error(
@@ -302,8 +306,12 @@ export default createPrompt(
       // The term stays on readline's line; a rejected choice's name becomes
       // the new term.
       const submitChoice = async (choice: NonNullable<typeof active>) => {
+        const { version } = source;
         if (!choice.isSelectable()) {
-          dispatch({ type: 'reject', error: theme.i18n.disabledError });
+          dispatch({
+            type: 'reject',
+            error: { message: theme.i18n.disabledError, version },
+          });
           return;
         }
         dispatch({ type: 'submit' });
@@ -319,7 +327,7 @@ export default createPrompt(
         if (isSameTerm(name, searchTerm)) {
           dispatch({
             type: 'reject',
-            error: isValid || theme.i18n.validationError,
+            error: { message: isValid || theme.i18n.validationError, version },
           });
         } else {
           // The rejected choice's name becomes the new search term.

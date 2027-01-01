@@ -177,6 +177,54 @@ describe('search prompt', () => {
     expect(getScreen()).toEqual('✔ Select a Canadian province Alberta');
   });
 
+  it.each(['lookup', 'validation'])(
+    'reveals the file replacing a rejected folder when %s finishes first',
+    async (first) => {
+      const lookup = Promise.withResolvers<string[]>();
+      const validation = Promise.withResolvers<string>();
+      const { answer, events, getScreen, nextRender } = await render(search, {
+        message: 'Select a file',
+        source: (term?: string) => (term ? lookup.promise : ['dist/']),
+        validate: (file: string) => (file === 'dist/' ? validation.promise : true),
+      });
+
+      events.type('\t\r'); // Complete and submit the folder in one input chunk.
+      const load = () => lookup.resolve(['dist/index.js', 'dist/main.js']);
+      const reject = () => validation.resolve('A file is required');
+      const [earlier, later] = first === 'lookup' ? [load, reject] : [reject, load];
+      earlier();
+      await nextRender();
+      later();
+      await nextRender();
+
+      const screen = getScreen();
+      events.keypress('enter');
+      await expect(answer).resolves.toBe('dist/index.js');
+      expect(screen).toContain('❯ dist/index.js');
+      expect(screen).not.toContain('A file is required');
+    },
+  );
+
+  // The batch Tab's completion fetches settles while `validate()` rejects AB,
+  // with AB still first: the error belongs to the batch Enter submitted from,
+  // so the refreshed list shows, and Enter validates AB again.
+  it('hides the rejection once a newer batch replaces the one it was made in', async () => {
+    const validate = vi.fn().mockReturnValueOnce('Unavailable').mockReturnValue(true);
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a place',
+      source: () => [{ name: 'Alberta', value: 'AB' }],
+      validate,
+    });
+
+    events.type('\t\r');
+    await nextRender();
+    expect(getScreen()).toContain('❯ Alberta');
+    expect(getScreen()).not.toContain('Unavailable');
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('AB');
+    expect(validate).toHaveBeenCalledTimes(2);
+  });
+
   it('answers with the refreshed first choice once its batch settled', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a Canadian province',
