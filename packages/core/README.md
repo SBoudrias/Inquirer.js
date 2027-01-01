@@ -127,7 +127,7 @@ useKeypress((key) => {
 
 The shorthands are `matchKeypress` on one key: `isEnterKey` (Enter, which readline also reports as `return`), `isBackspaceKey`, `isSpaceKey`, `isTabKey` (not `shift+tab`) and `isNumberKey` (`0` to `9`); `isShiftKey` tells whether shift is held. `isUpKey(key, keybindings)` and `isDownKey(key, keybindings)` match the arrows, plus `k`/`j` when `keybindings` holds `'vim'` and `ctrl+p`/`ctrl+n` when it holds `'emacs'`. Prompts pass `theme.keybindings`, which defaults to the `INQUIRER_KEYBINDINGS` environment variable (`vim`, `emacs` or `vim,emacs`); a theme's own `keybindings` overrides it.
 
-`key.preventDefault()` keeps a key away from readline: its line, cursor, history and kill ring stay as they were. Readline gets the key once the handler reads `rl`, returns or awaits, so `rl.line` read after deciding already holds the edit. Ctrl+C, Ctrl+Z and Ctrl+D on an empty line always reach readline, and a prevented Ctrl+D still ends the input.
+`key.preventDefault()` keeps a key away from readline: its line, cursor, history and kill ring stay as they were. Readline gets the key once the handler reads `rl`, returns or awaits, so `rl.line` read after deciding already holds the edit. Ctrl+C and Ctrl+Z always reach readline.
 
 ```ts
 useKeypress(async (key, rl) => {

@@ -8,18 +8,42 @@ import { stripVTControlCharacters } from 'node:util';
 import password from './src/index.ts';
 
 describe('password prompt', () => {
-  it('rejects on Ctrl+D while a TTY answer is still validating', async () => {
+  it.each(['', 'John'])(
+    'ignores Ctrl+D while the TTY answer %j validates',
+    async (typed) => {
+      const { promise: validation, resolve } = Promise.withResolvers<boolean>();
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const answer = password(
+        { message: 'Password', validate: () => validation },
+        { input: stdin, output: new PassThrough() },
+      );
+      let settled = false;
+      void answer.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write(typed);
+      stdin.write('\r');
+      // Ctrl+C interrupts a validation; Ctrl+D, even on an empty line, does not.
+      stdin.write('\u0004');
+      await setImmediate();
+      expect(settled).toBe(false);
+
+      resolve(true);
+      await expect(answer).resolves.toBe(typed);
+    },
+  );
+
+  it('ends the input on Ctrl+D on an empty line', async () => {
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
     const answer = password(
-      { message: 'Password', validate: () => new Promise<boolean>(() => {}) },
+      { message: 'Password' },
       { input: stdin, output: new PassThrough() },
     );
 
     await setImmediate(); // Wait for the deferred first render on a TTY.
-    stdin.write('John');
-    stdin.write('\r');
-    // The answer stays on readline's line while it validates, and EOF still
-    // ends the prompt.
     stdin.write('\u0004');
 
     await expect(answer).rejects.toThrow(ExitPromptError);

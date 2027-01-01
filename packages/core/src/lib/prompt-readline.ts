@@ -14,8 +14,7 @@ export type CancelableKeypressEvent = KeypressEvent & {
   /**
    * Keep the key away from readline: its line, cursor, history and kill ring
    * stay as they were. Call it before the handler uses `rl` or awaits.
-   * Ctrl+C, Ctrl+Z and Ctrl+D on an empty line always reach readline, and a
-   * prevented Ctrl+D still ends the input.
+   * Ctrl+C and Ctrl+Z always reach readline.
    */
   preventDefault: () => void;
 };
@@ -35,10 +34,11 @@ function isCtrl(key: ReadlineKey, name: string): boolean {
   return key.ctrl && !key.shift && key.name === name;
 }
 
-// Keys that end or suspend the prompt always reach readline: ctrl+c (SIGINT),
-// ctrl+z (SIGTSTP) and ctrl+d on an empty line (EOF).
-function alwaysReachesReadline(key: ReadlineKey, line: string): boolean {
-  return isCtrl(key, 'c') || isCtrl(key, 'z') || (isCtrl(key, 'd') && line === '');
+// The interrupt and suspend keys always reach readline: ctrl+c (SIGINT) and
+// ctrl+z (SIGTSTP). Ctrl+D is an ordinary key: readline ends the input with it
+// on an empty line, unless the prompt prevents it (while it validates).
+function alwaysReachesReadline(key: ReadlineKey): boolean {
+  return isCtrl(key, 'c') || isCtrl(key, 'z');
 }
 
 // The key as a shortcut spells it (`ctrl+t`), or its characters when readline
@@ -190,7 +190,7 @@ export class PromptReadline {
   };
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
-    const { keypress, applyEdit, isPrevented } = this.#keypress(input, key);
+    const { keypress, applyEdit } = this.#keypress(input, key);
     this.#batch(() => {
       // A handler that settles the prompt removes the rest while they are
       // iterated: a Set skips the removed ones.
@@ -201,16 +201,12 @@ export class PromptReadline {
       // before the batched render reads the line.
       applyEdit();
     });
-    // A prevented ctrl+d keeps its delete off the line, and still ends the
-    // input, as readline does on an empty line: a prompt that keeps its
-    // answer on the line while validating can still be left with EOF.
-    if (isPrevented() && isCtrl(key, 'd') && !this.#detached) this.rl.close();
   };
 
   #keypress(
     input: string | undefined,
     key: ReadlineKey,
-  ): { keypress: Keypress; applyEdit: () => void; isPrevented: () => boolean } {
+  ): { keypress: Keypress; applyEdit: () => void } {
     let state: 'pending' | 'applied' | 'prevented' = 'pending';
     const applyEdit = () => {
       // A handler can still use `rl` after an await, once readline closed.
@@ -221,7 +217,7 @@ export class PromptReadline {
       }
     };
 
-    const uncancelable = alwaysReachesReadline(key, this.rl.line);
+    const uncancelable = alwaysReachesReadline(key);
     if (uncancelable) applyEdit();
 
     const preventDefault = () => {
@@ -249,10 +245,6 @@ export class PromptReadline {
       },
     });
 
-    return {
-      keypress: { event: { ...key, preventDefault }, rl },
-      applyEdit,
-      isPrevented: () => state === 'prevented',
-    };
+    return { keypress: { event: { ...key, preventDefault }, rl }, applyEdit };
   }
 }

@@ -160,8 +160,8 @@ export function createPrompt<Value, Config>(
 
     // A TTY closes its readline on Ctrl+D (EOF on an empty line) while the
     // prompt is pending: reject now, like SIGINT, so the caller can handle
-    // it while the process is still alive — including while a submitted
-    // answer is validating, which cancels that answer. Piped stdin closes
+    // it while the process is still alive. A prompt that prevents Ctrl+D
+    // while it validates keeps readline open. Piped stdin closes
     // as soon as the pipe drains, possibly mid-validation too, so there
     // only clear the effect timers and let the prompt settle on its own.
     // Settlement removes this listener before it closes readline.
