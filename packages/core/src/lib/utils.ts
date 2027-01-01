@@ -6,7 +6,6 @@ import cliWidth from 'cli-width';
 import stringWidth from 'fast-string-width';
 import type { InquirerReadline } from '@inquirer/type';
 import { hardWrapAnsi } from './hard-wrap.ts';
-import { readline } from './hook-engine.ts';
 
 /**
  * Code unit ranges that are already NFC and paint as one column: printable
@@ -276,12 +275,9 @@ function pushLineRows(
 }
 
 /**
- * Returns the width of the given output, defaulting to the active readline's,
- * or 80 as default value.
+ * Returns the width of the given output, or 80 when it reports none.
  * @returns {number}
  */
-export function readlineWidth(
-  output: InquirerReadline['output'] = readline().output,
-): number {
+export function readlineWidth(output: InquirerReadline['output']): number {
   return cliWidth({ defaultWidth: 80, output });
 }

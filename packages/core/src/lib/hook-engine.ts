@@ -123,17 +123,14 @@ export function depsEqual(
   return true;
 }
 
-// The prompt's readline wrapper, where `useKeypress` registers its handler.
-export function promptReadline(): PromptReadline {
+// The prompt's readline: its streams, and where `useKeypress` registers its
+// handler.
+export function readline(): PromptReadline {
   const { readline: rl } = getStore();
   if (!rl) {
     throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
   }
   return rl;
-}
-
-export function readline(): InquirerReadline {
-  return promptReadline().rl;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.

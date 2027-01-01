@@ -4,7 +4,7 @@ import type { CancelableKeypressEvent, Keypress } from './prompt-readline.ts';
 import { useRef } from './use-ref.ts';
 import { useState } from './use-state.ts';
 import { useEffect } from './use-effect.ts';
-import { promptReadline } from './hook-engine.ts';
+import { readline } from './hook-engine.ts';
 
 /**
  * Run `userHandler` on every key, before readline edits its line with it.
@@ -51,7 +51,7 @@ export function useKeypress(
       }
     });
 
-    const remove = promptReadline().onKeypress(handler);
+    const remove = readline().onKeypress(handler);
     return () => {
       ignore = true;
       remove();

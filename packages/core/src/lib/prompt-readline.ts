@@ -104,6 +104,16 @@ export class PromptReadline {
     this.#screen = new ScreenManager(this.rl);
   }
 
+  /** The stream readline reads keys from. */
+  get input(): InquirerReadline['input'] {
+    return this.rl.input;
+  }
+
+  /** The stream the prompt is painted on. */
+  get output(): InquirerReadline['output'] {
+    return this.rl.output;
+  }
+
   /** Paint a frame: the prompt line, and the content under it. */
   render(content: string, bottomContent?: string): void {
     this.#screen.render(content, bottomContent);
