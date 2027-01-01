@@ -11,11 +11,12 @@ import {
   isUpKey,
   isDownKey,
   isNumberKey,
+  matchKeypress,
   Separator,
   ValidationError,
   makeTheme,
 } from '@inquirer/core';
-import type { Theme, Status } from '@inquirer/core';
+import type { Theme, Status, KeypressEvent } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
@@ -56,6 +57,20 @@ function findByPrefix<Item extends { name: string; isSelectable: () => boolean }
         .normalize()
         .startsWith(searchTerm),
   );
+}
+
+// How long the type-ahead keeps what was typed: a key within this delay adds
+// to the search, a later one starts a new search.
+const typeAheadDelay = 700;
+
+// The character a key types, or `undefined` for a key that types nothing:
+// a ctrl shortcut, or a sequence holding a control character (the escape
+// sequences of arrows, function keys and alt+key, tab, backspace, enter).
+function typedCharacter(key: KeypressEvent): string | undefined {
+  if (key.ctrl || !key.sequence || /\p{Cc}/u.test(key.sequence)) {
+    return undefined;
+  }
+  return key.sequence;
 }
 
 type SelectTheme = {
@@ -101,6 +116,10 @@ export default createPrompt(
     const [status, setStatus] = useState<Status>('idle');
     const prefix = usePrefix({ status, theme });
     const searchTimeoutRef = useRef<ReturnType<typeof setTimeout>>();
+    // The type-ahead: what was typed since the last pause, a 1-based index or
+    // the start of a choice name. Select keeps it here rather than in
+    // readline's line, which stays empty: every key is kept from readline.
+    const typed = useRef('');
 
     // Vim keybindings (j/k) conflict with typing those letters in search.
     const searchEnabled = !keybindings.includes('vim');
@@ -143,14 +162,38 @@ export default createPrompt(
 
     const [errorMsg, setError] = useState<string>();
 
-    useKeypress((key, rl) => {
+    // A typed character extends the type-ahead: digits that make a 1-based
+    // index move the cursor there, anything else searches the names.
+    const typeAhead = (key: KeypressEvent, character: string) => {
+      typed.current += character;
+      const index = indexFromLine(typed.current, choices.length);
+      if (isNumberKey(key) && index !== undefined) {
+        const item = choices[index];
+        if (item?.isSelectable()) {
+          item.setActive();
+        }
+      } else if (searchEnabled) {
+        findByPrefix(choices, typed.current)?.setActive();
+      } else {
+        // With search off, a typed letter would stay in the type-ahead and
+        // block the number keys after it.
+        typed.current = '';
+      }
+    };
+
+    useKeypress((key) => {
+      // Select handles every key itself, so readline's line stays empty: all
+      // but Ctrl+D, which ends the input.
+      if (!matchKeypress(key, 'ctrl+d')) key.preventDefault();
+
       clearTimeout(searchTimeoutRef.current);
       if (errorMsg) {
         setError(undefined);
       }
 
-      const lineIndex = indexFromLine(rl.line, choices.length);
+      const character = typedCharacter(key);
       if (isEnterKey(key)) {
+        typed.current = '';
         if (!active.isSelectable()) {
           setError(theme.i18n.disabledError);
         } else {
@@ -158,34 +201,25 @@ export default createPrompt(
           done(active.value);
         }
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
-        rl.clearLine(0);
+        // Checked before the typed character: vim's j/k move, they don't search.
+        typed.current = '';
         if (isUpKey(key, keybindings)) {
           active.prev().setActive();
         } else {
           active.next().setActive();
         }
-      } else if (isNumberKey(key) && lineIndex !== undefined) {
-        const item = choices[lineIndex];
-        if (item?.isSelectable()) {
-          item.setActive();
-        }
-
-        searchTimeoutRef.current = setTimeout(() => {
-          rl.clearLine(0);
-        }, 700);
       } else if (isBackspaceKey(key)) {
-        rl.clearLine(0);
-      } else if (searchEnabled && rl.line !== '') {
-        // An empty line matches every choice, so keys that type nothing
-        // (left/right, home/end, page up/down, escape) must not search.
-        findByPrefix(choices, rl.line)?.setActive();
+        typed.current = '';
+      } else if (character !== undefined) {
+        typeAhead(key, character);
+      }
 
+      // A pause ends the type-ahead. A key that types nothing (left/right,
+      // escape) leaves it as is and restarts the delay, as any key does.
+      if (typed.current !== '') {
         searchTimeoutRef.current = setTimeout(() => {
-          rl.clearLine(0);
-        }, 700);
-      } else {
-        // With search off, a typed letter would stay in the line and block number keys.
-        rl.clearLine(0);
+          typed.current = '';
+        }, typeAheadDelay);
       }
     });
 
