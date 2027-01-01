@@ -338,6 +338,26 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual(1);
   });
 
+  it('types pageSize as a positive integer', () => {
+    const withSize = (pageSize: number) =>
+      select({ message: 'Pick', choices: ['a'], pageSize });
+    expectTypeOf(withSize).returns.resolves.toEqualTypeOf<'a'>();
+
+    // Only type-checked, never called: it would render a prompt.
+    const calls = () => [
+      select({ message: 'Pick', choices: ['a'], pageSize: 7 }),
+      // @ts-expect-error - zero
+      select({ message: 'Pick', choices: ['a'], pageSize: 0 }),
+      // @ts-expect-error - negative
+      select({ message: 'Pick', choices: ['a'], pageSize: -2 }),
+      // @ts-expect-error - fraction
+      select({ message: 'Pick', choices: ['a'], pageSize: 2.5 }),
+      // @ts-expect-error - a zero among the union's members
+      select({ message: 'Pick', choices: ['a'], pageSize: Math.random() > 0.5 ? 0 : 5 }),
+    ];
+    expectTypeOf(calls).returns.items.resolves.toEqualTypeOf<'a'>();
+  });
+
   it('cycles through options', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select a number',
