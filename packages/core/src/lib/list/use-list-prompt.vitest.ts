@@ -383,6 +383,93 @@ describe('useListPrompt', () => {
     await expect(mixed.answer).resolves.toBe('b');
   });
 
+  it('moves the cursor off a choice disabled in place to its nearest selectable neighbour', async () => {
+    const prompt = createPrompt<
+      string | undefined,
+      { choices: ReadonlyArray<string | Separator> }
+    >((config, done) => {
+      const { active, page } = useListPrompt({
+        choices: config.choices,
+        renderItem({ item, isActive }) {
+          if (Separator.isSeparator(item)) return `---`;
+          return `${isActive ? '>' : ' '} ${item.name}${item.disabled ? ' (off)' : ''}`;
+        },
+      });
+
+      useKeypress((key) => {
+        if (isDownKey(key)) active?.next().setActive();
+        else if (isSpaceKey(key)) active?.update({ disabled: true });
+        else if (isEnterKey(key)) done(active?.value);
+      });
+
+      return page;
+    });
+
+    const { answer, events, getScreen } = await render(prompt, {
+      choices: ['a', 'b', new Separator(), 'c', 'd'],
+    });
+
+    // The next choice after it, past the separator, not the top of the list.
+    events.keypress('down');
+    events.keypress('space');
+    expect(getScreen()).toBe(['a', '  b (off)', '---', '> c', '  d'].join('\n'));
+
+    // Nothing selectable after it: the one before it.
+    events.keypress('down');
+    events.keypress('space');
+    expect(getScreen()).toBe(['a', '  b (off)', '---', '> c', '  d (off)'].join('\n'));
+    events.keypress('space');
+    expect(getScreen()).toBe(
+      ['> a', '  b (off)', '---', '  c (off)', '  d (off)'].join('\n'),
+    );
+
+    // The last selectable choice disabled: no active choice is left.
+    events.keypress('space');
+    events.keypress('enter');
+    await expect(answer).resolves.toBeUndefined();
+  });
+
+  it('keeps the cursor off disabled choices picked by initialActive, setActive or a bulk update', async () => {
+    const prompt = createPrompt<string | undefined, { choices: Array<Choice<string>> }>(
+      (config, done) => {
+        const { choices, active, page } = useListPrompt({
+          choices: config.choices,
+          initialActive: (list) => list.find((choice) => choice.value === 'b'),
+          renderItem({ item, isActive }) {
+            if (Separator.isSeparator(item)) return `---`;
+            return `${isActive ? '>' : ' '} ${item.name}${item.disabled ? ' (off)' : ''}`;
+          },
+        });
+
+        useKeypress((key) => {
+          if (isDownKey(key)) choices[1]?.setActive();
+          else if (isSpaceKey(key)) {
+            choices.forEach((choice) =>
+              choice.update({ disabled: choice.value === 'a' }),
+            );
+          } else if (isEnterKey(key)) done(active?.value);
+        });
+
+        return page;
+      },
+    );
+
+    const { answer, events, getScreen } = await render(prompt, {
+      choices: [{ value: 'a' }, { value: 'b', disabled: true }, { value: 'c' }],
+    });
+    expect(getScreen()).toBe(['> a', '  b (off)', '  c'].join('\n'));
+
+    events.keypress('down');
+    expect(getScreen()).toBe(['> a', '  b (off)', '  c'].join('\n'));
+
+    // Resolved on the settled list: `b` is enabled by the time `a` is off.
+    events.keypress('space');
+    expect(getScreen()).toBe(['a (off)', '> b', '  c'].join('\n'));
+
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('b');
+  });
+
   it.each([true, false])(
     'renders only viewport items lazily regardless of total choice count (loop=%s)',
     async (loop) => {

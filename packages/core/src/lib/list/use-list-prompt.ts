@@ -47,7 +47,7 @@ export type ListChoice<Value, Extra extends object = object> = ChoiceData<
   next: () => ListChoice<Value, Extra>;
   /** Previous navigable choice in the owning list, respecting `loop`. */
   prev: () => ListChoice<Value, Extra>;
-  /** Make this choice the active item in the owning list. */
+  /** Make this choice the active item in the owning list; a disabled choice stays inactive. */
   setActive: () => void;
   /** Immutably merge `patch` into this choice inside the owning list. */
   update: (patch: Partial<ChoiceData<Value, Extra>>) => void;
@@ -69,7 +69,8 @@ type BaseOptions<Value, Extra extends object> = {
   loop?: boolean;
   /**
    * Pick the initial active choice on mount and whenever `choices` changes
-   * reference. Falls back to the first selectable choice if `undefined`.
+   * reference. Falls back to the first selectable choice if `undefined` or
+   * disabled.
    */
   initialActive?: (
     choices: ReadonlyArray<ListChoice<Value, Extra>>,
@@ -206,6 +207,27 @@ function findFirstSelectableSlot<Value, Extra extends object>(
     }
   }
   return undefined;
+}
+
+/**
+ * The slot the cursor shows: the active one, or, when `update(patch)` has
+ * disabled it in place, the next selectable choice after it, else the one
+ * before it (`undefined` when none is left). It resolves once per render, so a
+ * bulk `choices.forEach(...)` update lands on the settled list, and it leaves
+ * `activeSlotRef` alone, so a choice enabled again gets the cursor back until
+ * the user moves.
+ */
+function resolveActiveSlot<Value, Extra extends object>(
+  slot: ChoiceSlot<Value, Extra> | undefined,
+  store: ListStoreBase<Value, Extra>,
+): ChoiceSlot<Value, Extra> | undefined {
+  const { slots } = store;
+  if (slot?.store !== store) return findFirstSelectableSlot(slots);
+  if (!slot.data.disabled) return slot;
+  return (
+    findFirstSelectableSlot(slots.slice(slot.index + 1)) ??
+    findFirstSelectableSlot(slots.slice(0, slot.index).toReversed())
+  );
 }
 
 function stepFrom<Value, Extra extends object>(
@@ -463,7 +485,7 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
       store: undefined,
       loop,
       setActiveSlot: (slot) => {
-        if (slot.store !== context.store) return;
+        if (slot.store !== context.store || slot.data.disabled) return;
         if (activeSlotRef.current !== slot) {
           activeSlotRef.current = slot;
           setRevision((r) => r + 1);
@@ -476,9 +498,6 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
         // from `slot.data`, so bulk `choices.forEach(...)` updates allocate zero
         // new Proxies or arrays and observe the latest state synchronously.
         slot.data = { ...slot.data, ...patch };
-        if (activeSlotRef.current === slot && slot.data.disabled) {
-          activeSlotRef.current = findFirstSelectableSlot(slot.store.slots);
-        }
         setRevision((r) => r + 1);
       },
     };
@@ -492,21 +511,19 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
   ctx.store = store;
   ctx.loop = loop;
 
-  const { items, slots, choices, choiceIndexByItemIndex } = store;
+  const { items, choices, choiceIndexByItemIndex } = store;
 
   // A new choices reference is a new batch even when its elements are
   // equal: the list store is reused, but `initialActive` still runs so
   // a fresh batch resets the cursor.
   if (isNewBatch) {
     const picked = options.initialActive?.(store.choices);
-    activeSlotRef.current = picked
+    activeSlotRef.current = picked?.isSelectable()
       ? getChoiceSlot(picked)
       : findFirstSelectableSlot(store.slots);
   }
 
-  const currentSlot = activeSlotRef.current;
-  const resolvedSlot =
-    currentSlot?.store === store ? currentSlot : findFirstSelectableSlot(slots);
+  const resolvedSlot = resolveActiveSlot(activeSlotRef.current, store);
   const active = resolvedSlot?.proxy;
   const activeIndex = resolvedSlot ? resolvedSlot.index : -1;
 
