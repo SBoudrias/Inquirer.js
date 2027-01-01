@@ -10,6 +10,7 @@ export const locale: Locale = {
   select: {
     helpNavigate: 'navegar',
     helpSelect: 'seleccionar',
+    disabledError: 'Esta opción está deshabilitada y no se puede seleccionar.',
   },
   checkbox: {
     helpNavigate: 'navegar',

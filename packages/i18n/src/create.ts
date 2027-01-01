@@ -190,6 +190,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translateSelectLabel(locale.select, label),
           ),
         },
+        i18n: { disabledError: locale.select.disabledError },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 

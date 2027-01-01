@@ -10,6 +10,7 @@ export const locale: Locale = {
   select: {
     helpNavigate: '导航',
     helpSelect: '选择',
+    disabledError: '该选项已被禁用，无法选择。',
   },
   checkbox: {
     helpNavigate: '导航',

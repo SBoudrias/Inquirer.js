@@ -438,7 +438,7 @@ describe('checkbox prompt', () => {
       ❯- Pineapple (disabled)
        ◯ Pepperoni
 
-      > This option is disabled and cannot be toggled.
+      > This option is disabled and cannot be selected.
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
@@ -529,7 +529,7 @@ describe('checkbox prompt', () => {
        ◎ Pineapple (disabled)
        ◯ Pepperoni
 
-      > This option is disabled and cannot be toggled.
+      > This option is disabled and cannot be selected.
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
@@ -565,7 +565,7 @@ describe('checkbox prompt', () => {
        - Pineapple (disabled)
        ◯ Pepperoni
 
-      > This option is disabled and cannot be toggled.
+      > This option is disabled and cannot be selected.
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
@@ -1940,13 +1940,13 @@ describe('checkbox prompt', () => {
       // A digit targets the nth choice directly: landing on the disabled
       // Pineapple shows the same error the space key shows.
       events.keypress('2');
-      expect(getScreen()).toContain('> This option is disabled and cannot be toggled.');
+      expect(getScreen()).toContain('> This option is disabled and cannot be selected.');
 
       // A digit landing on a selectable choice toggles it and clears the error.
       events.keypress('3');
       expect(getScreen()).toContain('❯◉ Pepperoni');
       expect(getScreen()).not.toContain(
-        '> This option is disabled and cannot be toggled.',
+        '> This option is disabled and cannot be selected.',
       );
 
       events.keypress('enter');
