@@ -340,7 +340,8 @@ export default createPrompt(
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
-        restoreLine(rl, searchTerm);
+        // Nothing to complete yet: the key never reaches the line.
+        key.preventDefault();
         return;
       }
       if (isEnterKey(key)) {
@@ -354,21 +355,19 @@ export default createPrompt(
         ) {
           await submitChoice(active);
         } else {
-          // Reset the readline line value to the previous value. On line event, the value
-          // get cleared, forcing the user to re-enter the value instead of fixing it.
-          restoreLine(rl, searchTerm);
+          // Nothing to submit: the term stays on the line, to be edited.
+          key.preventDefault();
         }
       } else if (isTabKey(key)) {
+        key.preventDefault();
         const completion = tabCompletion(active, searchTerm);
-        if (completion === undefined) {
-          // Nothing to complete.
-          restoreLine(rl, searchTerm);
-        } else {
-          restoreLine(rl, completion);
+        if (completion !== undefined) {
+          rl.clearLine(0);
+          rl.write(completion);
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
-        restoreLine(rl, searchTerm);
+        key.preventDefault();
         if (status === 'idle') {
           const target = adjacentChoice(active, key);
           if (target) {

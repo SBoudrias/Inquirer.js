@@ -100,15 +100,13 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setError(undefined);
       }
     } else if (isTabKey(key)) {
+      // Tab completes the default; it never inserts a tab character.
+      key.preventDefault();
       if (!value && defaultValue !== '') {
         setDefaultValue('');
-        rl.clearLine(0); // Remove the tab character.
         rl.write(defaultValue);
         setValue(defaultValue);
         setError(undefined);
-      } else if (rl.line !== value) {
-        // Undo just the tab readline inserted, keeping the cursor in place.
-        rl.write('', { name: 'backspace' });
       }
     } else {
       setValue(rl.line);
