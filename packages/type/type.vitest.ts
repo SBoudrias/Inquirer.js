@@ -31,6 +31,8 @@ test('PositiveInteger', () => {
   expectTypeOf<PositiveInteger<-2>>().toBeNever();
   expectTypeOf<PositiveInteger<2.5>>().toBeNever();
   expectTypeOf<PositiveInteger<1e-7>>().toBeNever();
+  expectTypeOf<PositiveInteger<5 | 10>>().toEqualTypeOf<5 | 10>();
+  expectTypeOf<PositiveInteger<0 | 5>>().toEqualTypeOf<5>();
 });
 
 test('UnionToIntersection', () => {
