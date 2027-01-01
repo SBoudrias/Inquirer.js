@@ -128,13 +128,14 @@ function isSameTerm(name: string, term: string): boolean {
   return name.normalize() === term.normalize();
 }
 
-// Replace what readline shows with the term the prompt keeps, which a
-// submission changes to the name of the choice it validated. The prompt
-// prevents its keys, so readline's line is never ahead of the term: clearing
-// it first removes the text of the previous term, and the write leaves the
-// cursor at the end. A line that already reads as the term is left alone, so
-// the cursor stays where the user put it.
-function restoreLine(rl: InquirerReadline, term: string): void {
+// Put the term the prompt keeps on readline's line, in place of the text it
+// showed before: a rejected choice's name becomes the new term, and Tab
+// completes the term to the active choice's name. The prompt prevents its
+// keys, so readline's line is never ahead of the term — clearing it first
+// removes the previous text, and the write leaves the cursor at the end. A
+// line that already reads as the term is left alone, so the cursor stays
+// where the user put it.
+function setLine(rl: InquirerReadline, term: string): void {
   if (rl.line !== term) {
     rl.clearLine(0);
     rl.write(term);
@@ -310,8 +311,8 @@ export default createPrompt(
             error: isValid || 'You must provide a valid value',
           });
         } else {
-          // Reset line with new search term
-          restoreLine(rl, name);
+          // The rejected choice's name becomes the new search term.
+          setLine(rl, name);
           dispatch({ type: 'input', term: name });
         }
       };
@@ -347,8 +348,7 @@ export default createPrompt(
         key.preventDefault();
         const completion = tabCompletion(active, searchTerm);
         if (completion !== undefined) {
-          rl.clearLine(0);
-          rl.write(completion);
+          setLine(rl, completion);
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
