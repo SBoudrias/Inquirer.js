@@ -867,6 +867,41 @@ describe('search prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Select a country United States"`);
   });
 
+  it.each([true, false])(
+    'steps over disabled results by arrow keys (loop=%s)',
+    async (loop) => {
+      const { answer, events, getScreen } = await render(search, {
+        message: 'Select a country',
+        loop,
+        source: () => [
+          { value: 'Canada' },
+          { value: 'France', disabled: true },
+          { value: 'Spain' },
+          { value: 'Germany', disabled: true },
+        ],
+      });
+
+      events.keypress('down');
+      expect(getScreen()).toMatchInlineSnapshot(`
+        "? Select a country
+          Canada
+        - France (disabled)
+        ❯ Spain
+        - Germany (disabled)
+
+        ↑↓ navigate • ⏎ select"
+      `);
+
+      // Past Spain only a disabled result is left: with loop the cursor
+      // wraps to Canada, without it the cursor stays on Spain.
+      events.keypress('down');
+      expect(getScreen()).toContain(loop ? '❯ Canada' : '❯ Spain');
+
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual(loop ? 'Canada' : 'Spain');
+    },
+  );
+
   it('handles choices with descriptions', async () => {
     const choices = [
       { value: 'Stark', description: 'Winter is coming' },

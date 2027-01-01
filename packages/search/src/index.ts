@@ -165,12 +165,23 @@ function tabCompletion(
 }
 
 // The choice an up or down key moves the cursor to, or `undefined` when the
-// cursor stays: no active choice, or the list cannot move past it.
-function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
-  active: Item | undefined,
-  key: KeypressEvent,
-): Item | undefined {
-  const target = isUpKey(key) ? active?.prev() : active?.next();
+// cursor stays: no active choice, or no selectable choice past it.
+//
+// The list stops on disabled choices; search steps over them, because Enter
+// submits the active choice. Each step either moves or returns the same
+// choice at a non-looping end, and a looping list comes back to `active`, so
+// the walk ends.
+function adjacentChoice<
+  Item extends { prev: () => Item; next: () => Item; isSelectable: () => boolean },
+>(active: Item | undefined, key: KeypressEvent): Item | undefined {
+  if (active === undefined) return undefined;
+  const step = isUpKey(key) ? (item: Item) => item.prev() : (item: Item) => item.next();
+  let target = step(active);
+  while (target !== active && !target.isSelectable()) {
+    const after = step(target);
+    if (after === target) return undefined;
+    target = after;
+  }
   return target === active ? undefined : target;
 }
 

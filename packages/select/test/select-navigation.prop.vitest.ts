@@ -8,7 +8,7 @@ import select, { Separator } from '../src/index.ts';
 type Item = { name: string; value: string; enabled: boolean };
 
 // Lists of enabled, disabled and separator entries (enabled weighted so most
-// lists have several), so navigation has disabled items to skip and
+// lists have several), so navigation has disabled items to land on and
 // separators to look past when counting digit indexes.
 const scenarioArb = fc
   .array(fc.constantFrom('enabled', 'enabled', 'enabled', 'disabled'), {
@@ -48,21 +48,12 @@ function buildChoices(items: ReadonlyArray<Item>) {
 }
 
 // The navigation rule the list prompts implement: move one entry in the
-// direction, skipping disabled items, wrapping only when the list loops.
+// direction, disabled items included (separators are not entries of the
+// model), wrapping only when the list loops.
 function step(items: ReadonlyArray<Item>, from: number, dir: -1 | 1, loop: boolean) {
-  const length = items.length;
-  if (loop) {
-    let next = (from + dir + length) % length;
-    for (let i = 0; i < length; i++) {
-      if (items[next]!.enabled) return next;
-      next = (next + dir + length) % length;
-    }
-    return from;
-  }
-  for (let next = from + dir; next >= 0 && next < length; next += dir) {
-    if (items[next]!.enabled) return next;
-  }
-  return from;
+  const next = from + dir;
+  if (loop) return (next + items.length) % items.length;
+  return next >= 0 && next < items.length ? next : from;
 }
 
 type Real = {
@@ -84,11 +75,12 @@ type Model = {
   settled: boolean;
 };
 
-// The active row renders as `> cN` (ASCII cursor configured below); other
-// rows render as `  cN` or `- cN (disabled)` and never match.
+// The active row renders as `> cN`, or `> cN (disabled)` when the cursor is
+// on a disabled item (ASCII cursor configured below); other rows render as
+// `  cN` or `- cN (disabled)` and never match.
 function assertActiveMatches(model: Model, real: Real): void {
   const screen = real.getScreen();
-  const match = /^\s*> c(\d+)$/m.exec(screen);
+  const match = /^\s*> c(\d+)(?: \(disabled\))?$/m.exec(screen);
   expect(match, `active item missing from screen:\n${screen}`).not.toBeNull();
   expect(Number(match![1]), `screen shows the modeled active item:\n${screen}`).toBe(
     model.active,
@@ -169,8 +161,16 @@ class Submit implements fc.AsyncCommand<Model, Real> {
   }
   async run(m: Model, r: Real): Promise<void> {
     r.events.keypress('enter');
-    m.settled = true;
     await afterKeypress();
+    if (!r.items[m.active]!.enabled) {
+      // Enter on a disabled item says so and keeps the prompt open.
+      expect(r.getScreen(), 'shows the disabled error').toContain(
+        'This option is disabled and cannot be selected.',
+      );
+      assertActiveMatches(m, r);
+      return;
+    }
+    m.settled = true;
     await expect(r.answer, 'settles on the modeled active item').resolves.toBe(
       r.items[m.active]!.value,
     );
@@ -200,14 +200,21 @@ test.prop([scenarioArb, fc.commands(commandArbs, { maxCommands: 16 })], {
           ? defaultItem
           : items.findIndex((item) => item.enabled);
 
-      const { answer, events, getScreen } = await render(select, {
-        message: 'Pick',
-        choices: buildChoices(items),
-        loop,
-        ...(pageSize !== undefined ? { pageSize } : {}),
-        ...(defaultItem !== undefined ? { default: items[defaultItem]!.value } : {}),
-        theme: { icon: { cursor: '>' } },
-      });
+      // Enter on a disabled item keeps the prompt open, so a run that ends
+      // there is closed by aborting.
+      const abort = new AbortController();
+      const { answer, events, getScreen } = await render(
+        select,
+        {
+          message: 'Pick',
+          choices: buildChoices(items),
+          loop,
+          ...(pageSize !== undefined ? { pageSize } : {}),
+          ...(defaultItem !== undefined ? { default: items[defaultItem]!.value } : {}),
+          theme: { icon: { cursor: '>' } },
+        },
+        { signal: abort.signal },
+      );
 
       const model: Model = { active: defaultEnabled, line: '', settled: false };
       const real: Real = { events, getScreen, answer, items, loop };
@@ -218,12 +225,8 @@ test.prop([scenarioArb, fc.commands(commandArbs, { maxCommands: 16 })], {
         await fc.asyncModelRun(() => ({ model, real }), cmds);
       } finally {
         if (!model.settled) {
-          events.keypress('enter');
-          await afterKeypress();
-          await answer.then(
-            () => {},
-            () => {},
-          );
+          abort.abort();
+          await answer.catch(() => {});
         }
       }
 

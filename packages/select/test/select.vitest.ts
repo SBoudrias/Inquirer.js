@@ -641,7 +641,7 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual(numberedChoices.length);
   });
 
-  it('skip disabled options by arrow keys', async () => {
+  it('lands on disabled options by arrow keys and refuses to select them', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select a topping',
       choices: [
@@ -664,23 +664,33 @@ describe('select prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
         Ham
+      ❯ Pineapple (disabled)
+        Pepperoni
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+        Ham
+      ❯ Pineapple (disabled)
+        Pepperoni
+
+      > This option is disabled and cannot be selected.
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+        Ham
       - Pineapple (disabled)
       ❯ Pepperoni
 
       ↑↓ navigate • ⏎ select"
     `);
 
-    events.keypress('up');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a topping
-      ❯ Ham
-      - Pineapple (disabled)
-        Pepperoni
-
-      ↑↓ navigate • ⏎ select"
-    `);
-
-    events.keypress('down');
     events.keypress('enter');
     expect(getScreen()).toMatchInlineSnapshot('"✔ Select a topping Pepperoni"');
 

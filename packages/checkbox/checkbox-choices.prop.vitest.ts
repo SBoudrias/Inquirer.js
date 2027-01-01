@@ -142,17 +142,12 @@ type Model = { items: ReadonlyArray<Item>; active: number; checked: Array<boolea
 // The reference model: a digit toggles the 1-based item unless it is
 // disabled, `a` checks every selectable item or unchecks them all when none
 // is left unchecked, `i` inverts the selectable ones, space toggles the
-// active item, and down moves to the next selectable item (wrapping).
+// active item unless it is disabled, and down moves to the next item,
+// disabled ones included (wrapping).
 function applyKey(model: Model, key: string): void {
   const { items, checked } = model;
   if (key === 'down') {
-    for (let step = 1; step <= items.length; step++) {
-      const next = (model.active + step) % items.length;
-      if (!items[next]!.disabled) {
-        model.active = next;
-        return;
-      }
-    }
+    model.active = (model.active + 1) % items.length;
     return;
   }
   if (key === 'a') {
@@ -169,7 +164,7 @@ function applyKey(model: Model, key: string): void {
     return;
   }
   if (key === 'space') {
-    checked[model.active] = !checked[model.active];
+    if (!items[model.active]!.disabled) checked[model.active] = !checked[model.active];
     return;
   }
   const index = Number(key) - 1;
