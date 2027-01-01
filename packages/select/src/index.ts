@@ -185,7 +185,6 @@ export default createPrompt(
       // but Ctrl+D, which ends the input.
       if (!matchKeypress(key, 'ctrl+d')) key.preventDefault();
 
-      clearTimeout(searchTimeoutRef.current);
       if (errorMsg) {
         setError(undefined);
       }
@@ -215,8 +214,11 @@ export default createPrompt(
         typed.current = '';
       }
 
-      // A pause ends the type-ahead too.
+      // A pause ends the type-ahead too: each typed character restarts the
+      // delay. After a key that ended it, a pending timer only empties an
+      // already empty type-ahead, and the next character clears it first.
       if (typed.current !== '') {
+        clearTimeout(searchTimeoutRef.current);
         searchTimeoutRef.current = setTimeout(() => {
           typed.current = '';
         }, typeAheadDelay);
