@@ -112,7 +112,11 @@ const deLocale: Locale = {
     noLabel: 'Nein',
     invalidAnswer: (yes, no) => `Die Antwort muss "${yes}" oder "${no}" sein`,
   },
-  select: { helpNavigate: 'Navigieren', helpSelect: 'Auswählen' },
+  select: {
+    helpNavigate: 'Navigieren',
+    helpSelect: 'Auswählen',
+    disabledError: 'Diese Option ist deaktiviert und kann nicht ausgewählt werden.',
+  },
   checkbox: {
     helpNavigate: 'Navigieren',
     helpSelect: 'Auswählen',

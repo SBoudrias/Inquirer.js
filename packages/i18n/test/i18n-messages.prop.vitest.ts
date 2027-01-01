@@ -35,6 +35,7 @@ const messageKeys: ReadonlyArray<
   ['confirm.noLabel', (locale) => locale.confirm.noLabel],
   ['select.helpNavigate', (locale) => locale.select.helpNavigate],
   ['select.helpSelect', (locale) => locale.select.helpSelect],
+  ['select.disabledError', (locale) => locale.select.disabledError],
   ['checkbox.helpNavigate', (locale) => locale.checkbox.helpNavigate],
   ['checkbox.helpSelect', (locale) => locale.checkbox.helpSelect],
   ['checkbox.helpSubmit', (locale) => locale.checkbox.helpSubmit],
@@ -116,12 +117,20 @@ async function show(
   return { idle, screen };
 }
 
-// What a keypress added to the screen: the lines that were not there before.
-// Search also rewrites its term on the status line, so it can be more than one.
+// The text of a line, from its first letter or digit: the cursor glyph and the
+// choice icon before it are redrawn as the cursor moves over a choice.
+function textOf(line: string): string {
+  return line.replace(/^[^\p{L}\p{N}]+/u, '');
+}
+
+// What a keypress added to the screen: the lines that carry text the idle
+// screen did not. Search also rewrites its term on the status line, so it can
+// be more than one.
 function addedLines({ idle, screen }: Shown): string {
+  const known = new Set(idle.split('\n').map(textOf));
   return screen
     .split('\n')
-    .filter((line) => !idle.includes(line))
+    .filter((line) => !known.has(textOf(line)))
     .join('\n');
 }
 
@@ -157,6 +166,22 @@ const scripts = {
         { message: 'Pick?', choices: [{ value: 'a' }, { value: 'b' }] },
         { signal },
       ),
+    ),
+
+  selectDisabled: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.select,
+          { message: 'Pick?', choices: disabledChoices },
+          { signal },
+        ),
+      async ({ events }) => {
+        // The arrow lands on the disabled second choice, enter submits it.
+        events.keypress('down');
+        events.keypress('enter');
+        await setImmediate();
+      },
     ),
 
   checkbox: (prompts: PromptSet) =>
@@ -468,6 +493,11 @@ const optionalErrors = [
     key: 'number.validationError',
     read: (locale: Locale) => locale.number?.validationError,
     script: 'numberInvalid',
+  },
+  {
+    key: 'select.disabledError',
+    read: (locale: Locale) => locale.select.disabledError,
+    script: 'selectDisabled',
   },
 ] as const;
 

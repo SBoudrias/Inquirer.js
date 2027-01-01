@@ -38,6 +38,22 @@ describe('select (zh)', () => {
     expect(screen.getScreen()).toMatchInlineSnapshot(`"✔ 请选择 选项一"`);
   });
 
+  it('shows the disabled choice error in Chinese', async () => {
+    const answer = select({
+      message: '请选择',
+      choices: [...choices, { name: '选项四', value: '4', disabled: true }],
+    });
+    screen.keypress('down');
+    screen.keypress('down');
+    screen.keypress('down');
+    screen.keypress('enter');
+    expect(screen.getScreen()).toContain('该选项已被禁用，无法选择。');
+
+    screen.keypress('up');
+    screen.keypress('enter');
+    await expect(answer).resolves.toBe('3');
+  });
+
   it('keeps the literal types of the choice values', async () => {
     const answer = select({ message: '请选择', choices: ['1', '2'] });
     expectTypeOf(answer).resolves.toEqualTypeOf<'1' | '2'>();

@@ -66,7 +66,7 @@ const checkboxTheme: CheckboxTheme = {
     description: (text: string) => styleText('cyan', text),
   },
   i18n: {
-    disabledError: 'This option is disabled and cannot be toggled.',
+    disabledError: 'This option is disabled and cannot be selected.',
     requiredError: 'At least one choice must be selected',
     validationError: 'A valid selection must be made',
   },
