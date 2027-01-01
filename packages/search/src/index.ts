@@ -66,9 +66,9 @@ type SearchConfig<Value = string, PageSize extends number = number> = {
 
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
-// The error for a value Enter submitted and the prompt refused: the message
-// `validate()` gave, or the disabled error.
-type Rejection = { value: unknown; message: string };
+// A refused choice's error, and the batch it was refused in: a later batch
+// can put another choice under the cursor, so the error only shows over its own.
+type Rejection = { message: string; version: number };
 
 // Flow state of the prompt: the query the source searches on, and the
 // submission of the active choice — idle, validating a `validate()` run, or
@@ -189,31 +189,17 @@ function promptStatus(state: SearchState, source: { pending: boolean }): Status 
   return state.status === 'idle' && source.pending ? 'loading' : state.status;
 }
 
-// The rejected choice's error, while the active choice still has the rejected
-// value. A batch that settles around `validate()` can put another choice
-// under the cursor, or none: the screen then shows that list, so Enter never
-// submits a choice hidden behind an error about another one.
-function currentRejection(
-  state: SearchState,
-  active: { value: unknown } | undefined,
-): string | undefined {
-  if (state.status !== 'idle' || state.error === undefined) return undefined;
-  return active !== undefined && Object.is(active.value, state.error.value)
-    ? state.error.message
-    : undefined;
-}
-
-// The styled error shown in place of the choices, by precedence: the rejected
-// choice's error (`currentRejection`), then a failed source, then a search
-// that came back empty.
+// The styled error shown in place of the choices, by precedence: a rejected
+// choice's error while its batch is shown (only the idle state carries one),
+// then a failed source, then a search that came back empty.
 function errorMessage(
   theme: Theme<SearchTheme>,
-  rejection: string | undefined,
-  source: { status: string; error: unknown },
+  state: SearchState,
+  source: { status: string; error: unknown; version: number },
   isEmptyResult: boolean,
 ): string | undefined {
-  if (rejection !== undefined) {
-    return theme.style.error(rejection);
+  if (state.status === 'idle' && state.error?.version === source.version) {
+    return theme.style.error(state.error.message);
   }
   if (source.status === 'error') {
     return theme.style.error(
@@ -320,10 +306,11 @@ export default createPrompt(
         // `validate()` can refresh with another choice: validate, answer and
         // label the choice as it was when Enter submitted it.
         const choice = selected.toData();
+        const { version } = source;
         if (!selected.isSelectable()) {
           dispatch({
             type: 'reject',
-            error: { value: choice.value, message: theme.i18n.disabledError },
+            error: { message: theme.i18n.disabledError, version },
           });
           return;
         }
@@ -340,10 +327,7 @@ export default createPrompt(
         if (isSameTerm(name, searchTerm)) {
           dispatch({
             type: 'reject',
-            error: {
-              value: choice.value,
-              message: isValid || theme.i18n.validationError,
-            },
+            error: { message: isValid || theme.i18n.validationError, version },
           });
         } else {
           // The rejected choice's name becomes the new search term.
@@ -410,6 +394,8 @@ export default createPrompt(
       ['⏎', 'select'],
     ]);
 
+    const error = errorMessage(theme, state, source, isEmptyResult);
+
     if (state.status === 'done') {
       return theme.style.statusLine({
         prefix,
@@ -417,9 +403,6 @@ export default createPrompt(
         answer: theme.style.answer(state.answer),
       });
     }
-
-    const rejection = currentRejection(state, active);
-    const error = errorMessage(theme, rejection, source, isEmptyResult);
     const searchStr = theme.style.searchTerm(searchTerm);
 
     const header = theme.style.statusLine({
