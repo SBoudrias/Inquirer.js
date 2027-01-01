@@ -295,13 +295,11 @@ export default createPrompt(
     }, []);
 
     useKeypress(async (key, rl) => {
-      // Validate the choice, then complete the prompt with it, or put a term
-      // back on readline's line: the rejected term with its error, or the
-      // choice's name as a new term.
+      // Validate the choice, then complete the prompt with it, or reject it.
+      // The term stays on readline's line; a rejected choice's name becomes
+      // the new term.
       const submitChoice = async (choice: NonNullable<typeof active>) => {
         if (!choice.isSelectable()) {
-          // The line event cleared readline's line: the term goes back.
-          restoreLine(rl, searchTerm);
           dispatch({ type: 'reject', error: theme.i18n.disabledError });
           return;
         }
@@ -314,11 +312,8 @@ export default createPrompt(
           return;
         }
 
-        // The line event cleared readline's line, unless keys pressed while
-        // validating restored it.
         const name = stripVTControlCharacters(choice.name);
         if (isSameTerm(name, searchTerm)) {
-          restoreLine(rl, searchTerm);
           dispatch({
             type: 'reject',
             error: isValid || 'You must provide a valid value',
@@ -333,10 +328,9 @@ export default createPrompt(
       // `status` is this render's: each key renders before the next one in its
       // chunk runs, so it holds even when the keys arrived together.
       if (status === 'validating') {
-        // Keys pressed while validating don't reach the term: the line is put
-        // back to the term. A key that only moves the cursor leaves the line
-        // equal to the term, so the cursor stays where it moved.
-        restoreLine(rl, searchTerm);
+        // While validating, keys reach neither the prompt nor readline: Ctrl+D
+        // can't end the input, and the term stays on the line.
+        key.preventDefault();
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
@@ -345,6 +339,9 @@ export default createPrompt(
         return;
       }
       if (isEnterKey(key)) {
+        // The term stays on the line, to be edited if the choice is rejected
+        // or there is nothing to submit.
+        key.preventDefault();
         // While loading, the active choice is still the answer when the term
         // already is its name (Tab completed it, or it was typed out): the
         // answer is the same whatever the lookup returns.
@@ -354,9 +351,6 @@ export default createPrompt(
             isSameTerm(stripVTControlCharacters(active.name), searchTerm))
         ) {
           await submitChoice(active);
-        } else {
-          // Nothing to submit: the term stays on the line, to be edited.
-          key.preventDefault();
         }
       } else if (isTabKey(key)) {
         key.preventDefault();
