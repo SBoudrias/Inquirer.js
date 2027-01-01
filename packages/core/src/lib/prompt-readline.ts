@@ -1,8 +1,10 @@
 import * as readline from 'node:readline';
 import type { InquirerReadline } from '@inquirer/type';
+import type MuteStream from 'mute-stream';
 import type { KeypressEvent } from './key.ts';
 import { formatKey } from './key.ts';
 import { ValidationError } from './errors.ts';
+import ScreenManager from './screen-manager.ts';
 
 /** The key readline's input decoder emits. */
 type ReadlineKey = KeypressEvent & { sequence?: string };
@@ -13,6 +15,8 @@ export type CancelableKeypressEvent = KeypressEvent & {
   /**
    * Keep the key away from readline: its line, cursor, history and kill ring
    * stay as they were. Call it before the handler uses `rl` or awaits.
+   * Ctrl+C, Ctrl+Z and Ctrl+D on an empty line always reach readline, and a
+   * prevented Ctrl+D still ends the input.
    */
   preventDefault: () => void;
 };
@@ -28,11 +32,14 @@ export type Keypress = {
 // the line, so they leave the key's edit pending.
 const lineFree: ReadonlySet<PropertyKey> = new Set(['input', 'output']);
 
+function isCtrl(key: ReadlineKey, name: string): boolean {
+  return key.ctrl && !key.shift && key.name === name;
+}
+
 // Keys that end or suspend the prompt always reach readline: ctrl+c (SIGINT),
 // ctrl+z (SIGTSTP) and ctrl+d on an empty line (EOF).
 function alwaysReachesReadline(key: ReadlineKey, line: string): boolean {
-  if (!key.ctrl || key.shift) return false;
-  return key.name === 'c' || key.name === 'z' || (key.name === 'd' && line === '');
+  return isCtrl(key, 'c') || isCtrl(key, 'z') || (isCtrl(key, 'd') && line === '');
 }
 
 // The key as a shortcut spells it (`ctrl+t`), or its characters when readline
@@ -55,17 +62,15 @@ function printKey(key: ReadlineKey): string {
  */
 export class PromptReadline {
   readonly rl: InquirerReadline;
+  readonly #screen: ScreenManager;
   readonly #readlineListeners: ReadonlyArray<KeypressListener>;
   readonly #handlers = new Set<(keypress: Keypress) => void>();
 
-  /** Create the readline, keeping the `keypress` listeners it adds to `input`. */
-  constructor({
-    input,
-    output,
-  }: {
-    input: NodeJS.ReadableStream;
-    output: NodeJS.WritableStream;
-  }) {
+  /**
+   * Create the readline and the screen it draws on, keeping the `keypress`
+   * listeners readline adds to `input`.
+   */
+  constructor({ input, output }: { input: NodeJS.ReadableStream; output: MuteStream }) {
     const readlineListeners: KeypressListener[] = [];
     const capture = (event: string | symbol, listener: KeypressListener) => {
       if (event === 'keypress') readlineListeners.push(listener);
@@ -83,22 +88,63 @@ export class PromptReadline {
       input.removeListener('newListener', capture);
     }
     this.#readlineListeners = readlineListeners;
+
+    // Mute the output after readline has initialized so readline can perform
+    // any terminal setup writes (e.g. Windows Console API initialization)
+    // before suppressing output. ScreenManager will unmute/mute around each
+    // render call as needed.
+    output.mute();
+    this.#screen = new ScreenManager(this.rl);
+  }
+
+  /** Paint a frame: the prompt line, and the content under it. */
+  render(content: string, bottomContent?: string): void {
+    this.#screen.render(content, bottomContent);
+  }
+
+  /** Listen to readline's `SIGINT` or `close`; the disposer removes it. */
+  on(event: 'SIGINT' | 'close', listener: () => void): () => void {
+    this.rl.on(event, listener);
+    return () => this.rl.removeListener(event, listener);
   }
 
   /**
-   * Take the keys over from readline; the disposer stops the dispatch.
-   * `batch` merges the state updates of a key's handlers into one render.
+   * Take the keys over from readline, and keep the screen in step with them;
+   * the disposer stops both. `batch` merges the state updates of a key's
+   * handlers into one render; `onError` gets an error a paint throws.
    */
-  attach(batch: (fn: () => void) => void): () => void {
+  attach({
+    batch,
+    onError,
+  }: {
+    batch: (fn: () => void) => void;
+    onError: (error: unknown) => void;
+  }): () => void {
     this.#batch = batch;
+    this.#onError = onError;
+    const { input } = this.rl;
     for (const listener of this.#readlineListeners) {
-      this.rl.input.removeListener('keypress', listener);
+      input.removeListener('keypress', listener);
     }
-    this.rl.input.on('keypress', this.#dispatch);
+    input.on('keypress', this.#dispatch);
+    // Re-renders only happen when state changes, but readline's cursor can
+    // still move on keys like Left/Right and needs a manual update because
+    // output is muted. Added after the dispatch, so it runs after the key's
+    // render and readline's edit; keys that arrive in a `data` event get it
+    // again from `release()`.
+    input.on('keypress', this.#checkCursor);
+    // Readline emits every keypress of a paste within one `data` event. `hold`
+    // must run before readline's own `data` listener, and `release` after it.
+    input.prependListener('data', this.#screen.hold);
+    input.on('data', this.#release);
     // Readline stops reading keys once closed (piped input that ended), and
-    // so does the dispatch.
-    this.rl.on('close', this.#detach);
-    return this.#detach;
+    // so do the dispatch and the cursor check.
+    this.rl.on('close', this.#detachKeys);
+    return () => {
+      this.#detachKeys();
+      input.removeListener('data', this.#screen.hold);
+      input.removeListener('data', this.#release);
+    };
   }
 
   /** Add a key handler; the disposer removes it. */
@@ -107,17 +153,37 @@ export class PromptReadline {
     return () => this.#handlers.delete(handler);
   }
 
+  /** Leave the prompt's last frame on screen (or erase it), and close readline. */
+  close({ clearContent }: { clearContent: boolean }): void {
+    this.#screen.done({ clearContent });
+    this.rl.close();
+  }
+
   #batch: (fn: () => void) => void = (fn) => fn();
+  #onError: (error: unknown) => void = () => {};
   #detached = false;
 
-  readonly #detach = (): void => {
+  readonly #checkCursor = (): void => {
+    this.#screen.checkCursorPos();
+  };
+
+  readonly #release = (): void => {
+    try {
+      this.#screen.release();
+    } catch (error: unknown) {
+      this.#onError(error);
+    }
+  };
+
+  readonly #detachKeys = (): void => {
     this.#detached = true;
     this.rl.input.removeListener('keypress', this.#dispatch);
-    this.rl.removeListener('close', this.#detach);
+    this.rl.input.removeListener('keypress', this.#checkCursor);
+    this.rl.removeListener('close', this.#detachKeys);
   };
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
-    const { keypress, applyEdit } = this.#keypress(input, key);
+    const { keypress, applyEdit, isPrevented } = this.#keypress(input, key);
     this.#batch(() => {
       // A handler that settles the prompt removes the rest while they are
       // iterated: a Set skips the removed ones.
@@ -128,12 +194,16 @@ export class PromptReadline {
       // before the batched render reads the line.
       applyEdit();
     });
+    // A prevented ctrl+d keeps its delete off the line, and still ends the
+    // input, as readline does on an empty line: a prompt that keeps its
+    // answer on the line while validating can still be left with EOF.
+    if (isPrevented() && isCtrl(key, 'd') && !this.#detached) this.rl.close();
   };
 
   #keypress(
     input: string | undefined,
     key: ReadlineKey,
-  ): { keypress: Keypress; applyEdit: () => void } {
+  ): { keypress: Keypress; applyEdit: () => void; isPrevented: () => boolean } {
     let state: 'pending' | 'applied' | 'prevented' = 'pending';
     const applyEdit = () => {
       // A handler can still use `rl` after an await, once readline closed.
@@ -172,6 +242,10 @@ export class PromptReadline {
       },
     });
 
-    return { keypress: { event: { ...key, preventDefault }, rl }, applyEdit };
+    return {
+      keypress: { event: { ...key, preventDefault }, rl },
+      applyEdit,
+      isPrevented: () => state === 'prevented',
+    };
   }
 }
