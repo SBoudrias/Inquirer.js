@@ -134,6 +134,12 @@ const deLocale: Locale = {
     maskedText: '[Eingabe verborgen]',
     helpToggle: 'Sichtbarkeit umschalten',
   },
+  // Optional sections: a locale that omits one keeps the English messages.
+  input: {
+    requiredError: 'Ein Wert muss angegeben werden',
+    validationError: 'Ein gültiger Wert muss angegeben werden',
+  },
+  number: { validationError: 'Eine gültige Zahl muss angegeben werden' },
 };
 
 // Option A — use directly

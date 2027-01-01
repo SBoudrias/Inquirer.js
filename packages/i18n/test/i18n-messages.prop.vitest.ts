@@ -42,13 +42,19 @@ const messageKeys: ReadonlyArray<
   ['checkbox.helpInvert', (locale) => locale.checkbox.helpInvert],
   ['checkbox.disabledError', (locale) => locale.checkbox.disabledError],
   ['checkbox.requiredError', (locale) => locale.checkbox.requiredError],
+  ['checkbox.validationError', (locale) => locale.checkbox.validationError],
   ['search.helpNavigate', (locale) => locale.search.helpNavigate],
   ['search.helpSelect', (locale) => locale.search.helpSelect],
+  ['search.validationError', (locale) => locale.search.validationError],
   ['rawlist.disabledError', (locale) => locale.rawlist.disabledError],
   ['editor.helpLaunch', (locale) => locale.editor.helpLaunch],
   ['editor.validationError', (locale) => locale.editor.validationError],
   ['password.maskedText', (locale) => locale.password.maskedText],
   ['password.helpToggle', (locale) => locale.password.helpToggle],
+  ['password.validationError', (locale) => locale.password.validationError],
+  ['input.requiredError', (locale) => locale.input?.requiredError],
+  ['input.validationError', (locale) => locale.input?.validationError],
+  ['number.validationError', (locale) => locale.number?.validationError],
 ];
 
 const catalogArb = fc.constantFrom(...catalogs);
@@ -72,7 +78,15 @@ test.prop([catalogArb], { numRuns: 30 })(
 
 type PromptSet = Pick<
   typeof envPrompts,
-  'confirm' | 'select' | 'checkbox' | 'search' | 'rawlist' | 'editor' | 'password'
+  | 'confirm'
+  | 'select'
+  | 'checkbox'
+  | 'search'
+  | 'rawlist'
+  | 'editor'
+  | 'password'
+  | 'input'
+  | 'number'
 >;
 
 type Opened = {
@@ -102,9 +116,19 @@ async function show(
   return { idle, screen };
 }
 
-// What a keypress added to the screen: the line that was not there before.
-function addedLine({ idle, screen }: Shown): string | undefined {
-  return screen.split('\n').find((line) => !idle.includes(line));
+// What a keypress added to the screen: the lines that were not there before.
+// Search also rewrites its term on the status line, so it can be more than one.
+function addedLines({ idle, screen }: Shown): string {
+  return screen
+    .split('\n')
+    .filter((line) => !idle.includes(line))
+    .join('\n');
+}
+
+// Submit the answer and wait for the prompt to show its verdict.
+async function submit({ events, nextRender }: Pick<Opened, 'events' | 'nextRender'>) {
+  events.keypress('enter');
+  await nextRender();
 }
 
 const disabledChoices = [
@@ -212,6 +236,74 @@ const scripts = {
 
   password: (prompts: PromptSet) =>
     show((signal) => render(prompts.password, { message: 'Secret?' }, { signal })),
+
+  // The validation failures below submit an answer that `validate` rejects
+  // with `false`, so the prompt falls back to its own message.
+  checkboxInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.checkbox,
+          {
+            message: 'Fruits?',
+            choices: [{ name: 'apple', value: 'apple' }],
+            validate: () => false,
+          },
+          { signal },
+        ),
+      submit,
+    ),
+
+  searchInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.search,
+          {
+            message: 'Find?',
+            source: () => Promise.resolve([{ value: 'alpha' }]),
+            validate: () => false,
+          },
+          { signal },
+        ),
+      async ({ events, nextRender }) => {
+        await nextRender();
+        // The first rejection turns the choice's name into the term; the
+        // second one, on a term that matches it, shows the error.
+        await submit({ events, nextRender });
+        await submit({ events, nextRender });
+      },
+    ),
+
+  passwordInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(
+          prompts.password,
+          { message: 'Secret?', validate: () => false },
+          { signal },
+        ),
+      submit,
+    ),
+
+  inputRequired: (prompts: PromptSet) =>
+    show(
+      (signal) => render(prompts.input, { message: 'Name?', required: true }, { signal }),
+      submit,
+    ),
+
+  inputInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(prompts.input, { message: 'Name?', validate: () => false }, { signal }),
+      submit,
+    ),
+
+  numberInvalid: (prompts: PromptSet) =>
+    show(
+      (signal) => render(prompts.number, { message: 'Age?', required: true }, { signal }),
+      submit,
+    ),
 };
 
 type ScriptName = keyof typeof scripts;
@@ -335,23 +427,61 @@ test.prop(
 
 // --- a translated message, not just a filled one ---------------------------
 
-// The checkbox errors a locale may leave out, and the script that shows each.
-const checkboxErrors = [
-  { key: 'disabledError', script: 'checkboxDisabled' },
-  { key: 'requiredError', script: 'checkboxRequired' },
+// The errors a locale may leave out, and the script that shows each.
+const optionalErrors = [
+  {
+    key: 'checkbox.disabledError',
+    read: (locale: Locale) => locale.checkbox.disabledError,
+    script: 'checkboxDisabled',
+  },
+  {
+    key: 'checkbox.requiredError',
+    read: (locale: Locale) => locale.checkbox.requiredError,
+    script: 'checkboxRequired',
+  },
+  {
+    key: 'checkbox.validationError',
+    read: (locale: Locale) => locale.checkbox.validationError,
+    script: 'checkboxInvalid',
+  },
+  {
+    key: 'search.validationError',
+    read: (locale: Locale) => locale.search.validationError,
+    script: 'searchInvalid',
+  },
+  {
+    key: 'password.validationError',
+    read: (locale: Locale) => locale.password.validationError,
+    script: 'passwordInvalid',
+  },
+  {
+    key: 'input.requiredError',
+    read: (locale: Locale) => locale.input?.requiredError,
+    script: 'inputRequired',
+  },
+  {
+    key: 'input.validationError',
+    read: (locale: Locale) => locale.input?.validationError,
+    script: 'inputInvalid',
+  },
+  {
+    key: 'number.validationError',
+    read: (locale: Locale) => locale.number?.validationError,
+    script: 'numberInvalid',
+  },
 ] as const;
 
-test.prop([catalogArb, fc.constantFrom(...checkboxErrors)], { numRuns: 30 })(
-  'a localized checkbox shows its own errors, translated',
-  async (catalog, { key, script }) => {
-    const message = catalog.strings.checkbox[key];
-    expect(message, `${catalog.name} has no checkbox.${key}`).toBeTypeOf('string');
-    expect(message?.trim(), `${catalog.name} checkbox.${key}`).not.toBe('');
+test.prop([catalogArb, fc.constantFrom(...optionalErrors)], { numRuns: 60 })(
+  'a localized prompt shows its own errors, translated',
+  async (catalog, { key, read, script }) => {
+    const message = read(catalog.strings);
+    expect(message, `${catalog.name} has no ${key}`).toBeTypeOf('string');
+    expect(message?.trim(), `${catalog.name} ${key}`).not.toBe('');
 
     // The English prompt's error, read off the prompt itself rather than
     // spelled out here.
-    const english = addedLine(await showScreenOf(plainPrompts, script));
-    const localized = addedLine(
+    const english = addedLines(await showScreenOf(plainPrompts, script));
+    const localized = addedLines(
       await showScreenOf(createLocalizedPrompts(catalog.strings), script),
     );
 

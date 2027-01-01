@@ -31,7 +31,7 @@ describe('number prompt', () => {
     events.keypress('enter');
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Value abc
-      > You must provide a valid numeric value"
+      > A valid number must be provided"
     `);
 
     events.keypress('backspace');
@@ -74,7 +74,7 @@ describe('number prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? What is your age Twenty
-      > You must provide a valid numeric value"
+      > A valid number must be provided"
     `);
 
     events.keypress('backspace');
@@ -109,7 +109,7 @@ describe('number prompt', () => {
       events.keypress('enter');
       await nextRender();
       expect(getScreen()).toBe(
-        `? What is your age ${input}\n> You must provide a valid numeric value`,
+        `? What is your age ${input}\n> A valid number must be provided`,
       );
 
       // Rejected input keeps the prompt open; close it through its signal.
@@ -268,7 +268,7 @@ describe('number prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Answer 2 === 1
-      > You must provide a valid numeric value"
+      > A valid number must be provided"
     `);
 
     events.keypress('backspace');
@@ -343,7 +343,7 @@ describe('number prompt', () => {
     expect(validate).not.toHaveBeenCalled();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? How many?
-      > You must provide a valid numeric value"
+      > A valid number must be provided"
     `);
 
     events.type('3');
@@ -443,7 +443,7 @@ describe('number prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? What is your age
-      > You must provide a valid numeric value"
+      > A valid number must be provided"
     `);
 
     events.type('1');
@@ -475,7 +475,7 @@ describe('number prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? What is your age
-      > You must provide a valid numeric value"
+      > A valid number must be provided"
     `);
 
     events.type('1');
@@ -547,10 +547,10 @@ describe('number prompt', () => {
 
     events.keypress('enter');
     await nextRender();
-    expect(getScreen()).toContain('You must provide a valid numeric value');
+    expect(getScreen()).toContain('A valid number must be provided');
 
     events.keypress('backspace');
-    expect(getScreen()).toContain('You must provide a valid numeric value');
+    expect(getScreen()).toContain('A valid number must be provided');
 
     events.type('808');
     events.keypress('enter');
@@ -701,9 +701,9 @@ describe('number prompt', () => {
     // Empty with no default: tab does nothing and keeps the error.
     events.keypress('enter');
     await nextRender();
-    expect(getScreen()).toContain('You must provide a valid numeric value');
+    expect(getScreen()).toContain('A valid number must be provided');
     events.keypress('tab');
-    expect(getScreen()).toContain('You must provide a valid numeric value');
+    expect(getScreen()).toContain('A valid number must be provided');
 
     // Non-empty rejected value: tab does nothing and keeps the error.
     events.type('80');
@@ -765,7 +765,7 @@ describe('number prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "Q: Answer must be: 2 === 1
-      !! You must provide a valid numeric value !!"
+      !! A valid number must be provided !!"
     `);
 
     events.keypress('backspace');

@@ -41,7 +41,12 @@ type CheckboxTheme = {
     ) => string;
     description: (text: string) => string;
   };
-  i18n: { disabledError: string; requiredError: string };
+  i18n: {
+    disabledError: string;
+    requiredError: string;
+    /** Shown when `validate` returns `false` instead of a message. */
+    validationError: string;
+  };
   /** The keys of the `all` and `invert` shortcuts; `null` turns one off. */
   shortcuts: Record<'all' | 'invert', ShortcutKey | string | null>;
 };
@@ -63,6 +68,7 @@ const checkboxTheme: CheckboxTheme = {
   i18n: {
     disabledError: 'This option is disabled and cannot be toggled.',
     requiredError: 'At least one choice must be selected',
+    validationError: 'A valid selection must be made',
   },
   shortcuts: { all: { name: 'a' }, invert: { name: 'i' } },
 };
@@ -198,7 +204,7 @@ export default createPrompt(
         setStatus('done');
         done(selection.map((choice) => choice.value));
       } else {
-        setError(isValid || 'You must select a valid value');
+        setError(isValid || theme.i18n.validationError);
       }
     };
 

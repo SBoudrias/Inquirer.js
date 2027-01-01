@@ -156,8 +156,11 @@ type Theme = {
     error: (text: string) => string;
     defaultAnswer: (text: string) => string;
   };
+  i18n: { validationError: string };
 };
 ```
+
+`i18n.validationError` is the message shown when the answer is not a number, or when `validate` returns `false` instead of a message (default: `A valid number must be provided`).
 
 # License
 

@@ -44,6 +44,11 @@ export interface CheckboxStrings {
    * Optional: a locale that omits it keeps the English default.
    */
   requiredError?: string;
+  /**
+   * Message shown when `validate` rejects the selection without a message.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  validationError?: string;
 }
 
 /**
@@ -59,6 +64,11 @@ export interface SearchStrings {
    * omits it keeps the English default.
    */
   disabledError?: string;
+  /**
+   * Message shown when `validate` rejects the chosen option without a
+   * message. Optional: a locale that omits it keeps the English default.
+   */
+  validationError?: string;
 }
 
 /**
@@ -87,7 +97,35 @@ export interface PasswordStrings {
   maskedText: string;
   /** Help text for the key that toggles mask visibility */
   helpToggle: string;
+  /**
+   * Message shown when `validate` rejects the value without a message.
+   * Optional: a locale that omits it keeps the English default.
+   */
+  validationError?: string;
 }
+
+/**
+ * Localized strings for the input prompt. Every key is optional: a locale
+ * that omits one keeps the English default.
+ */
+export type InputStrings = {
+  /** Message shown when a `required` prompt is submitted empty */
+  requiredError?: string;
+  /** Message shown when `validate` rejects the value without a message */
+  validationError?: string;
+};
+
+/**
+ * Localized strings for the number prompt. Every key is optional: a locale
+ * that omits one keeps the English default.
+ */
+export type NumberStrings = {
+  /**
+   * Message shown when the answer is not a number, or `validate` rejects it
+   * without a message
+   */
+  validationError?: string;
+};
 
 /**
  * Complete locale definition containing all prompt strings
@@ -100,4 +138,8 @@ export interface Locale {
   rawlist: RawlistStrings;
   editor: EditorStrings;
   password: PasswordStrings;
+  /** Optional: a locale that omits it keeps the English input strings. */
+  input?: InputStrings;
+  /** Optional: a locale that omits it keeps the English number strings. */
+  number?: NumberStrings;
 }

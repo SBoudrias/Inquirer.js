@@ -24,6 +24,10 @@ type PasswordTheme = {
   shortcuts: {
     toggleMask: ShortcutKey | string | null;
   };
+  i18n: {
+    /** Shown when `validate` returns `false` instead of a message. */
+    validationError: string;
+  };
 };
 
 const passwordTheme: PasswordTheme = {
@@ -31,6 +35,7 @@ const passwordTheme: PasswordTheme = {
     maskedText: '[input is masked]',
   },
   shortcuts: { toggleMask: { name: 't', ctrl: true } },
+  i18n: { validationError: 'A valid value must be provided' },
 };
 
 type PasswordConfig = {
@@ -121,7 +126,7 @@ export default createPrompt<string, PasswordConfig>((config, done) => {
         setStatus('done');
         done(answer);
       } else {
-        setError(isValid || 'You must provide a valid value');
+        setError(isValid || theme.i18n.validationError);
         setStatus('idle');
       }
     } else if (matchKeypress(key, theme.shortcuts.toggleMask)) {
