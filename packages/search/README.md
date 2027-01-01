@@ -247,7 +247,7 @@ type Theme = {
   icon: {
     cursor: string;
   };
-  i18n: { disabledError: string };
+  i18n: { disabledError: string; validationError: string };
 };
 ```
 

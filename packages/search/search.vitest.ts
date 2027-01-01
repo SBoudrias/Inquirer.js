@@ -1320,7 +1320,7 @@ describe('search prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a Canadian province Alberta
-      > You must provide a valid value
+      > A valid choice must be selected
 
       ↑↓ navigate • ⏎ select"
     `);

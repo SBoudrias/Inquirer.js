@@ -28,7 +28,11 @@ type SearchTheme = {
     searchTerm: (text: string) => string;
     description: (text: string) => string;
   };
-  i18n: { disabledError: string };
+  i18n: {
+    disabledError: string;
+    /** Shown when `validate` returns `false` instead of a message. */
+    validationError: string;
+  };
 };
 
 const searchTheme: SearchTheme = {
@@ -38,7 +42,10 @@ const searchTheme: SearchTheme = {
     searchTerm: (text: string) => styleText('cyan', text),
     description: (text: string) => styleText('cyan', text),
   },
-  i18n: { disabledError: 'This option is disabled and cannot be selected.' },
+  i18n: {
+    disabledError: 'This option is disabled and cannot be selected.',
+    validationError: 'A valid choice must be selected',
+  },
 };
 
 type SearchConfig<Value = string, PageSize extends number = number> = {
@@ -319,7 +326,7 @@ export default createPrompt(
         if (isSameTerm(name, searchTerm)) {
           dispatch({
             type: 'reject',
-            error: isValid || 'You must provide a valid value',
+            error: isValid || theme.i18n.validationError,
           });
         } else {
           // Reset line with new search term

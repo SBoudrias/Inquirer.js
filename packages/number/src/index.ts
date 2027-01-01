@@ -31,7 +31,18 @@ type NumberConfig<Required extends boolean = boolean> = {
   validate?: (
     value: Required extends true ? number : number | undefined,
   ) => boolean | string | Promise<string | boolean>;
-  theme?: PartialDeep<Theme>;
+  theme?: PartialDeep<Theme<NumberTheme>>;
+};
+
+type NumberTheme = {
+  i18n: {
+    /** Shown when the answer is not a number, or `validate` returns `false`. */
+    validationError: string;
+  };
+};
+
+const numberTheme: NumberTheme = {
+  i18n: { validationError: 'A valid number must be provided' },
 };
 
 function validateNumber(
@@ -73,7 +84,10 @@ export default createPrompt(
     done: (value: Required extends true ? number : number | undefined) => void,
   ) => {
     const { validate = () => true, required = false } = config;
-    const theme = useMemo(() => makeTheme(config.theme), [config.theme]);
+    const theme = useMemo(
+      () => makeTheme<NumberTheme>(numberTheme, config.theme),
+      [config.theme],
+    );
     const [status, setStatus] = useState<Status>('idle');
     const [value, setValue] = useState<string>(''); // store the input value as string and convert to number on "Enter"
 
@@ -112,7 +126,7 @@ export default createPrompt(
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         done(answer as Required extends true ? number : number | undefined);
       } else {
-        setError(isValid || 'You must provide a valid numeric value');
+        setError(isValid || theme.i18n.validationError);
         setStatus('idle');
       }
     };

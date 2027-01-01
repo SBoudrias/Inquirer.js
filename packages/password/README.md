@@ -159,10 +159,13 @@ type Theme = {
   shortcuts: {
     toggleMask: string | { name: string; ctrl?: boolean; shift?: boolean } | null;
   };
+  i18n: { validationError: string };
 };
 ```
 
 `maskedText` is the inline tip shown when `mask` is off and the value is hidden (default: `[input is masked]`).
+
+`i18n.validationError` is the message shown when `validate` returns `false` instead of a message (default: `A valid value must be provided`).
 
 ### `theme.shortcuts.toggleMask`
 

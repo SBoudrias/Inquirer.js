@@ -285,7 +285,7 @@ describe('input prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Answer 2 === 1
-      > You must provide a valid value"
+      > A valid value must be provided"
     `);
 
     events.keypress('backspace');
@@ -314,7 +314,7 @@ describe('input prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Answer 2 ===
-      > You must provide a valid value"
+      > A valid value must be provided"
     `);
 
     events.type('2');
@@ -547,10 +547,10 @@ describe('input prompt', () => {
 
     events.keypress('enter');
     await nextRender();
-    expect(getScreen()).toContain('You must provide a value');
+    expect(getScreen()).toContain('A value must be provided');
 
     events.keypress('backspace');
-    expect(getScreen()).toContain('You must provide a value');
+    expect(getScreen()).toContain('A value must be provided');
 
     events.type('Mike');
     events.keypress('enter');
@@ -641,9 +641,9 @@ describe('input prompt', () => {
     // Empty with no default: tab does nothing and keeps the error.
     events.keypress('enter');
     await nextRender();
-    expect(getScreen()).toContain('You must provide a value');
+    expect(getScreen()).toContain('A value must be provided');
     events.keypress('tab');
-    expect(getScreen()).toContain('You must provide a value');
+    expect(getScreen()).toContain('A value must be provided');
 
     // Non-empty rejected value: tab does nothing and keeps the error.
     events.type('bad');
@@ -692,7 +692,7 @@ describe('input prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Folder path
-      > You must provide a value"
+      > A value must be provided"
     `);
 
     events.type('src');
@@ -744,7 +744,7 @@ describe('input prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "? What's your favorite food?
-      > You must provide a value"
+      > A value must be provided"
     `);
 
     events.type('Quinoa');
@@ -929,7 +929,7 @@ describe('input prompt', () => {
     await nextRender();
     expect(getScreen()).toMatchInlineSnapshot(`
       "Q: Answer must be: 2 === 1
-      !! You must provide a valid value !!"
+      !! A valid value must be provided !!"
     `);
 
     events.keypress('backspace');

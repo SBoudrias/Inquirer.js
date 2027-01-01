@@ -206,6 +206,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
         i18n: {
           disabledError: locale.checkbox.disabledError,
           requiredError: locale.checkbox.requiredError,
+          validationError: locale.checkbox.validationError,
         },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
@@ -220,7 +221,10 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translateSearchLabel(locale.search, label),
           ),
         },
-        i18n: { disabledError: locale.search.disabledError },
+        i18n: {
+          disabledError: locale.search.disabledError,
+          validationError: locale.search.validationError,
+        },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 
@@ -253,7 +257,15 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
     },
 
     input(this: void, config: InputConfig, context?: Context) {
-      return inputPrompt(config, context);
+      const localeTheme = {
+        i18n: {
+          requiredError: locale.input?.requiredError,
+          validationError: locale.input?.validationError,
+        },
+      };
+      const theme = makeTheme(localeTheme, config.theme);
+
+      return inputPrompt({ ...config, theme }, context);
     },
 
     number<Required extends boolean = boolean>(
@@ -261,7 +273,10 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
       config: NumberConfig<Required>,
       context?: Context,
     ) {
-      return numberPrompt(config, context);
+      const localeTheme = { i18n: { validationError: locale.number?.validationError } };
+      const theme = makeTheme(localeTheme, config.theme);
+
+      return numberPrompt({ ...config, theme }, context);
     },
 
     password(this: void, config: PasswordConfig, context?: Context) {
@@ -272,6 +287,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translatePasswordLabel(locale.password, label),
           ),
         },
+        i18n: { validationError: locale.password.validationError },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 
