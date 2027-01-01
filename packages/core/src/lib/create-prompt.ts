@@ -9,7 +9,7 @@ import {
   runAllCleanups,
 } from './hook-engine.ts';
 import { AbortPromptError, ExitPromptError } from './errors.ts';
-import { PromptReadline } from './prompt-readline.ts';
+import { PromptTerminal } from './prompt-terminal.ts';
 import path from 'node:path';
 
 // Capture the real setImmediate at module load time so it works even when test
@@ -75,8 +75,8 @@ export function createPrompt<Value, Config>(
     output.pipe(context.output ?? process.stdout, { end: false });
 
     // Core hands each key to readline itself, after the prompt's handlers had
-    // a chance to prevent it (see `PromptReadline`).
-    const promptReadline = new PromptReadline({ input, output });
+    // a chance to prevent it (see `PromptTerminal`).
+    const terminal = new PromptTerminal({ input, output });
 
     const { promise, resolve, reject } = Promise.withResolvers<Value>();
 
@@ -85,7 +85,7 @@ export function createPrompt<Value, Config>(
     // signal-exit's libuv Signal handles) register in the caller's async
     // context and never retain this prompt's HookStore.
     const { clearEffects, disposeEffects, runCycle, batchUpdates } = withHooks(
-      promptReadline,
+      terminal,
       (cycle) => ({
         // Clear hook effects synchronously before the prompt settles: readline
         // emits keypresses synchronously within a single data event, so a
@@ -124,7 +124,7 @@ export function createPrompt<Value, Config>(
       .finally(() => {
         runAllCleanups(cleanups, () => {
           cleanups.clear();
-          promptReadline.close({ clearContent: Boolean(context.clearPromptOnDone) });
+          terminal.close({ clearContent: Boolean(context.clearPromptOnDone) });
           output.end();
           disposeEffects();
         });
@@ -153,7 +153,7 @@ export function createPrompt<Value, Config>(
     // Otherwise, the prompt will stop and in some scenarios never resolve.
     // Ref issue #1741
     cleanups.add(
-      promptReadline.on('SIGINT', () =>
+      terminal.on('SIGINT', () =>
         rejectPrompt(new ExitPromptError(`User force closed the prompt with SIGINT`)),
       ),
     );
@@ -169,7 +169,7 @@ export function createPrompt<Value, Config>(
     const onReadlineClose = isTTY
       ? () => rejectPrompt(new ExitPromptError('User force closed the prompt with EOF'))
       : clearEffects;
-    cleanups.add(promptReadline.on('close', onReadlineClose));
+    cleanups.add(terminal.on('close', onReadlineClose));
 
     const startCycle = () => {
       let pendingDone: { value: Value } | null = null;
@@ -197,9 +197,9 @@ export function createPrompt<Value, Config>(
           }
 
           if (typeof nextView === 'string') {
-            promptReadline.render(nextView);
+            terminal.render(nextView);
           } else {
-            promptReadline.render(nextView[0], nextView[1]);
+            terminal.render(nextView[0], nextView[1]);
           }
 
           effectScheduler.run();
@@ -221,7 +221,7 @@ export function createPrompt<Value, Config>(
       // readline alone, or the check would write a cursor move before the
       // first paint. Each key renders once, after all its handlers and
       // readline's edit.
-      cleanups.add(promptReadline.attach({ batch: batchUpdates, onError: rejectPrompt }));
+      cleanups.add(terminal.attach({ batch: batchUpdates, onError: rejectPrompt }));
     };
 
     // Proper Readable streams (like process.stdin) may have OS-level buffered

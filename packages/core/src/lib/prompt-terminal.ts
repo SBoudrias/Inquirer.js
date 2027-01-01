@@ -38,18 +38,18 @@ function alwaysReachesReadline(key: ReadlineKey): boolean {
 }
 
 /**
- * The prompt's readline, with core handling its keys. Readline edits its line
- * from a `keypress` listener it adds to the input when it is created; once
- * attached, the prompt readline detaches that listener and runs, per key: the
- * prompt's `useKeypress` handlers, then readline's listener (unless a handler
- * prevented the key).
+ * The prompt's terminal: its readline, with core handling its keys, and the
+ * screen it paints. Readline edits its line from a `keypress` listener it adds
+ * to the input when it is created; once attached, the terminal detaches that
+ * listener and runs, per key: the prompt's `useKeypress` handlers, then
+ * readline's listener (unless a handler prevented the key).
  *
  * Readline's edit is applied lazily, so a handler can cancel the key before it
  * lands: the first time a handler uses the `rl` it was passed (a Proxy), or
  * when its synchronous part returns. A handler that reads the line after
  * deciding sees it edited, as when readline ran first.
  */
-export class PromptReadline {
+export class PromptTerminal {
   readonly rl: InquirerReadline;
   readonly #screen: ScreenManager;
   readonly #readlineListeners: ReadonlyArray<KeypressListener>;

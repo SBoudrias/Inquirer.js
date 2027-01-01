@@ -1,7 +1,7 @@
 import { AsyncLocalStorage, AsyncResource } from 'node:async_hooks';
 import type { InquirerReadline } from '@inquirer/type';
 import { HookError, ValidationError } from './errors.ts';
-import type { PromptReadline } from './prompt-readline.ts';
+import type { PromptTerminal } from './prompt-terminal.ts';
 
 // Capture the real queueMicrotask at module load time so it keeps working
 // when test frameworks mock timers (vi.useFakeTimers()) — a deferred paint
@@ -38,9 +38,9 @@ class HookPointer<Value = unknown> implements Pointer<Value> {
 }
 
 type HookStore = {
-  // The prompt's readline. `undefined` once the prompt settled, so the store
+  // The prompt's terminal. `undefined` once the prompt settled, so the store
   // no longer retains it.
-  readline: PromptReadline | undefined;
+  terminal: PromptTerminal | undefined;
   hooks: Array<HookPointer>;
   hooksCleanup: Map<Pointer<unknown>, void | (() => void)>;
   hooksEffect: Array<() => void>;
@@ -56,9 +56,9 @@ type HookStore = {
 
 const hookStorage = new AsyncLocalStorage<HookStore>();
 
-function createStore(rl: PromptReadline): HookStore {
+function createStore(terminal: PromptTerminal): HookStore {
   return {
-    readline: rl,
+    terminal,
     hooks: [],
     hooksCleanup: new Map(),
     hooksEffect: [],
@@ -71,13 +71,13 @@ function createStore(rl: PromptReadline): HookStore {
 
 // Run callback in with the hook engine setup.
 export function withHooks<T>(
-  rl: PromptReadline,
+  terminal: PromptTerminal,
   cb: (cycle: (render: () => void) => void) => T,
 ): T {
-  const store = createStore(rl);
+  const store = createStore(terminal);
 
   function cycle(render: () => void) {
-    if (!store.readline) return;
+    if (!store.terminal) return;
     store.handleChange = () => {
       store.index = 0;
       render();
@@ -123,14 +123,14 @@ export function depsEqual(
   return true;
 }
 
-// The prompt's readline: its streams, and where `useKeypress` registers its
+// The prompt's terminal: its streams, and where `useKeypress` registers its
 // handler.
-export function readline(): PromptReadline {
-  const { readline: rl } = getStore();
-  if (!rl) {
+export function terminal(): PromptTerminal {
+  const { terminal: current } = getStore();
+  if (!current) {
     throw new HookError('[Inquirer] Cannot access readline after the prompt has settled');
   }
-  return rl;
+  return current;
 }
 
 // Merge state updates happening within the callback function to avoid multiple renders.
@@ -251,10 +251,10 @@ export const effectScheduler = {
     cb: (readline: InquirerReadline) => void | (() => void),
   ): void {
     const store = getStore();
-    if (!store.readline) return;
+    if (!store.terminal) return;
 
     store.hooksEffect.push(() => {
-      const rl = store.readline?.rl;
+      const rl = store.terminal?.rl;
       if (!rl) return;
       store.hooksCleanup.get(pointer)?.();
 
@@ -298,7 +298,7 @@ export const effectScheduler = {
     const store = getStore();
     if (store.settled) return;
     store.settled = true;
-    store.readline = undefined;
+    store.terminal = undefined;
     store.hooks.length = 0;
     store.handleChange = noop;
     this.clearAll();
