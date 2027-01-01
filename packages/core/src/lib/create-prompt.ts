@@ -1,47 +1,22 @@
-import * as readline from 'node:readline';
 import { AsyncResource } from 'node:async_hooks';
-import type { Prompt, InquirerReadline } from '@inquirer/type';
+import type { Prompt } from '@inquirer/type';
 import MuteStream from 'mute-stream';
 import { onExit as onSignalExit } from 'signal-exit';
-import ScreenManager from './screen-manager.ts';
-import { withHooks, effectScheduler, runAllCleanups } from './hook-engine.ts';
+import {
+  withHooks,
+  withUpdates,
+  effectScheduler,
+  runAllCleanups,
+} from './hook-engine.ts';
 import { AbortPromptError, ExitPromptError } from './errors.ts';
+import { PromptTerminal } from './prompt-terminal.ts';
+import { listenTo } from './utils.ts';
 import path from 'node:path';
 
 // Capture the real setImmediate at module load time so it works even when test
 // frameworks mock timers with vi.useFakeTimers() or similar.
 const nativeSetImmediate = globalThis.setImmediate;
 const nativeClearImmediate = globalThis.clearImmediate;
-
-/**
- * Register an event listener and return its disposer, so registrations collapse
- * into a single statement: `cleanups.add(listenTo(rl, 'close', handler))`.
- *
- * `prepend` places the listener ahead of the ones already registered on that
- * event: an emitter that has its own listener there (readline's `data` one)
- * only lets a listener registered before it run first.
- */
-function listenTo(
-  target:
-    | Pick<InquirerReadline, 'on' | 'removeListener'>
-    | Pick<NodeJS.ReadableStream, 'on' | 'prependListener' | 'removeListener'>
-    | Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
-  event: string,
-  listener: () => void,
-  { prepend = false }: { prepend?: boolean } = {},
-): () => void {
-  if (!('on' in target)) {
-    target.addEventListener(event, listener);
-    return () => target.removeEventListener(event, listener);
-  }
-
-  if (prepend && 'prependListener' in target) {
-    target.prependListener(event, listener);
-  } else {
-    target.on(event, listener);
-  }
-  return () => target.removeListener(event, listener);
-}
 
 type ViewFunction<Value, Config> = (
   config: Config,
@@ -100,20 +75,9 @@ export function createPrompt<Value, Config>(
     const output = new MuteStream();
     output.pipe(context.output ?? process.stdout, { end: false });
 
-    /* oxlint-disable typescript/no-unsafe-type-assertion */
-    const rl = readline.createInterface({
-      terminal: true,
-      input,
-      output,
-    }) as unknown as InquirerReadline;
-    /* oxlint-enable typescript/no-unsafe-type-assertion */
-
-    // Mute the output after readline has initialized so readline can perform
-    // any terminal setup writes (e.g. Windows Console API initialization)
-    // before suppressing output. ScreenManager will unmute/mute around each
-    // render call as needed.
-    output.mute();
-    const screen = new ScreenManager(rl);
+    // Core hands each key to readline itself, after the prompt's handlers had
+    // a chance to prevent it (see `PromptTerminal`).
+    const terminal = new PromptTerminal({ input, output });
 
     const { promise, resolve, reject } = Promise.withResolvers<Value>();
 
@@ -121,15 +85,19 @@ export function createPrompt<Value, Config>(
     // then exit the store immediately so external listeners (notably
     // signal-exit's libuv Signal handles) register in the caller's async
     // context and never retain this prompt's HookStore.
-    const { clearEffects, disposeEffects, runCycle } = withHooks(rl, (cycle) => ({
-      // Clear hook effects synchronously before the prompt settles: readline
-      // emits keypresses synchronously within a single data event, so a
-      // microtask-deferred cleanup would let same-tick input keep driving a
-      // settled prompt.
-      clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
-      disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
-      runCycle: AsyncResource.bind(cycle),
-    }));
+    const { clearEffects, disposeEffects, runCycle, batchUpdates } = withHooks(
+      terminal,
+      (cycle) => ({
+        // Clear hook effects synchronously before the prompt settles: readline
+        // emits keypresses synchronously within a single data event, so a
+        // microtask-deferred cleanup would let same-tick input keep driving a
+        // settled prompt.
+        clearEffects: AsyncResource.bind(() => effectScheduler.clearAll()),
+        disposeEffects: AsyncResource.bind(() => effectScheduler.dispose()),
+        runCycle: AsyncResource.bind(cycle),
+        batchUpdates: AsyncResource.bind((fn: () => void) => withUpdates(fn)),
+      }),
+    );
 
     // The promise resolvers and effectScheduler cleanups are both idempotent,
     // so repeated settlement attempts are harmless no-ops. If a hook cleanup
@@ -157,8 +125,7 @@ export function createPrompt<Value, Config>(
       .finally(() => {
         runAllCleanups(cleanups, () => {
           cleanups.clear();
-          screen.done({ clearContent: Boolean(context.clearPromptOnDone) });
-          rl.close();
+          terminal.close({ clearContent: Boolean(context.clearPromptOnDone) });
           output.end();
           disposeEffects();
         });
@@ -186,15 +153,15 @@ export function createPrompt<Value, Config>(
     // Otherwise, the prompt will stop and in some scenarios never resolve.
     // Ref issue #1741
     cleanups.add(
-      listenTo(rl, 'SIGINT', () =>
+      terminal.on('SIGINT', () =>
         rejectPrompt(new ExitPromptError(`User force closed the prompt with SIGINT`)),
       ),
     );
 
     // A TTY closes its readline on Ctrl+D (EOF on an empty line) while the
     // prompt is pending: reject now, like SIGINT, so the caller can handle
-    // it while the process is still alive — including while a submitted
-    // answer is validating, which cancels that answer. Piped stdin closes
+    // it while the process is still alive. A prompt that prevents Ctrl+D
+    // while it validates keeps readline open. Piped stdin closes
     // as soon as the pipe drains, possibly mid-validation too, so there
     // only clear the effect timers and let the prompt settle on its own.
     // Settlement removes this listener before it closes readline.
@@ -202,7 +169,7 @@ export function createPrompt<Value, Config>(
     const onReadlineClose = isTTY
       ? () => rejectPrompt(new ExitPromptError('User force closed the prompt with EOF'))
       : clearEffects;
-    cleanups.add(listenTo(rl, 'close', onReadlineClose));
+    cleanups.add(terminal.on('close', onReadlineClose));
 
     const startCycle = () => {
       let pendingDone: { value: Value } | null = null;
@@ -229,11 +196,7 @@ export function createPrompt<Value, Config>(
             );
           }
 
-          if (typeof nextView === 'string') {
-            screen.render(nextView);
-          } else {
-            screen.render(nextView[0], nextView[1]);
-          }
+          terminal.render(nextView);
 
           effectScheduler.run();
         } catch (error: unknown) {
@@ -248,24 +211,13 @@ export function createPrompt<Value, Config>(
         }
       });
 
-      // Re-renders only happen when state changes, but readline's cursor can
-      // still move on keys like Left/Right and needs a manual update because
-      // output is muted. Register this after the initial cycle so useKeypress
-      // runs first and any state-driven render syncs the cursor before the check.
-      cleanups.add(listenTo(rl.input, 'keypress', () => screen.checkCursorPos()));
-
-      // Readline emits every keypress of a paste within one `data` event. `hold`
-      // must run before readline's own `data` listener, and `release` after it.
-      cleanups.add(listenTo(rl.input, 'data', screen.hold, { prepend: true }));
-      cleanups.add(
-        listenTo(rl.input, 'data', () => {
-          try {
-            screen.release();
-          } catch (error: unknown) {
-            rejectPrompt(error);
-          }
-        }),
-      );
+      // Core takes the keys over from readline only now, after the first
+      // cycle, and the screen's cursor check and paste hold with them: a
+      // stale key flushed in the deferred TTY tick (see below) must reach
+      // readline alone, or the check would write a cursor move before the
+      // first paint. Each key renders once, after all its handlers and
+      // readline's edit.
+      terminal.takeKeys({ batch: batchUpdates, onError: rejectPrompt });
     };
 
     // Proper Readable streams (like process.stdin) may have OS-level buffered

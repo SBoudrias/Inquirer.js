@@ -1,6 +1,8 @@
+import { PassThrough } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { afterEach, describe, it, expect, expectTypeOf, vi } from 'vitest';
 import { render } from '@inquirer/testing';
-import { ValidationError } from '@inquirer/core';
+import { ExitPromptError, ValidationError } from '@inquirer/core';
 import checkbox, { Separator } from './src/index.ts';
 
 const numberedChoices = [
@@ -409,7 +411,7 @@ describe('checkbox prompt', () => {
     await expect(answer).resolves.toEqual([11, 12]);
   });
 
-  it('skips disabled options by arrow keys', async () => {
+  it('lands on disabled options by arrow keys and refuses to toggle them', async () => {
     const { answer, events, getScreen } = await render(checkbox, {
       message: 'Select a topping',
       choices: [
@@ -428,7 +430,18 @@ describe('checkbox prompt', () => {
       ↑↓ navigate • space select • a all • i invert • ⏎ submit"
     `);
 
-    // Down skips disabled Pineapple and lands directly on Pepperoni
+    events.keypress('down');
+    events.keypress('space');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+       ◯ Ham
+      ❯- Pineapple (disabled)
+       ◯ Pepperoni
+
+      > This option is disabled and cannot be toggled.
+      ↑↓ navigate • space select • a all • i invert • ⏎ submit"
+    `);
+
     events.keypress('down');
     events.keypress('space');
     expect(getScreen()).toMatchInlineSnapshot(`
@@ -2074,6 +2087,25 @@ describe('checkbox prompt', () => {
     events.keypress('enter');
     await expect(answer).resolves.toEqual([]);
   });
+});
+
+describe('checkbox input end', () => {
+  it(
+    'rejects when Ctrl+D follows Down in the same chunk',
+    { timeout: 1000 },
+    async () => {
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const answer = checkbox(
+        { message: 'Select a number', choices: numberedChoices },
+        { input: stdin, output: new PassThrough() },
+      );
+
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write('\u001B[B\u0004');
+
+      await expect(answer).rejects.toThrow(ExitPromptError);
+    },
+  );
 });
 
 describe('checkbox types', () => {

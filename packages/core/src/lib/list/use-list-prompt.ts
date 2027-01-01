@@ -43,9 +43,13 @@ export type ListChoice<Value, Extra extends object = object> = ChoiceData<
 > & {
   /** Whether this choice may be selected (not disabled). */
   isSelectable: () => boolean;
-  /** Next navigable choice in the owning list, respecting `loop`. */
+  /**
+   * Next choice in the owning list, respecting `loop`. Separators are
+   * skipped; a disabled choice is not, so the cursor can land on it and the
+   * prompt can say why it cannot be picked.
+   */
   next: () => ListChoice<Value, Extra>;
-  /** Previous navigable choice in the owning list, respecting `loop`. */
+  /** Previous choice in the owning list; same rules as `next`. */
   prev: () => ListChoice<Value, Extra>;
   /** Make this choice the active item in the owning list. */
   setActive: () => void;
@@ -98,7 +102,7 @@ type PlainOptions<Value> = BaseOptions<Value, object> & {
 type ListPromptHandle<Value, Extra extends object> = {
   /** Non-separator choices only, supporting `.forEach()`, `.filter()`, `.find()`, and digit lookup. */
   choices: ReadonlyArray<ListChoice<Value, Extra>>;
-  /** Live active choice Proxy, or `undefined` if no navigable choice exists. */
+  /** Live active choice Proxy, or `undefined` if no choice is selectable. */
   active: ListChoice<Value, Extra> | undefined;
   /** Paginated page string rendered around the active choice. */
   page: string;
@@ -227,7 +231,7 @@ function stepFrom<Value, Extra extends object>(
 
     for (let i = 0; i < length; i++) {
       const candidate = slots[next];
-      if (candidate !== undefined && !candidate.data.disabled) {
+      if (candidate !== undefined) {
         return candidate.proxy!;
       }
       next += direction;
@@ -239,7 +243,7 @@ function stepFrom<Value, Extra extends object>(
 
   for (let next = current + direction; next >= 0 && next < length; next += direction) {
     const candidate = slots[next];
-    if (candidate !== undefined && !candidate.data.disabled) {
+    if (candidate !== undefined) {
       return candidate.proxy!;
     }
   }

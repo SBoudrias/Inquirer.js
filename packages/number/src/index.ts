@@ -10,7 +10,7 @@ import {
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
-import type { PartialDeep, InquirerReadline } from '@inquirer/type';
+import type { PartialDeep } from '@inquirer/type';
 import { stripVTControlCharacters } from 'node:util';
 import { isStepOf } from './is-step-of.ts';
 
@@ -87,7 +87,7 @@ export default createPrompt(
 
     const prefix = usePrefix({ status, theme });
 
-    const submit = async (rl: InquirerReadline) => {
+    const submit = async () => {
       const answer = parseAnswer(value.trim() || defaultValue);
       setStatus('loading');
 
@@ -112,39 +112,36 @@ export default createPrompt(
         // oxlint-disable-next-line typescript/no-unsafe-type-assertion
         done(answer as Required extends true ? number : number | undefined);
       } else {
-        // Keys pressed while validating were ignored, but readline still added them to its line.
-        // Reset the readline line value to the previous value. On line event, the value
-        // get cleared, forcing the user to re-enter the value instead of fixing it.
-        rl.clearLine(0);
-        rl.write(value);
         setError(isValid || 'You must provide a valid numeric value');
         setStatus('idle');
       }
     };
 
     useKeypress(async (key, rl) => {
-      // Ignore keypress while our prompt is doing other processing.
+      // While validating, keys reach neither the prompt nor readline: Ctrl+D
+      // can't end the input, and the answer stays on the line.
       if (status !== 'idle') {
+        key.preventDefault();
         return;
       }
 
       if (isEnterKey(key)) {
-        await submit(rl);
+        // Readline keeps its line: a rejected answer stays there to be fixed.
+        key.preventDefault();
+        await submit();
       } else if (isBackspaceKey(key) && !value) {
         if (defaultValue !== '') {
           setDefaultValue('');
           setError(undefined);
         }
       } else if (isTabKey(key)) {
+        // Tab completes the default; it never inserts a tab character.
+        key.preventDefault();
         if (!value && defaultValue !== '') {
           setDefaultValue('');
-          rl.clearLine(0); // Remove the tab character.
           rl.write(defaultValue);
           setValue(defaultValue);
           setError(undefined);
-        } else if (rl.line !== value) {
-          // Undo just the tab readline inserted, keeping the cursor in place.
-          rl.write('', { name: 'backspace' });
         }
       } else {
         setValue(rl.line);

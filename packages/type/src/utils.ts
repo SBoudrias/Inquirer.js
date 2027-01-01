@@ -38,6 +38,19 @@ export type PartialDeep<T> = T extends object
 export type LiteralUnion<T extends F, F = string> = T | (F & NonNullable<unknown>);
 export type KeyUnion<T> = LiteralUnion<Extract<keyof T, string>>;
 
+/**
+ * `N` when it is a positive integer literal (`7`), `never` when it is a literal
+ * zero, negative or fraction (`0`, `-2`, `2.5`). A non-literal `number` is kept
+ * as is: its value is only known at runtime. A union keeps its valid members.
+ */
+export type PositiveInteger<N extends number> = number extends N
+  ? N
+  : N extends number
+    ? `${N}` extends '0' | `-${string}` | `${string}.${string}` | `${string}e-${string}`
+      ? never
+      : N
+    : never;
+
 export type DistributiveMerge<A, B> = A extends any
   ? Prettify<Omit<A, keyof B> & B>
   : never;

@@ -160,11 +160,12 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
     if (status !== 'idle') return;
 
     if (isEnterKey(key)) {
+      // Readline keeps its line: a rejected answer stays there to be fixed.
+      key.preventDefault();
       const answer = getBooleanValue(value);
       if (answer === undefined) {
         // Reject unrecognized input instead of silently falling back on the
-        // default. Restore the typed input (the line event cleared it).
-        rl.write(value);
+        // default.
         setError(theme.keywords.error({ yes, no }));
         return;
       }
@@ -173,13 +174,14 @@ export default createPrompt<boolean, ConfirmConfig>((config, done) => {
       setStatus('done');
       done(answer);
     } else if (isTabKey(key)) {
+      key.preventDefault();
       // The keyword can be styled for the answer display; the editable line
       // takes the text the user sees, so a Backspace or a keystroke edits
       // characters instead of the escape sequences.
       const answer = stripVTControlCharacters(
         boolToString(!(getBooleanValue(value) ?? config.default !== false)),
       );
-      rl.clearLine(0); // Remove the tab character.
+      rl.clearLine(0);
       rl.write(answer);
       setValue(answer);
       setError(undefined);

@@ -23,6 +23,7 @@ export const locale: Locale = {
   search: {
     helpNavigate: 'naviguer',
     helpSelect: 'sélectionner',
+    disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',
   },
   rawlist: {
     disabledError: 'Cette option est désactivée et ne peut pas être sélectionnée.',

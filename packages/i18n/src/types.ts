@@ -54,6 +54,11 @@ export interface SearchStrings {
   helpNavigate: string;
   /** Help text for selection key */
   helpSelect: string;
+  /**
+   * Message shown when submitting a disabled choice. Optional: a locale that
+   * omits it keeps the English default.
+   */
+  disabledError?: string;
 }
 
 /**

@@ -91,7 +91,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       rl.resume();
     } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
       // The readline closed because the prompt settled while the editor was
-      // open (aborted, or EOF on a TTY): the edited text has nowhere to go.
+      // open (aborted, or Ctrl+D pressed before): the edited text has nowhere to go.
       // Piped stdin ending is the other close case: the prompt stays alive
       // and settles with the edited text on its own.
       return;
@@ -121,11 +121,11 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       }
     } catch (error: unknown) {
       // The readline was already resumed above, before validation started, so
-      // there is nothing to resume here — and it may already be closed: on
-      // EOF (#2428) the prompt rejects with ExitPromptError while a submitted
-      // answer is still validating. Resuming the closed readline there would
-      // raise an unhandled ERR_USE_AFTER_CLOSE after the caller already
-      // handled the exit. Surface the error and let the user retry instead.
+      // there is nothing to resume here — and it may already be closed: an
+      // abort settles the prompt while a submitted answer is still
+      // validating. Resuming the closed readline there would raise an
+      // unhandled ERR_USE_AFTER_CLOSE after the caller already handled the
+      // abort. Surface the error and let the user retry instead.
       validationFailed(String(error));
     }
   }
@@ -137,8 +137,10 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   }, []);
 
   useKeypress((key, rl) => {
-    // Ignore keypress while our prompt is doing other processing.
+    // While validating, keys reach neither the prompt nor readline: Ctrl+D
+    // can't end the input.
     if (status !== 'idle') {
+      key.preventDefault();
       return;
     }
 

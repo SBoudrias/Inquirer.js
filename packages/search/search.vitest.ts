@@ -964,6 +964,71 @@ describe('search prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Select a country United States"`);
   });
 
+  it('lands on disabled results by arrow keys and refuses to select them', async () => {
+    const { answer, events, getScreen } = await render(search, {
+      message: 'Select a country',
+      source: () => [
+        { value: 'Canada' },
+        { value: 'France', disabled: true },
+        { value: 'Spain' },
+      ],
+    });
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a country
+        Canada
+      ❯ France (disabled)
+        Spain
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a country
+      > This option is disabled and cannot be selected.
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    // Moving on dismisses the error and the prompt answers normally.
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a country
+        Canada
+      - France (disabled)
+      ❯ Spain
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('Spain');
+  });
+
+  it.each([true, false])(
+    'stops at a disabled result at the end of the list (loop=%s)',
+    async (loop) => {
+      const { answer, events, getScreen } = await render(search, {
+        message: 'Select a country',
+        loop,
+        source: () => [{ value: 'Canada' }, { value: 'France', disabled: true }],
+      });
+
+      events.keypress('down');
+      expect(getScreen()).toContain('❯ France (disabled)');
+
+      // Past the last result the cursor wraps with loop and stays without it.
+      events.keypress('down');
+      expect(getScreen()).toContain(loop ? '❯ Canada' : '❯ France (disabled)');
+
+      if (!loop) events.keypress('up');
+      events.keypress('enter');
+      await expect(answer).resolves.toEqual('Canada');
+    },
+  );
+
   it('handles choices with descriptions', async () => {
     const choices = [
       { value: 'Stark', description: 'Winter is coming' },
@@ -1284,6 +1349,36 @@ describe('search prompt', () => {
       await expect(answer).resolves.toBe('Yorkshire');
     },
   );
+
+  it('keeps a previously submitted term out of the line on up and down', async () => {
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a place',
+      source: (term: string | undefined) =>
+        ['York', 'Yorkshire'].filter((place) => !term || place.includes(term)),
+      validate: (value: string) => value !== 'York' || 'York is unavailable',
+    });
+
+    events.type('York');
+    await nextRender();
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('York is unavailable');
+
+    // Readline remembers the submitted "York", and its up arrow recalls a
+    // remembered line that starts with the current one: navigating must not
+    // bring it back into the term being typed.
+    for (const _ of 'ork') events.keypress('backspace');
+    await nextRender();
+    events.keypress('up');
+    events.type('o');
+    await nextRender();
+    expect(getScreen().split('\n')[0]?.trimEnd()).toBe('? Select a place Yo');
+
+    events.type('rks');
+    await nextRender();
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Yorkshire');
+  });
 
   it('handles validation errors', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {

@@ -338,6 +338,26 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual(1);
   });
 
+  it('types pageSize as a positive integer', () => {
+    const withSize = (pageSize: number) =>
+      select({ message: 'Pick', choices: ['a'], pageSize });
+    expectTypeOf(withSize).returns.resolves.toEqualTypeOf<'a'>();
+
+    // Only type-checked, never called: it would render a prompt.
+    const calls = () => [
+      select({ message: 'Pick', choices: ['a'], pageSize: 7 }),
+      // @ts-expect-error - zero
+      select({ message: 'Pick', choices: ['a'], pageSize: 0 }),
+      // @ts-expect-error - negative
+      select({ message: 'Pick', choices: ['a'], pageSize: -2 }),
+      // @ts-expect-error - fraction
+      select({ message: 'Pick', choices: ['a'], pageSize: 2.5 }),
+      // @ts-expect-error - a zero among the union's members
+      select({ message: 'Pick', choices: ['a'], pageSize: Math.random() > 0.5 ? 0 : 5 }),
+    ];
+    expectTypeOf(calls).returns.items.resolves.toEqualTypeOf<'a'>();
+  });
+
   it('cycles through options', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select a number',
@@ -641,7 +661,7 @@ describe('select prompt', () => {
     await expect(answer).resolves.toEqual(numberedChoices.length);
   });
 
-  it('skip disabled options by arrow keys', async () => {
+  it('lands on disabled options by arrow keys and refuses to select them', async () => {
     const { answer, events, getScreen } = await render(select, {
       message: 'Select a topping',
       choices: [
@@ -664,23 +684,33 @@ describe('select prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`
       "? Select a topping
         Ham
+      ❯ Pineapple (disabled)
+        Pepperoni
+
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('enter');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+        Ham
+      ❯ Pineapple (disabled)
+        Pepperoni
+
+      > This option is disabled and cannot be selected.
+      ↑↓ navigate • ⏎ select"
+    `);
+
+    events.keypress('down');
+    expect(getScreen()).toMatchInlineSnapshot(`
+      "? Select a topping
+        Ham
       - Pineapple (disabled)
       ❯ Pepperoni
 
       ↑↓ navigate • ⏎ select"
     `);
 
-    events.keypress('up');
-    expect(getScreen()).toMatchInlineSnapshot(`
-      "? Select a topping
-      ❯ Ham
-      - Pineapple (disabled)
-        Pepperoni
-
-      ↑↓ navigate • ⏎ select"
-    `);
-
-    events.keypress('down');
     events.keypress('enter');
     expect(getScreen()).toMatchInlineSnapshot('"✔ Select a topping Pepperoni"');
 

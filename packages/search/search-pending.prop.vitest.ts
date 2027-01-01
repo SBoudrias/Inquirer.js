@@ -156,8 +156,12 @@ test.prop(
     // Reference model over the generated keys. The term is the characters the
     // user typed, plus the one completion a tab asks for on a batch that has
     // already settled: a key pressed while the current fetch is pending
-    // changes neither the term nor readline's line.
+    // changes neither the term nor readline's line, except enter on a term
+    // that already names the choice on screen, which answers the prompt.
     let term = '';
+    // Whether enter answered the prompt: from then on no key reaches the
+    // source, so the term timeline ends there.
+    let answered = false;
     // The mount fetches the empty query, handed to `source` as `undefined`;
     // then every change of the term asks again.
     const expectedTerms: Array<string | undefined> = [undefined];
@@ -173,6 +177,11 @@ test.prop(
     // Whether a choice is on screen and the prompt is idle: then enter would
     // answer and tab would complete.
     const isSelectable = () => !pendingFetch() && (displayed ?? 0) > 0;
+    // Whether enter answers while the batch for the term is still pending: a
+    // choice is on screen and the term already is its name (tab completed
+    // it), so the answer is the same whatever that batch returns.
+    const submitsWhilePending = () =>
+      pendingFetch() && (displayed ?? 0) > 0 && term === CHOICE;
 
     const report = async (action: string) => {
       await flush();
@@ -203,10 +212,10 @@ test.prop(
         for (const edit of round.edits) {
           const beforeEdit = term;
           if (edit === 'backspace') {
-            term = term.slice(0, -1);
+            if (!answered) term = term.slice(0, -1);
             events.keypress('backspace');
           } else {
-            term += edit;
+            if (!answered) term += edit;
             events.type(edit);
           }
           if (term !== beforeEdit) expectedTerms.push(asTerm(term));
@@ -216,7 +225,7 @@ test.prop(
         const beforeKey = term;
         switch (round.key) {
           case 'tab': {
-            if (isSelectable()) term = CHOICE;
+            if (!answered && isSelectable()) term = CHOICE;
             events.keypress('tab');
             break;
           }
@@ -226,9 +235,11 @@ test.prop(
             break;
           }
           case 'enter': {
-            // Enter on a settled batch answers the prompt: press it only when
-            // there is nothing to select, so the run can go on.
-            if (isSelectable()) break;
+            // Enter on a settled batch answers the prompt: skip it there, so
+            // the run can go on. Pressed while the batch is pending, it
+            // answers too when the term already names the choice on screen.
+            if (!answered && isSelectable()) break;
+            if (!answered && submitsWhilePending()) answered = true;
             events.keypress('enter');
             break;
           }
@@ -247,13 +258,18 @@ test.prop(
 
       // A final typed character: it turns whatever readline's line holds into
       // the next search term, so a line an earlier key left dirty shows up
-      // here.
-      term += 'z';
-      expectedTerms.push(term);
+      // here. Once the prompt answered, it reaches nothing.
+      if (!answered) {
+        term += 'z';
+        expectedTerms.push(term);
+      }
       events.type('z');
       await report(JSON.stringify('z'));
 
       expect(terms, 'the term timeline the source recorded').toEqual(expectedTerms);
+      if (answered) {
+        await expect(answer, 'the answer enter submitted').resolves.toBe(CHOICE);
+      }
     } finally {
       controller.abort();
       await answer.catch(() => {});

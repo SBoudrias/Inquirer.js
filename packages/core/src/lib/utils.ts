@@ -1,12 +1,10 @@
 import { stripVTControlCharacters } from 'node:util';
-import cliWidth from 'cli-width';
 // Measures wide characters for the fit check and right-edge check, with the
 // same measure `hardWrapAnsi` counts the grapheme clusters it breaks between:
 // both sides must agree or a wrapped row is judged one column off.
 import stringWidth from 'fast-string-width';
 import type { InquirerReadline } from '@inquirer/type';
 import { hardWrapAnsi } from './hard-wrap.ts';
-import { readline } from './hook-engine.ts';
 
 /**
  * Code unit ranges that are already NFC and paint as one column: printable
@@ -276,12 +274,34 @@ function pushLineRows(
 }
 
 /**
- * Returns the width of the given output, defaulting to the active readline's,
- * or 80 as default value.
- * @returns {number}
+ * Register an event listener and return its disposer, so registrations collapse
+ * into a single statement: `cleanups.add(listenTo(rl, 'close', handler))`.
+ *
+ * `prepend` places the listener ahead of the ones already registered on that
+ * event: an emitter that has its own listener there (readline's `data` one)
+ * only lets a listener registered before it run first.
  */
-export function readlineWidth(
-  output: InquirerReadline['output'] = readline().output,
-): number {
-  return cliWidth({ defaultWidth: 80, output });
+export function listenTo(
+  target:
+    | Pick<InquirerReadline, 'on' | 'removeListener'>
+    | Pick<NodeJS.ReadableStream, 'on' | 'prependListener' | 'removeListener'>
+    | Pick<EventTarget, 'addEventListener' | 'removeEventListener'>,
+  event: string,
+  // An event emitter's listener, whatever arguments its event carries.
+  listener: Parameters<NodeJS.ReadableStream['on']>[1],
+  { prepend = false }: { prepend?: boolean } = {},
+): () => void {
+  if (!('on' in target)) {
+    // A DOM-style target (an AbortSignal): the listener takes no event.
+    const onEvent = () => listener();
+    target.addEventListener(event, onEvent);
+    return () => target.removeEventListener(event, onEvent);
+  }
+
+  if (prepend && 'prependListener' in target) {
+    target.prependListener(event, listener);
+  } else {
+    target.on(event, listener);
+  }
+  return () => target.removeListener(event, listener);
 }

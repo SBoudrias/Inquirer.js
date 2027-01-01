@@ -220,6 +220,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
             translateSearchLabel(locale.search, label),
           ),
         },
+        i18n: { disabledError: locale.search.disabledError },
       };
       const theme = makeTheme(localeTheme, themeWithoutKeysHelpTip(config.theme ?? {}));
 

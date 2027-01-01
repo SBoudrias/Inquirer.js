@@ -1,10 +1,54 @@
+import { PassThrough } from 'node:stream';
+import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect } from 'vitest';
 import { render } from '@inquirer/testing';
 import { cursorHide, cursorShow, cursorTo } from '@inquirer/ansi';
+import { ExitPromptError } from '@inquirer/core';
 import { stripVTControlCharacters } from 'node:util';
 import password from './src/index.ts';
 
 describe('password prompt', () => {
+  it.each(['', 'John'])(
+    'ignores Ctrl+D while the TTY answer %j validates',
+    async (typed) => {
+      const { promise: validation, resolve } = Promise.withResolvers<boolean>();
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const answer = password(
+        { message: 'Password', validate: () => validation },
+        { input: stdin, output: new PassThrough() },
+      );
+      let settled = false;
+      void answer.then(
+        () => (settled = true),
+        () => (settled = true),
+      );
+
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      stdin.write(typed);
+      stdin.write('\r');
+      // Ctrl+C interrupts a validation; Ctrl+D, even on an empty line, does not.
+      stdin.write('\u0004');
+      await setImmediate();
+      expect(settled).toBe(false);
+
+      resolve(true);
+      await expect(answer).resolves.toBe(typed);
+    },
+  );
+
+  it('ends the input on Ctrl+D on an empty line', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = password(
+      { message: 'Password' },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('\u0004');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+
   it('discards keys typed during validation before restoring a rejected answer', async () => {
     const { promise, resolve } = Promise.withResolvers<string>();
     const { answer, events, nextRender } = await render(password, {
@@ -349,6 +393,45 @@ describe('password prompt', () => {
 
     events.keypress('enter');
     await expect(answer).resolves.toEqual('JoXhn');
+  });
+
+  it('keeps the cursor in place when the toggle key is a cursor move', async () => {
+    const { answer, events } = await render(password, {
+      message: 'Enter your password',
+      mask: true,
+      theme: { shortcuts: { toggleMask: { name: 'a', ctrl: true } } },
+    });
+
+    events.type('John');
+    events.keypress('left');
+    events.keypress({ name: 'a', ctrl: true });
+    events.type('X');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('JohXn');
+  });
+
+  it('keeps a rejected answer on the line and out of the history', async () => {
+    const { answer, events, nextRender } = await render(password, {
+      message: 'Enter your password',
+      validate: (value) => value !== 'ab' || 'Try again',
+    });
+
+    events.type('ab');
+    events.keypress('left');
+    events.keypress('enter');
+    await nextRender();
+    // The line and its cursor are as they were before enter.
+    events.type('X');
+    events.keypress('backspace');
+    events.keypress('backspace');
+    events.keypress('backspace');
+    // Readline's history holds no rejected answer for up to recall.
+    events.keypress('up');
+    events.type('c');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('cb');
   });
 
   it('refuses a chord no terminal can send, with the reason', async () => {

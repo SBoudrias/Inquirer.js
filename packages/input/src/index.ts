@@ -67,12 +67,16 @@ export default createPrompt<string, InputConfig>((config, done) => {
   }
 
   useKeypress(async (key, rl) => {
-    // Ignore keypress while our prompt is doing other processing.
+    // While validating, keys reach neither the prompt nor readline: Ctrl+D
+    // can't end the input, and the answer stays on the line.
     if (status !== 'idle') {
+      key.preventDefault();
       return;
     }
 
     if (isEnterKey(key)) {
+      // Readline keeps its line: a rejected answer stays there to be fixed.
+      key.preventDefault();
       const answer = value || defaultValue;
       setStatus('loading');
 
@@ -82,14 +86,9 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setStatus('done');
         done(answer);
       } else {
-        // Keys pressed while validating were ignored, but readline still added them to its line.
-        rl.clearLine(0);
         if (theme.validationFailureMode === 'clear') {
+          rl.clearLine(0);
           setValue('');
-        } else {
-          // Reset the readline line value to the previous value. On line event, the value
-          // get cleared, forcing the user to re-enter the value instead of fixing it.
-          rl.write(value);
         }
         setError(isValid);
         setStatus('idle');
@@ -100,15 +99,13 @@ export default createPrompt<string, InputConfig>((config, done) => {
         setError(undefined);
       }
     } else if (isTabKey(key)) {
+      // Tab completes the default; it never inserts a tab character.
+      key.preventDefault();
       if (!value && defaultValue !== '') {
         setDefaultValue('');
-        rl.clearLine(0); // Remove the tab character.
         rl.write(defaultValue);
         setValue(defaultValue);
         setError(undefined);
-      } else if (rl.line !== value) {
-        // Undo just the tab readline inserted, keeping the cursor in place.
-        rl.write('', { name: 'backspace' });
       }
     } else {
       setValue(rl.line);

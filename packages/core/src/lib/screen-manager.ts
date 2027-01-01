@@ -1,5 +1,6 @@
 import { stripVTControlCharacters } from 'node:util';
-import { readlineWidth, wrapContent } from './utils.ts';
+import cliWidth from 'cli-width';
+import { wrapContent } from './utils.ts';
 import {
   cursorDown,
   cursorLeft,
@@ -76,6 +77,11 @@ export default class ScreenManager {
     this.rl = rl;
     this.cursorPos = rl.getCursorPos();
     this.syncCursorSnapshot();
+  }
+
+  /** The output's width in columns, or 80 when it reports none. */
+  get width(): number {
+    return cliWidth({ defaultWidth: 80, output: this.rl.output });
   }
 
   private getCursor(): number | undefined {
@@ -162,7 +168,7 @@ export default class ScreenManager {
       this.lastColumns = columns;
     }
 
-    const width = readlineWidth(this.rl.output);
+    const { width } = this;
     const wrapped = wrapContent(content, width, rawPromptLine);
     let wrappedText = wrapped.text;
 
@@ -234,7 +240,7 @@ export default class ScreenManager {
     if (cursor === undefined || stripVTControlCharacters(line) === line) {
       return this.rl.getCursorPos();
     }
-    const width = readlineWidth(this.rl.output);
+    const { width } = this;
     if (width <= 0) return this.rl.getCursorPos();
     return displayPosition(this.prompt + visibleBeforeCursor(line, cursor), width);
   }

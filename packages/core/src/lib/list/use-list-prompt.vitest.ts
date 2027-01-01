@@ -334,7 +334,7 @@ describe('useListPrompt', () => {
     expect(result.liveNameAfterCopyMutation).toBe('apple');
   });
 
-  it('skips disabled choices and renders all-disabled lists cleanly', async () => {
+  it('stops on disabled choices, skips separators, and renders all-disabled lists cleanly', async () => {
     const prompt = createPrompt<
       string | undefined,
       { choices: ReadonlyArray<Choice<string> | Separator> }
@@ -370,15 +370,23 @@ describe('useListPrompt', () => {
       choices: [
         { value: 'a', name: 'A', disabled: true },
         { value: 'b', name: 'B' },
+        new Separator(),
         { value: 'c', name: 'C', disabled: 'nope' },
         { value: 'd', name: 'D' },
       ],
     });
-    expect(mixed.getScreen()).toBe(['- A', '> B', '- C', '- D'].join('\n'));
+    // Initial focus still picks the first selectable choice.
+    expect(mixed.getScreen()).toBe(['- A', '> B', '---', '- C', '- D'].join('\n'));
     mixed.events.keypress('down');
-    expect(mixed.getScreen()).toBe(['- A', '- B', '- C', '> D'].join('\n'));
+    expect(mixed.getScreen()).toBe(['- A', '- B', '---', '> C', '- D'].join('\n'));
     mixed.events.keypress('down');
-    expect(mixed.getScreen()).toBe(['- A', '> B', '- C', '- D'].join('\n'));
+    expect(mixed.getScreen()).toBe(['- A', '- B', '---', '- C', '> D'].join('\n'));
+    mixed.events.keypress('down');
+    expect(mixed.getScreen()).toBe(['> A', '- B', '---', '- C', '- D'].join('\n'));
+    mixed.events.keypress('up');
+    mixed.events.keypress('up');
+    expect(mixed.getScreen()).toBe(['- A', '- B', '---', '> C', '- D'].join('\n'));
+    mixed.events.keypress('up');
     mixed.events.keypress('enter');
     await expect(mixed.answer).resolves.toBe('b');
   });

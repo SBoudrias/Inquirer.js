@@ -19,7 +19,7 @@ import type { Theme, Status } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice as BaseChoice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
-import type { PartialDeep } from '@inquirer/type';
+import type { PartialDeep, PositiveInteger } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
 
@@ -88,11 +88,11 @@ type NormalizedChoice<Value> = {
   checked: boolean;
 };
 
-type CheckboxConfig<Value = string> = {
+type CheckboxConfig<Value = string, PageSize extends number = number> = {
   message: string;
   /** @deprecated Has no effect. Use `theme.prefix` instead. */
   prefix?: string;
-  pageSize?: number;
+  pageSize?: PositiveInteger<PageSize>;
   choices: ReadonlyArray<Value | Choice<Value> | Separator>;
   loop?: boolean;
   required?: boolean;
@@ -108,7 +108,10 @@ type CheckboxConfig<Value = string> = {
 };
 
 export default createPrompt(
-  <const Value>(config: CheckboxConfig<Value>, done: (value: Array<Value>) => void) => {
+  <const Value, PageSize extends number = number>(
+    config: CheckboxConfig<Value, PageSize>,
+    done: (value: Array<Value>) => void,
+  ) => {
     const { pageSize = 7, loop = true, required, validate = () => true } = config;
     const theme = useMemo(
       () =>
@@ -212,13 +215,12 @@ export default createPrompt(
       toggle(item);
     };
 
-    useKeypress(async (key, rl) => {
-      // Checkbox handles keys directly rather than editing a line buffer;
-      // clearing readline's line prevents spaces and shortcut keys from
-      // accumulating in rl.line and Node readline's _undoStack.
-      if (rl.line.length > 0) {
-        rl.clearLine(0);
-      }
+    useKeypress(async (key) => {
+      // Checkbox handles keys directly rather than editing a line buffer: they
+      // are kept from readline, so its line stays empty. All but Ctrl+D on an
+      // idle prompt, which ends the input; while validating, every key is
+      // kept from readline, Ctrl+D too.
+      if (status !== 'idle' || !matchKeypress(key, 'ctrl+d')) key.preventDefault();
 
       if (status !== 'idle') return;
 

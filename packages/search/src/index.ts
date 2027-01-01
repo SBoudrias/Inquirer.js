@@ -19,7 +19,7 @@ import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
-import type { PartialDeep, InquirerReadline } from '@inquirer/type';
+import type { PartialDeep, InquirerReadline, PositiveInteger } from '@inquirer/type';
 
 type SearchTheme = {
   icon: { cursor: string };
@@ -28,18 +28,20 @@ type SearchTheme = {
     searchTerm: (text: string) => string;
     description: (text: string) => string;
   };
+  i18n: { disabledError: string };
 };
 
 const searchTheme: SearchTheme = {
   icon: { cursor: figures.pointer },
   style: {
-    disabled: (text: string) => styleText('dim', `- ${text}`),
+    disabled: (text: string) => styleText('dim', text),
     searchTerm: (text: string) => styleText('cyan', text),
     description: (text: string) => styleText('cyan', text),
   },
+  i18n: { disabledError: 'This option is disabled and cannot be selected.' },
 };
 
-type SearchConfig<Value = string> = {
+type SearchConfig<Value = string, PageSize extends number = number> = {
   message: string;
   source: (
     term: string | undefined,
@@ -48,7 +50,7 @@ type SearchConfig<Value = string> = {
     | ReadonlyArray<Value | Choice<Value> | Separator>
     | Promise<ReadonlyArray<Value | Choice<Value> | Separator>>;
   validate?: (value: Value) => boolean | string | Promise<string | boolean>;
-  pageSize?: number;
+  pageSize?: PositiveInteger<PageSize>;
   loop?: boolean;
   default?: NoInfer<Value>;
   initialValue?: string;
@@ -57,7 +59,8 @@ type SearchConfig<Value = string> = {
 
 type SearchResults<Value> = ReadonlyArray<Value | Choice<Value> | Separator>;
 
-// The message `validate()` gave for a value it rejected.
+// The error for a value Enter submitted and the prompt refused: the message
+// `validate()` gave, or the disabled error.
 type Rejection = { value: unknown; message: string };
 
 // Flow state of the prompt: the query the source searches on, and the
@@ -105,9 +108,9 @@ function searchReducer(state: SearchState, action: SearchAction): SearchState {
         ? { status: 'done', term: state.term, answer: action.answer }
         : state;
     case 'reject':
-      return state.status === 'validating'
-        ? { status: 'idle', term: state.term, error: action.error }
-        : state;
+      // From validating: `validate()` refused the choice. From idle: Enter
+      // on a disabled choice, refused before any validation.
+      return { status: 'idle', term: state.term, error: action.error };
     default:
       return state;
   }
@@ -168,7 +171,8 @@ function tabCompletion(
 }
 
 // The choice an up or down key moves the cursor to, or `undefined` when the
-// cursor stays: no active choice, or the list cannot move past it.
+// cursor stays: no active choice, or the list cannot move past it. The cursor
+// lands on disabled choices too; Enter on one shows the disabled error.
 function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
   active: Item | undefined,
   key: KeypressEvent,
@@ -229,7 +233,10 @@ function errorMessage(
 }
 
 export default createPrompt(
-  <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
+  <const Value, PageSize extends number = number>(
+    config: SearchConfig<Value, PageSize>,
+    done: (value: Value) => void,
+  ) => {
     const { loop = true, pageSize = 7, validate = () => true } = config;
     const theme = useMemo(
       () => makeTheme<SearchTheme>(searchTheme, config.theme),
@@ -292,7 +299,8 @@ export default createPrompt(
         if (item.disabled) {
           const disabledLabel =
             typeof item.disabled === 'string' ? item.disabled : '(disabled)';
-          return theme.style.disabled(`${item.name} ${disabledLabel}`);
+          const disabledCursor = isActive ? theme.icon.cursor : '-';
+          return theme.style.disabled(`${disabledCursor} ${item.name} ${disabledLabel}`);
         }
 
         return isActive
@@ -308,14 +316,21 @@ export default createPrompt(
     }, []);
 
     useKeypress(async (key, rl) => {
-      // Validate the choice, then complete the prompt with it, or put a term
-      // back on readline's line: the rejected term with its error, or the
-      // choice's name as a new term.
+      // Validate the choice, then complete the prompt with it, or reject it.
+      // The term stays on readline's line; a rejected choice's name becomes
+      // the new term.
       const submitChoice = async (selected: NonNullable<typeof active>) => {
         // `selected` reads the list's live data, which a batch settling during
         // `validate()` can refresh with another choice: validate, answer and
         // label the choice as it was when Enter submitted it.
         const choice = selected.toData();
+        if (!selected.isSelectable()) {
+          dispatch({
+            type: 'reject',
+            error: { value: choice.value, message: theme.i18n.disabledError },
+          });
+          return;
+        }
         dispatch({ type: 'submit' });
         const isValid = await validate(choice.value);
 
@@ -325,11 +340,8 @@ export default createPrompt(
           return;
         }
 
-        // The line event cleared readline's line, unless keys pressed while
-        // validating restored it.
         const name = stripVTControlCharacters(choice.name);
         if (isSameTerm(name, searchTerm)) {
-          restoreLine(rl, searchTerm);
           dispatch({
             type: 'reject',
             error: {
@@ -347,17 +359,20 @@ export default createPrompt(
       // `status` is this render's: each key renders before the next one in its
       // chunk runs, so it holds even when the keys arrived together.
       if (status === 'validating') {
-        // Keys pressed while validating don't reach the term: the line is put
-        // back to the term. A key that only moves the cursor leaves the line
-        // equal to the term, so the cursor stays where it moved.
-        restoreLine(rl, searchTerm);
+        // While validating, keys reach neither the prompt nor readline: Ctrl+D
+        // can't end the input, and the term stays on the line.
+        key.preventDefault();
         return;
       }
       if (status === 'loading' && isTabKey(key)) {
-        restoreLine(rl, searchTerm);
+        // Nothing to complete yet: the key never reaches the line.
+        key.preventDefault();
         return;
       }
       if (isEnterKey(key)) {
+        // The term stays on the line, to be edited if the choice is rejected
+        // or there is nothing to submit.
+        key.preventDefault();
         // While loading, the active choice is still the answer when the term
         // already is its name (Tab completed it, or it was typed out): the
         // answer is the same whatever the lookup returns.
@@ -367,22 +382,17 @@ export default createPrompt(
             isSameTerm(stripVTControlCharacters(active.name), searchTerm))
         ) {
           await submitChoice(active);
-        } else {
-          // Reset the readline line value to the previous value. On line event, the value
-          // get cleared, forcing the user to re-enter the value instead of fixing it.
-          restoreLine(rl, searchTerm);
         }
       } else if (isTabKey(key)) {
+        key.preventDefault();
         const completion = tabCompletion(active, searchTerm);
-        if (completion === undefined) {
-          // Nothing to complete.
-          restoreLine(rl, searchTerm);
-        } else {
-          restoreLine(rl, completion);
+        if (completion !== undefined) {
+          rl.clearLine(0);
+          rl.write(completion);
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
-        restoreLine(rl, searchTerm);
+        key.preventDefault();
         if (status === 'idle') {
           const target = adjacentChoice(active, key);
           if (target) {
