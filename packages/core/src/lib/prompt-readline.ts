@@ -1,6 +1,5 @@
 import * as readline from 'node:readline';
 import type { InquirerReadline } from '@inquirer/type';
-import type MuteStream from 'mute-stream';
 import type { KeypressEvent } from './key.ts';
 import { formatKey } from './key.ts';
 import { ValidationError } from './errors.ts';
@@ -70,7 +69,15 @@ export class PromptReadline {
    * Create the readline and the screen it draws on, keeping the `keypress`
    * listeners readline adds to `input`.
    */
-  constructor({ input, output }: { input: NodeJS.ReadableStream; output: MuteStream }) {
+  constructor({
+    input,
+    output,
+  }: {
+    input: NodeJS.ReadableStream;
+    // The prompt's MuteStream, typed by its shape so the published types
+    // don't depend on mute-stream's.
+    output: NodeJS.WritableStream & { mute: () => void };
+  }) {
     const readlineListeners: KeypressListener[] = [];
     const capture = (event: string | symbol, listener: KeypressListener) => {
       if (event === 'keypress') readlineListeners.push(listener);
