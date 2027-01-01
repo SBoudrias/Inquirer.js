@@ -191,9 +191,14 @@ export function usePagination<T>({
   /** Allows creating an infinitely looping list. `true` if unspecified. */
   loop?: boolean;
 }): string {
+  // `pageSize` is the number of lines in the page buffer: 0, a negative or NaN
+  // renders an empty page, and Infinity cannot be allocated. A JavaScript caller
+  // can pass a string: it is quoted so `"7"` does not read as the number 7.
   if (!Number.isInteger(pageSize) || pageSize < 1) {
+    const value: unknown = pageSize;
+    const shown = typeof value === 'string' ? `"${value}"` : String(value);
     throw new ValidationError(
-      `[@inquirer/core] pageSize must be a positive integer, got ${pageSize}.`,
+      `[@inquirer/core] The pageSize ${shown} is not a positive integer: use 1 or more lines, like 7.`,
     );
   }
 

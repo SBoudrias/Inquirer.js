@@ -209,30 +209,29 @@ describe('usePagination', () => {
     stdout.destroy();
   });
 
-  it.each([0, -1, 2.5, Number.NaN])(
-    'rejects a pageSize that is not a positive integer (%s)',
-    async (pageSize) => {
-      const listPrompt = createPrompt<string, { pageSize: number }>((config, done) => {
-        const page = usePagination({
-          items: ['a', 'b', 'c'],
-          active: 0,
-          pageSize: config.pageSize,
-          renderItem({ item }) {
-            return item;
-          },
-        });
+  // A JavaScript caller can pass any value, so the string row is not a number.
+  it.each([
+    { pageSize: 0, shown: '0' },
+    { pageSize: -1, shown: '-1' },
+    { pageSize: 2.5, shown: '2.5' },
+    { pageSize: Number.NaN, shown: 'NaN' },
+    { pageSize: Number.POSITIVE_INFINITY, shown: 'Infinity' },
+    { pageSize: '7', shown: '"7"' },
+  ])('rejects the pageSize $shown on the first render', async ({ pageSize, shown }) => {
+    const listPrompt = createPrompt<string, { pageSize: number }>((config) =>
+      usePagination({
+        items: ['a', 'b', 'c'],
+        active: 0,
+        pageSize: config.pageSize,
+        renderItem: ({ item }) => item,
+      }),
+    );
 
-        useKeypress((key) => {
-          if (isEnterKey(key)) done(page);
-        });
-
-        return page;
-      });
-
-      const { answer } = await render(listPrompt, { pageSize });
-      await expect(answer).rejects.toThrow(
-        `[@inquirer/core] pageSize must be a positive integer, got ${pageSize}.`,
-      );
-    },
-  );
+    // @ts-expect-error the string row is not a number
+    const { answer } = await render(listPrompt, { pageSize });
+    await expect(answer).rejects.toMatchObject({
+      name: 'ValidationError',
+      message: `[@inquirer/core] The pageSize ${shown} is not a positive integer: use 1 or more lines, like 7.`,
+    });
+  });
 });
