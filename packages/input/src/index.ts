@@ -44,6 +44,7 @@ type InputConfig = {
   validate?: (value: string) => boolean | string | Promise<string | boolean>;
   theme?: PartialDeep<Theme<InputTheme>>;
   pattern?: RegExp;
+  /** @deprecated Use `theme.i18n.patternError` instead. */
   patternError?: string;
 };
 
@@ -63,6 +64,7 @@ export default createPrompt<string, InputConfig>((config, done) => {
   const prefix = usePrefix({ status, theme });
 
   async function validate(value: string): Promise<true | string> {
+    // oxlint-disable-next-line typescript/no-deprecated -- the prompt honors the legacy patternError option
     const { required, pattern, patternError = theme.i18n.patternError } = config;
     if (required && !value) {
       return theme.i18n.requiredError;
