@@ -476,6 +476,9 @@ function useListPromptInternal<InputChoice extends Choice<unknown>, Extra extend
         // from `slot.data`, so bulk `choices.forEach(...)` updates allocate zero
         // new Proxies or arrays and observe the latest state synchronously.
         slot.data = { ...slot.data, ...patch };
+        if (activeSlotRef.current === slot && slot.data.disabled) {
+          activeSlotRef.current = findFirstSelectableSlot(slot.store.slots);
+        }
         setRevision((r) => r + 1);
       },
     };
