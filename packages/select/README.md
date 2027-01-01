@@ -160,7 +160,7 @@ const answer = await select({
 | message  | `string`                | yes      | The question to ask                                                                                                                         |
 | choices  | `Choice[]`              | yes      | List of the available choices.                                                                                                              |
 | default  | `string`                | no       | Defines in front of which item the cursor will initially appear. When omitted, the cursor will appear on the first selectable item.         |
-| pageSize | `number`                | no       | By default, lists of choice longer than 7 will be paginated. Use this option to control how many choices will appear on the screen at once. |
+| pageSize | `number`                | no       | By default, lists of choice longer than 7 will be paginated. Use a positive integer to control how many choices show on the screen at once. |
 | loop     | `boolean`               | no       | Defaults to `true`. When set to `false`, the cursor will be constrained to the top and bottom of the choice list without looping.           |
 | theme    | [See Theming](#Theming) | no       | Customize look of the prompt.                                                                                                               |
 

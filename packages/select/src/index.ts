@@ -19,7 +19,7 @@ import type { Theme, Status } from '@inquirer/core';
 import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { cursorHide } from '@inquirer/ansi';
-import type { PartialDeep } from '@inquirer/type';
+import type { PartialDeep, PositiveInteger } from '@inquirer/type';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
 
@@ -78,17 +78,20 @@ const selectTheme: SelectTheme = {
   indexMode: 'hidden',
 };
 
-type SelectConfig<Value> = {
+type SelectConfig<Value, PageSize extends number = number> = {
   message: string;
   choices: ReadonlyArray<Value | Choice<Value> | Separator>;
-  pageSize?: number;
+  pageSize?: PositiveInteger<PageSize>;
   loop?: boolean;
   default?: NoInfer<Value>;
   theme?: PartialDeep<Theme<SelectTheme>>;
 };
 
 export default createPrompt(
-  <const Value>(config: SelectConfig<Value>, done: (value: Value) => void) => {
+  <const Value, PageSize extends number = number>(
+    config: SelectConfig<Value, PageSize>,
+    done: (value: Value) => void,
+  ) => {
     const { loop = true, pageSize = 7 } = config;
     const theme = useMemo(
       () => makeTheme<SelectTheme>(selectTheme, config.theme),

@@ -1,5 +1,10 @@
 import { test, expectTypeOf } from 'vitest';
-import type { DistributiveMerge, PartialDeep, UnionToIntersection } from './src/index.ts';
+import type {
+  DistributiveMerge,
+  PartialDeep,
+  PositiveInteger,
+  UnionToIntersection,
+} from './src/index.ts';
 
 test('DistributiveMerge', () => {
   expectTypeOf<
@@ -17,6 +22,15 @@ test('PartialDeep', () => {
   expectTypeOf<PartialDeep<{ a: { b: string } }>>().toEqualTypeOf<{
     a?: { b?: string | undefined } | undefined;
   }>();
+});
+
+test('PositiveInteger', () => {
+  expectTypeOf<PositiveInteger<7>>().toEqualTypeOf<7>();
+  expectTypeOf<PositiveInteger<number>>().toEqualTypeOf<number>();
+  expectTypeOf<PositiveInteger<0>>().toBeNever();
+  expectTypeOf<PositiveInteger<-2>>().toBeNever();
+  expectTypeOf<PositiveInteger<2.5>>().toBeNever();
+  expectTypeOf<PositiveInteger<1e-7>>().toBeNever();
 });
 
 test('UnionToIntersection', () => {

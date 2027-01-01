@@ -19,7 +19,7 @@ import { useListPrompt } from '@inquirer/core/list';
 import type { Choice } from '@inquirer/core/list';
 import { stripVTControlCharacters, styleText } from 'node:util';
 import figures from '@inquirer/figures';
-import type { PartialDeep, InquirerReadline } from '@inquirer/type';
+import type { PartialDeep, InquirerReadline, PositiveInteger } from '@inquirer/type';
 
 type SearchTheme = {
   icon: { cursor: string };
@@ -41,7 +41,7 @@ const searchTheme: SearchTheme = {
   i18n: { disabledError: 'This option is disabled and cannot be selected.' },
 };
 
-type SearchConfig<Value = string> = {
+type SearchConfig<Value = string, PageSize extends number = number> = {
   message: string;
   source: (
     term: string | undefined,
@@ -50,7 +50,7 @@ type SearchConfig<Value = string> = {
     | ReadonlyArray<Value | Choice<Value> | Separator>
     | Promise<ReadonlyArray<Value | Choice<Value> | Separator>>;
   validate?: (value: Value) => boolean | string | Promise<string | boolean>;
-  pageSize?: number;
+  pageSize?: PositiveInteger<PageSize>;
   loop?: boolean;
   default?: NoInfer<Value>;
   initialValue?: string;
@@ -215,7 +215,10 @@ function errorMessage(
 }
 
 export default createPrompt(
-  <const Value>(config: SearchConfig<Value>, done: (value: Value) => void) => {
+  <const Value, PageSize extends number = number>(
+    config: SearchConfig<Value, PageSize>,
+    done: (value: Value) => void,
+  ) => {
     const { loop = true, pageSize = 7, validate = () => true } = config;
     const theme = useMemo(
       () => makeTheme<SearchTheme>(searchTheme, config.theme),
