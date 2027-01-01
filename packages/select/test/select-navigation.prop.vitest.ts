@@ -163,7 +163,9 @@ class Submit implements fc.AsyncCommand<Model, Real> {
     r.events.keypress('enter');
     await afterKeypress();
     if (!r.items[m.active]!.enabled) {
-      // Enter on a disabled item says so and keeps the prompt open.
+      // Enter on a disabled item says so and keeps the prompt open; the line
+      // event still clears readline's line, so digits start over.
+      m.line = '';
       expect(r.getScreen(), 'shows the disabled error').toContain(
         'This option is disabled and cannot be selected.',
       );
