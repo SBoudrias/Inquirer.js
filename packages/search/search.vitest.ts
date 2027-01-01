@@ -1253,6 +1253,36 @@ describe('search prompt', () => {
     },
   );
 
+  it('keeps a previously submitted term out of the line on up and down', async () => {
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a place',
+      source: (term: string | undefined) =>
+        ['York', 'Yorkshire'].filter((place) => !term || place.includes(term)),
+      validate: (value: string) => value !== 'York' || 'York is unavailable',
+    });
+
+    events.type('York');
+    await nextRender();
+    events.keypress('enter');
+    await nextRender();
+    expect(getScreen()).toContain('York is unavailable');
+
+    // Readline remembers the submitted "York", and its up arrow recalls a
+    // remembered line that starts with the current one: navigating must not
+    // bring it back into the term being typed.
+    for (const _ of 'ork') events.keypress('backspace');
+    await nextRender();
+    events.keypress('up');
+    events.type('o');
+    await nextRender();
+    expect(getScreen().split('\n')[0]?.trimEnd()).toBe('? Select a place Yo');
+
+    events.type('rks');
+    await nextRender();
+    events.keypress('enter');
+    await expect(answer).resolves.toBe('Yorkshire');
+  });
+
   it('handles validation errors', async () => {
     const { answer, events, getScreen, nextRender } = await render(search, {
       message: 'Select a Canadian province',
