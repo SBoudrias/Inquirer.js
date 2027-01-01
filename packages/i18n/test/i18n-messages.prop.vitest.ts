@@ -62,7 +62,13 @@ const messageKeys: ReadonlyArray<
   ['password.validationError', (locale) => locale.password.validationError],
   ['input.requiredError', (locale) => locale.input?.requiredError],
   ['input.validationError', (locale) => locale.input?.validationError],
+  ['input.patternError', (locale) => locale.input?.patternError],
   ['number.validationError', (locale) => locale.number?.validationError],
+  ['number.minError', (locale) => locale.number?.minError?.(5)],
+  ['number.maxError', (locale) => locale.number?.maxError?.(5)],
+  ['number.rangeError', (locale) => locale.number?.rangeError?.(5, 10)],
+  ['number.stepError', (locale) => locale.number?.stepError?.(5)],
+  ['number.stepError from min', (locale) => locale.number?.stepError?.(5, 3)],
 ];
 
 const catalogArb = fc.constantFrom(...catalogs);
@@ -442,7 +448,41 @@ const scripts = {
       (signal) => render(prompts.number, { message: 'Age?', required: true }, { signal }),
       submit,
     ),
+
+  // The answers below break a rule of the prompt's own config, so the
+  // prompt shows its built-in message for that rule.
+  inputPattern: (prompts: PromptSet) =>
+    show(
+      (signal) =>
+        render(prompts.input, { message: 'Code?', pattern: /^\d+$/ }, { signal }),
+      async ({ events, nextRender }) => {
+        events.type('abc');
+        await submit({ events, nextRender });
+      },
+    ),
+
+  numberMin: (prompts: PromptSet) => showNumberOff(prompts, { min: 5 }, '4'),
+  numberMax: (prompts: PromptSet) => showNumberOff(prompts, { max: 5 }, '6'),
+  numberRange: (prompts: PromptSet) => showNumberOff(prompts, { min: 5, max: 10 }, '11'),
+  numberStep: (prompts: PromptSet) => showNumberOff(prompts, { step: 5 }, '7'),
+  numberStepFromMin: (prompts: PromptSet) =>
+    showNumberOff(prompts, { step: 5, min: 3 }, '7'),
 };
+
+// Submit a number that breaks one of its prompt's bounds.
+function showNumberOff(
+  prompts: PromptSet,
+  bounds: { min?: number; max?: number; step?: number },
+  typed: string,
+) {
+  return show(
+    (signal) => render(prompts.number, { message: 'Age?', ...bounds }, { signal }),
+    async ({ events, nextRender }) => {
+      events.type(typed);
+      await submit({ events, nextRender });
+    },
+  );
+}
 
 type ScriptName = keyof typeof scripts;
 
@@ -611,6 +651,37 @@ const optionalErrors = [
     key: 'select.disabledError',
     read: (locale: Locale) => locale.select.disabledError,
     script: 'selectDisabled',
+  },
+  {
+    key: 'input.patternError',
+    read: (locale: Locale) => locale.input?.patternError,
+    script: 'inputPattern',
+  },
+  // The number bounds below match the ones their scripts set.
+  {
+    key: 'number.minError',
+    read: (locale: Locale) => locale.number?.minError?.(5),
+    script: 'numberMin',
+  },
+  {
+    key: 'number.maxError',
+    read: (locale: Locale) => locale.number?.maxError?.(5),
+    script: 'numberMax',
+  },
+  {
+    key: 'number.rangeError',
+    read: (locale: Locale) => locale.number?.rangeError?.(5, 10),
+    script: 'numberRange',
+  },
+  {
+    key: 'number.stepError',
+    read: (locale: Locale) => locale.number?.stepError?.(5),
+    script: 'numberStep',
+  },
+  {
+    key: 'number.stepError from min',
+    read: (locale: Locale) => locale.number?.stepError?.(5, 3),
+    script: 'numberStepFromMin',
   },
 ] as const;
 
