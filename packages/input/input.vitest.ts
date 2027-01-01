@@ -141,19 +141,23 @@ describe('input prompt', () => {
     await expect(answer).resolves.toBe('John Doe');
   });
 
-  it('rejects when Escape reaches an empty terminal prompt', { timeout: 1000 }, async () => {
-    const stdin = Object.assign(new PassThrough(), { isTTY: true });
-    const answer = input(
-      { message: 'What is your name' },
-      { input: stdin, output: new PassThrough() },
-    );
+  it(
+    'rejects when Escape reaches an empty terminal prompt',
+    { timeout: 1000 },
+    async () => {
+      const stdin = Object.assign(new PassThrough(), { isTTY: true });
+      const answer = input(
+        { message: 'What is your name' },
+        { input: stdin, output: new PassThrough() },
+      );
 
-    await setImmediate(); // Wait for the deferred first render on a TTY.
-    // A lone Escape byte, which readline emits once no sequence follows it.
-    stdin.write('\u001B');
+      await setImmediate(); // Wait for the deferred first render on a TTY.
+      // A lone Escape byte, which readline emits once no sequence follows it.
+      stdin.write('\u001B');
 
-    await expect(answer).rejects.toThrow(ExitPromptError);
-  });
+      await expect(answer).rejects.toThrow(ExitPromptError);
+    },
+  );
 
   it('ignores Escape while a TTY answer is still validating', async () => {
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
