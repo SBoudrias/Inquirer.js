@@ -128,25 +128,14 @@ function isSameTerm(name: string, term: string): boolean {
   return name.normalize() === term.normalize();
 }
 
-// Whether `line` is the term with one character inserted anywhere: the key
-// just typed, wherever the cursor was. Past the first difference, skipping
-// that one character must give the rest of the term.
-function isOneInsertion(line: string, term: string): boolean {
-  if (line.length !== term.length + 1) return false;
-  let i = 0;
-  while (i < term.length && line[i] === term[i]) i++;
-  return line.slice(i + 1) === term.slice(i);
-}
-
-// Make readline's line the term, after readline applied a key to it that does
-// not belong there. Most callers put the prompt's own term back; the Tab
-// completion and a rejected choice's name write a new term the same way.
-function restoreLine(rl: InquirerReadline, term: string): void {
-  if (isOneInsertion(rl.line, term)) {
-    // A typed character (a tab): remove just it, so the cursor stays in place.
-    rl.write('', { name: 'backspace' });
-  }
-  // Anything else puts the whole line back, which moves the cursor to the end.
+// Put the term the prompt keeps on readline's line, in place of the text it
+// showed before: a rejected choice's name becomes the new term, and Tab
+// completes the term to the active choice's name. The prompt prevents its
+// keys, so readline's line is never ahead of the term — clearing it first
+// removes the previous text, and the write leaves the cursor at the end. A
+// line that already reads as the term is left alone, so the cursor stays
+// where the user put it.
+function setLine(rl: InquirerReadline, term: string): void {
   if (rl.line !== term) {
     rl.clearLine(0);
     rl.write(term);
@@ -322,8 +311,8 @@ export default createPrompt(
             error: isValid || 'You must provide a valid value',
           });
         } else {
-          // Reset line with new search term
-          restoreLine(rl, name);
+          // The rejected choice's name becomes the new search term.
+          setLine(rl, name);
           dispatch({ type: 'input', term: name });
         }
       };
@@ -359,8 +348,7 @@ export default createPrompt(
         key.preventDefault();
         const completion = tabCompletion(active, searchTerm);
         if (completion !== undefined) {
-          rl.clearLine(0);
-          rl.write(completion);
+          setLine(rl, completion);
           dispatch({ type: 'input', term: completion });
         }
       } else if (isUpKey(key) || isDownKey(key)) {
