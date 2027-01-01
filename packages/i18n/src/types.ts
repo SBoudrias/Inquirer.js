@@ -118,6 +118,8 @@ export type InputStrings = {
   requiredError?: string;
   /** Message shown when `validate` rejects the value without a message */
   validationError?: string;
+  /** Message shown when the answer does not match `pattern` and no `patternError` is set */
+  patternError?: string;
 };
 
 /**
@@ -130,6 +132,14 @@ export type NumberStrings = {
    * without a message
    */
   validationError?: string;
+  /** Message shown when the answer is below `min` and no `max` is set */
+  minError?: (min: number) => string;
+  /** Message shown when the answer is above `max` and no `min` is set */
+  maxError?: (max: number) => string;
+  /** Message shown when the answer is outside `min`..`max`, both set */
+  rangeError?: (min: number, max: number) => string;
+  /** Message shown when the answer is off `step`; receives `min` only when it is set */
+  stepError?: (step: number, min?: number) => string;
 };
 
 /**

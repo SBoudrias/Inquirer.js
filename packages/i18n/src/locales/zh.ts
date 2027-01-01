@@ -43,9 +43,15 @@ export const locale: Locale = {
   input: {
     requiredError: '必须提供一个值',
     validationError: '必须提供有效的值',
+    patternError: '该值与预期的格式不匹配',
   },
   number: {
     validationError: '必须提供有效的数字',
+    minError: (min) => `值必须大于或等于 ${min}`,
+    maxError: (max) => `值必须小于或等于 ${max}`,
+    rangeError: (min, max) => `值必须介于 ${min} 和 ${max} 之间`,
+    stepError: (step, min) =>
+      min == null ? `值必须是 ${step} 的倍数` : `值必须是从 ${min} 起算的 ${step} 的倍数`,
   },
 };
 

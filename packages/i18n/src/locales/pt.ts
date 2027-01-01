@@ -43,9 +43,15 @@ export const locale: Locale = {
   input: {
     requiredError: 'Um valor deve ser fornecido',
     validationError: 'Um valor válido deve ser fornecido',
+    patternError: 'O valor não corresponde ao padrão esperado',
   },
   number: {
     validationError: 'Um número válido deve ser fornecido',
+    minError: (min) => `O valor deve ser no mínimo ${min}`,
+    maxError: (max) => `O valor deve ser no máximo ${max}`,
+    rangeError: (min, max) => `O valor deve estar entre ${min} e ${max}`,
+    stepError: (step, min) =>
+      `O valor deve ser um múltiplo de ${step}${min == null ? '' : ` a partir de ${min}`}`,
   },
 };
 

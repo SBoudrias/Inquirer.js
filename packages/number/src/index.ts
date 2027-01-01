@@ -38,11 +38,26 @@ type NumberTheme = {
   i18n: {
     /** Shown when the answer is not a number, or `validate` returns `false`. */
     validationError: string;
+    /** Shown when the answer is below `min` and no `max` is set. */
+    minError: (min: number) => string;
+    /** Shown when the answer is above `max` and no `min` is set. */
+    maxError: (max: number) => string;
+    /** Shown when the answer is outside `min`..`max`, both set. */
+    rangeError: (min: number, max: number) => string;
+    /** Shown when the answer is off `step`; `min` is passed only when it is set. */
+    stepError: (step: number, min?: number) => string;
   };
 };
 
 const numberTheme: NumberTheme = {
-  i18n: { validationError: 'A valid number must be provided' },
+  i18n: {
+    validationError: 'A valid number must be provided',
+    minError: (min) => `Value must be at least ${min}`,
+    maxError: (max) => `Value must be at most ${max}`,
+    rangeError: (min, max) => `Value must be between ${min} and ${max}`,
+    stepError: (step, min) =>
+      `Value must be a multiple of ${step}${min == null ? '' : ` starting from ${min}`}`,
+  },
 };
 
 function validateNumber(
@@ -52,6 +67,7 @@ function validateNumber(
     max = Infinity,
     step = 1,
   }: Pick<NumberConfig, 'min' | 'max' | 'step'>,
+  i18n: NumberTheme['i18n'],
 ): boolean | string {
   // Non-finite values are rejected too: `Infinity` cannot be typed as a
   // literal, and a decimal that overflows to it (e.g. `1e999`) should not
@@ -60,11 +76,11 @@ function validateNumber(
     return false;
   } else if (value < min || value > max) {
     // Only name the bounds that are set, the other one is infinite.
-    if (max === Infinity) return `Value must be at least ${min}`;
-    if (min === -Infinity) return `Value must be at most ${max}`;
-    return `Value must be between ${min} and ${max}`;
+    if (max === Infinity) return i18n.minError(min);
+    if (min === -Infinity) return i18n.maxError(max);
+    return i18n.rangeError(min, max);
   } else if (step !== 'any' && !isStepOf(value, step, min)) {
-    return `Value must be a multiple of ${step}${Number.isFinite(min) ? ` starting from ${min}` : ''}`;
+    return i18n.stepError(step, Number.isFinite(min) ? min : undefined);
   }
 
   return true;
@@ -93,7 +109,7 @@ export default createPrompt(
 
     // Ignore default if not valid.
     const validDefault =
-      validateNumber(config.default, config) === true
+      validateNumber(config.default, config, theme.i18n) === true
         ? config.default?.toString()
         : undefined;
     const [defaultValue, setDefaultValue] = useState<string>(validDefault ?? '');
@@ -107,7 +123,7 @@ export default createPrompt(
 
       let isValid: string | boolean = true;
       if (required || answer != null) {
-        isValid = validateNumber(answer, config);
+        isValid = validateNumber(answer, config, theme.i18n);
       }
       // An optional prompt left empty skips the range checks above but
       // still calls validate with `undefined`, so it can reject an empty

@@ -156,11 +156,24 @@ type Theme = {
     error: (text: string) => string;
     defaultAnswer: (text: string) => string;
   };
-  i18n: { validationError: string };
+  i18n: {
+    validationError: string;
+    minError: (min: number) => string;
+    maxError: (max: number) => string;
+    rangeError: (min: number, max: number) => string;
+    stepError: (step: number, min?: number) => string;
+  };
 };
 ```
 
 `i18n.validationError` is the message shown when the answer is not a number, or when `validate` returns `false` instead of a message (default: `A valid number must be provided`).
+
+The other `i18n` messages receive the bounds the answer broke:
+
+- `minError(min)`: below `min`, with no `max` set (default: `Value must be at least ${min}`).
+- `maxError(max)`: above `max`, with no `min` set (default: `Value must be at most ${max}`).
+- `rangeError(min, max)`: outside both bounds' range (default: `Value must be between ${min} and ${max}`).
+- `stepError(step, min)`: not on a `step`; `min` is `undefined` unless it is set (default: `Value must be a multiple of ${step}`, followed by ` starting from ${min}` when `min` is set).
 
 # License
 

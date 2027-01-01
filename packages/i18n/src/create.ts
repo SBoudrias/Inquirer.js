@@ -262,6 +262,7 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
         i18n: {
           requiredError: locale.input?.requiredError,
           validationError: locale.input?.validationError,
+          patternError: locale.input?.patternError,
         },
       };
       const theme = makeTheme(localeTheme, config.theme);
@@ -274,7 +275,15 @@ export function createLocalizedPrompts(locale: Locale): LocalizedPrompts {
       config: NumberConfig<Required>,
       context?: Context,
     ) {
-      const localeTheme = { i18n: { validationError: locale.number?.validationError } };
+      const localeTheme = {
+        i18n: {
+          validationError: locale.number?.validationError,
+          minError: locale.number?.minError,
+          maxError: locale.number?.maxError,
+          rangeError: locale.number?.rangeError,
+          stepError: locale.number?.stepError,
+        },
+      };
       const theme = makeTheme(localeTheme, config.theme);
 
       return numberPrompt({ ...config, theme }, context);

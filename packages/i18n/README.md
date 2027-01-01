@@ -142,8 +142,16 @@ const deLocale: Locale = {
   input: {
     requiredError: 'Ein Wert muss angegeben werden',
     validationError: 'Ein gültiger Wert muss angegeben werden',
+    patternError: 'Der Wert entspricht nicht dem erwarteten Muster',
   },
-  number: { validationError: 'Eine gültige Zahl muss angegeben werden' },
+  number: {
+    validationError: 'Eine gültige Zahl muss angegeben werden',
+    minError: (min) => `Der Wert muss mindestens ${min} sein`,
+    maxError: (max) => `Der Wert darf höchstens ${max} sein`,
+    rangeError: (min, max) => `Der Wert muss zwischen ${min} und ${max} liegen`,
+    stepError: (step, min) =>
+      `Der Wert muss ein Vielfaches von ${step}${min == null ? '' : ` ab ${min}`} sein`,
+  },
 };
 
 // Option A — use directly
