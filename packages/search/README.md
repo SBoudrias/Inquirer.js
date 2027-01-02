@@ -222,8 +222,6 @@ The prompt responds to these keys:
 | `tab`      | replace the search term with the active choice's name |
 | typed text | update the search term                                |
 
-While `validate` runs, the prompt takes no key but the ones that exit it: the term stays as it is.
-
 ## Theming
 
 You can theme a prompt by passing a `theme` object option. The theme object only need to includes the keys you wish to modify, we'll fallback on the defaults for the rest.

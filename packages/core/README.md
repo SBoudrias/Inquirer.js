@@ -145,7 +145,7 @@ useKeypress(async (key, rl) => {
 });
 ```
 
-The ways out are Ctrl+C, Ctrl+Z, and Ctrl+D on an empty line, which ends the input. A busy prompt (`useBusy`) passes readline only those. So does a prompt made with `createPrompt(view, { editableLine: false })`, one that handles every key itself, like a list; its handlers still get every key and need no `preventDefault()`.
+The ways out, the only keys readline gets from a busy prompt or from one made with `createPrompt(view, { editableLine: false })`, are Ctrl+C, Ctrl+Z, and Ctrl+D on an empty line.
 
 ## Lists
 

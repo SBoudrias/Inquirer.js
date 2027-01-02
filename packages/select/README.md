@@ -199,7 +199,6 @@ Here's each property:
 | a number    | move to the choice at that position, from `1` |
 | typed text  | move to the first choice whose name matches   |
 | `backspace` | clear the search                              |
-| `ctrl+d`    | exit the prompt                               |
 
 Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation modes globally, or override them per prompt with `theme.keybindings`: `vim` adds `k`/`j` (and disables type-to-search), and `emacs` adds `ctrl+p`/`ctrl+n`.
 

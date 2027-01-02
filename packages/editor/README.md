@@ -142,10 +142,6 @@ const answer = await editor({
 | waitForUserInput | `boolean`                                                                      | no (default to `true`) | Wait for the user to press enter before opening the editor. If `false`, open it immediately; the user will not see the question, so make sure you have a default value that provides guidance if it is unclear what input is expected. |
 | theme            | [See Theming](#Theming)                                                        | no                     | Customize look of the prompt.                                                                                                                                                                                                          |
 
-## Keys
-
-`⏎` opens the editor. While the editor is open or `validate` runs, the prompt takes no key but the ones that exit it.
-
 ## Theming
 
 You can theme a prompt by passing a `theme` object option. The theme object only need to includes the keys you wish to modify, we'll fallback on the defaults for the rest.
