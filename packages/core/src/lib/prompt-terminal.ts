@@ -31,16 +31,13 @@ export type Keypress = {
 // the line, so they leave the key's edit pending.
 const lineFree: ReadonlySet<PropertyKey> = new Set(['input', 'output']);
 
-// Core sorts the keys in three kinds:
-// - the interrupts (`alwaysReachesReadline`) always reach readline;
-// - the keys that end the input (`endsInput`) reach readline on an empty
-//   line, even while the prompt is busy or has no editable line;
-// - every other key reaches readline when the prompt has an editable line,
-//   is not busy and no handler prevents it.
-// The interrupts, and the keys that end the input on an empty line, are the
-// ways out.
+// The keys that exit or suspend the prompt always reach readline, even while
+// the prompt is busy or has no editable line: the interrupt keys, and on an
+// empty line the keys that end the input. Every other key reaches readline
+// only when the prompt has an editable line, is not busy, and no handler
+// prevents it.
 
-// The interrupt and suspend keys: readline raises SIGINT or SIGTSTP.
+// The interrupt keys: readline raises SIGINT or SIGTSTP.
 function alwaysReachesReadline(key: ReadlineKey): boolean {
   return matchKeypress(key, 'ctrl+c') || matchKeypress(key, 'ctrl+z');
 }
@@ -74,8 +71,8 @@ export class PromptTerminal {
   /**
    * Create the readline and the screen it draws on, keeping the `keypress`
    * listeners readline adds to `input`. With `editableLine: false`, the
-   * prompt shows no line for readline to edit: readline gets only the ways
-   * out.
+   * prompt shows no line for readline to edit: readline gets only the keys
+   * that exit or suspend the prompt.
    */
   constructor({
     input,
@@ -202,8 +199,8 @@ export class PromptTerminal {
 
   /**
    * Add a rule saying whether the prompt is busy; the disposer removes it.
-   * While any rule says so, no handler runs and readline gets only the ways
-   * out.
+   * While any rule says so, no handler runs and readline gets only the keys
+   * that exit or suspend the prompt.
    */
   busyWhile(rule: () => boolean): () => void {
     this.#busyRules.add(rule);
@@ -247,7 +244,7 @@ export class PromptTerminal {
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
     if (this.#isBusy()) {
       // A busy prompt responds to no key: the line stays as it is, and only
-      // a way out reaches readline.
+      // a key that exits or suspends the prompt reaches readline.
       if (alwaysReachesReadline(key) || this.#endsInputHere(key)) {
         this.#toReadline(input, key);
       }
@@ -272,7 +269,8 @@ export class PromptTerminal {
   ): { keypress: Keypress; applyEdit: () => void } {
     const uncancelable = alwaysReachesReadline(key);
     // A prompt without an editable line keeps every key from readline but the
-    // ways out: its handlers' own preventDefault() is then a no-op.
+    // ones that exit or suspend it: its handlers' own preventDefault() is
+    // then a no-op.
     let state: 'pending' | 'applied' | 'prevented' =
       this.#editableLine || uncancelable || endsInput(key) ? 'pending' : 'prevented';
     const applyEdit = () => {

@@ -104,7 +104,7 @@ Hooks are called in the same order on every render: never in a condition, a loop
 | `useMemo(fn, deps)`                         | The result of `fn`, recomputed when a dependency changes.                                                                                 |
 | `useEffect((rl) => cleanup?, deps)`         | Runs after the render when a dependency changes, with the readline. The cleanup runs before the next run and when the prompt settles.     |
 | `useKeypress((key, rl) => void \| Promise)` | Called on every keypress. State set in the handler renders once, after it returns; an error it throws or rejects with rejects the prompt. |
-| `useBusy(busy)`                             | While `busy` (e.g. `status !== 'idle'`), no handler runs and readline gets only the [ways out](#keys).                                    |
+| `useBusy(busy)`                             | While `busy` (e.g. `status !== 'idle'`), the prompt ignores every key but the ones that exit or suspend it ([keys](#keys)).               |
 | `usePrefix({ status, theme })`              | The line's prefix, or a spinner while `status` is `'loading'` ([status and theme](#status-and-theme)).                                    |
 | `useAsyncSource(source, deps)`              | A snapshot of an async lookup ([async sources](#async-sources)).                                                                          |
 | `useListPrompt(options)`                    | From `@inquirer/core/list`: choices, the active one, and the visible page ([lists](#lists)).                                              |
@@ -145,7 +145,9 @@ useKeypress(async (key, rl) => {
 });
 ```
 
-The ways out, the only keys readline gets from a busy prompt or from one made with `createPrompt(view, { editableLine: false })`, are Ctrl+C, Ctrl+Z, and Ctrl+D on an empty line.
+While a prompt is busy (`useBusy`), readline gets only the keys that exit or suspend it: Ctrl+C, Ctrl+Z, and Ctrl+D on an empty line. Every other key is dropped: no handler runs, and the line stays as it was.
+
+A prompt built with `createPrompt(view, { editableLine: false })` has no line for readline to edit. Readline gets the same three keys and nothing else, while the handlers still get every key and need no `key.preventDefault()`.
 
 ## Lists
 
