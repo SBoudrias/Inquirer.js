@@ -144,7 +144,7 @@ const answer = await editor({
 
 ## Keys
 
-`⏎` opens the editor. While the editor is open, the prompt takes no key but `ctrl+c`, which exits it. While `validate` runs, `ctrl+d` exits it too.
+`⏎` opens the editor. While the editor is open or `validate` runs, the prompt takes no key but the ones that exit it.
 
 ## Theming
 

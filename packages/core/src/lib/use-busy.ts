@@ -4,10 +4,8 @@ import { terminal } from './hook-engine.ts';
 
 /**
  * While `busy`, the prompt takes no key: none of its `useKeypress` handlers
- * runs, and readline gets no key, so its line stays as it is. Only the ways
- * out still reach readline: Ctrl+C and Ctrl+Z, and on an empty line the keys
- * that end the input (Ctrl+D). Several calls in a prompt: it is busy while
- * any of them says so. It draws nothing; `usePrefix` shows the spinner.
+ * runs, and readline gets only the keys that interrupt or end the input, so
+ * its line stays as it is. A prompt is busy while any of its calls says so.
  */
 export function useBusy(busy: boolean): void {
   // Each key renders before the next key of its chunk is dispatched, so the

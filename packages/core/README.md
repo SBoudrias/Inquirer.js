@@ -104,7 +104,7 @@ Hooks are called in the same order on every render: never in a condition, a loop
 | `useMemo(fn, deps)`                         | The result of `fn`, recomputed when a dependency changes.                                                                                 |
 | `useEffect((rl) => cleanup?, deps)`         | Runs after the render when a dependency changes, with the readline. The cleanup runs before the next run and when the prompt settles.     |
 | `useKeypress((key, rl) => void \| Promise)` | Called on every keypress. State set in the handler renders once, after it returns; an error it throws or rejects with rejects the prompt. |
-| `useBusy(busy)`                             | While `busy`, the prompt takes no key: no handler runs and readline gets none but the ways out ([keys](#keys)).                           |
+| `useBusy(busy)`                             | While `busy` (e.g. `status !== 'idle'`), no handler runs and readline gets only the [ways out](#keys).                                    |
 | `usePrefix({ status, theme })`              | The line's prefix, or a spinner while `status` is `'loading'` ([status and theme](#status-and-theme)).                                    |
 | `useAsyncSource(source, deps)`              | A snapshot of an async lookup ([async sources](#async-sources)).                                                                          |
 | `useListPrompt(options)`                    | From `@inquirer/core/list`: choices, the active one, and the visible page ([lists](#lists)).                                              |
@@ -145,23 +145,7 @@ useKeypress(async (key, rl) => {
 });
 ```
 
-A prompt that validates an answer is busy: `useBusy(status !== 'idle')` keeps every key from its handlers and from readline, so the answer on the line stays as it is. Only the ways out still reach readline: Ctrl+C and Ctrl+Z, and Ctrl+D on an empty line, which ends the input. A prompt with several `useBusy` calls is busy while any of them says so. `useBusy` draws nothing: `usePrefix` shows the spinner.
-
-```ts
-const [status, setStatus] = useState<Status>('idle');
-useBusy(status !== 'idle');
-
-useKeypress(async (key) => {
-  if (isEnterKey(key)) {
-    setStatus('loading'); // the next key finds the prompt busy
-    const isValid = await config.validate(value);
-    setStatus('idle');
-    // ...
-  }
-});
-```
-
-A prompt that handles every key itself, like a list, shows no line for readline to edit. `createPrompt(view, { editableLine: false })` keeps every key from readline but Ctrl+C, Ctrl+Z and Ctrl+D, which ends the input, so the handlers need no `preventDefault()`. They still get every key, unless the prompt is busy.
+The ways out are Ctrl+C, Ctrl+Z, and Ctrl+D on an empty line, which ends the input. A busy prompt (`useBusy`) passes readline only those. So does a prompt made with `createPrompt(view, { editableLine: false })`, one that handles every key itself, like a list; its handlers still get every key and need no `preventDefault()`.
 
 ## Lists
 

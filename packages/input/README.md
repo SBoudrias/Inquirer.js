@@ -143,7 +143,7 @@ const answer = await input({ message: 'Enter your name' });
 
 ## Keys
 
-While `validate` runs, the prompt takes no key: the answer stays on the line. `ctrl+c` still exits, and so does `ctrl+d` on an empty line.
+While `validate` runs, the prompt takes no key but the ones that exit it: the answer stays on the line.
 
 ## Theming
 

@@ -57,8 +57,8 @@ type PromptOptions = {
   /**
    * Whether the prompt shows a line readline edits (the default). A prompt
    * that handles every key itself, like a list, sets it to `false`: readline
-   * then gets only Ctrl+C, Ctrl+Z and the keys that end the input (Ctrl+D),
-   * and its line stays empty.
+   * then gets only the keys that interrupt or end the input, and its line
+   * stays empty.
    */
   editableLine?: boolean;
 };

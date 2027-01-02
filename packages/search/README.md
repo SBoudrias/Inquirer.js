@@ -222,7 +222,7 @@ The prompt responds to these keys:
 | `tab`      | replace the search term with the active choice's name |
 | typed text | update the search term                                |
 
-While `validate` runs, the prompt takes no key: the term stays as it is. `ctrl+c` still exits, and so does `ctrl+d` on an empty term.
+While `validate` runs, the prompt takes no key but the ones that exit it: the term stays as it is.
 
 ## Theming
 

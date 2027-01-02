@@ -98,7 +98,7 @@ function editorPrompt(
       rl.resume();
     } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
       // The readline closed because the prompt settled while the editor was
-      // open (aborted, or Ctrl+C): the edited text has nowhere to go.
+      // open (aborted, or interrupted): the edited text has nowhere to go.
       // Piped stdin ending is the other close case: the prompt stays alive
       // and settles with the edited text on its own.
       return;
@@ -144,8 +144,9 @@ function editorPrompt(
   }, []);
 
   useKeypress((key, rl) => {
-    // A Ctrl+D in the chunk of the Enter that opened the editor is no way out
-    // the user chose: the edit goes on. Busy would let it end the input.
+    // A key in the chunk of the Enter that opened the editor is no way out the
+    // user chose, even one that ends the input: the edit goes on. Busy would
+    // let that one through.
     if (isEditorOpen.current) {
       key.preventDefault();
       return;

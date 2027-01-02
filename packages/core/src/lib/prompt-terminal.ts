@@ -32,19 +32,21 @@ export type Keypress = {
 const lineFree: ReadonlySet<PropertyKey> = new Set(['input', 'output']);
 
 // Core sorts the keys in three kinds:
-// - the interrupt and suspend keys, ctrl+c (SIGINT) and ctrl+z (SIGTSTP),
-//   always reach readline, even while the prompt is busy;
-// - the keys that end the input (see `endsInput`) reach readline on an empty
+// - the interrupts (`alwaysReachesReadline`) always reach readline;
+// - the keys that end the input (`endsInput`) reach readline on an empty
 //   line, even while the prompt is busy or has no editable line;
 // - every other key reaches readline when the prompt has an editable line,
 //   is not busy and no handler prevents it.
+// The interrupts, and the keys that end the input on an empty line, are the
+// ways out.
+
+// The interrupt and suspend keys: readline raises SIGINT or SIGTSTP.
 function alwaysReachesReadline(key: ReadlineKey): boolean {
   return matchKeypress(key, 'ctrl+c') || matchKeypress(key, 'ctrl+z');
 }
 
-// A key ends the input when readline gets Ctrl+D for it on an empty line:
-// readline then closes, and the prompt exits. On a line with text, Ctrl+D
-// deletes the character under the cursor instead.
+// The keys that end the input: on an empty line, readline closes on them and
+// the prompt exits; on a line with text, they are edits.
 function endsInput(key: ReadlineKey): boolean {
   return matchKeypress(key, 'ctrl+d');
 }
@@ -72,8 +74,8 @@ export class PromptTerminal {
   /**
    * Create the readline and the screen it draws on, keeping the `keypress`
    * listeners readline adds to `input`. With `editableLine: false`, the
-   * prompt shows no line for readline to edit: readline gets only Ctrl+C,
-   * Ctrl+Z and the keys that end the input.
+   * prompt shows no line for readline to edit: readline gets only the ways
+   * out.
    */
   constructor({
     input,
@@ -200,8 +202,8 @@ export class PromptTerminal {
 
   /**
    * Add a rule saying whether the prompt is busy; the disposer removes it.
-   * While any rule says so, no handler runs and readline gets only the
-   * interrupt keys, and the keys that end the input on an empty line.
+   * While any rule says so, no handler runs and readline gets only the ways
+   * out.
    */
   busyWhile(rule: () => boolean): () => void {
     this.#busyRules.add(rule);
@@ -270,8 +272,7 @@ export class PromptTerminal {
   ): { keypress: Keypress; applyEdit: () => void } {
     const uncancelable = alwaysReachesReadline(key);
     // A prompt without an editable line keeps every key from readline but the
-    // interrupts and the ones that end the input: its handlers' own
-    // preventDefault() is then a no-op.
+    // ways out: its handlers' own preventDefault() is then a no-op.
     let state: 'pending' | 'applied' | 'prevented' =
       this.#editableLine || uncancelable || endsInput(key) ? 'pending' : 'prevented';
     const applyEdit = () => {
