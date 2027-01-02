@@ -9,6 +9,7 @@ import {
   useKeypress,
   usePrefix,
   isEnterKey,
+  matchKeypress,
   makeTheme,
 } from '@inquirer/core';
 import type { Theme, Status } from '@inquirer/core';
@@ -90,8 +91,8 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     if (!rlState.closed) {
       rl.resume();
     } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
-      // The readline closed because the prompt settled while the editor was
-      // open (aborted, or Ctrl+D pressed before): the edited text has nowhere to go.
+      // The readline closed because the prompt was aborted while the editor
+      // was open: the edited text has nowhere to go.
       // Piped stdin ending is the other close case: the prompt stays alive
       // and settles with the edited text on its own.
       return;
@@ -137,10 +138,15 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   }, []);
 
   useKeypress((key, rl) => {
-    // While validating, keys reach neither the prompt nor readline: Ctrl+D
-    // can't end the input.
-    if (status !== 'idle') {
+    // Nothing is typed at this prompt: every key but Ctrl+D is kept from
+    // readline, so its line stays empty and Ctrl+D on an idle prompt ends the
+    // input. While the editor is open or the answer validates, Ctrl+D is kept
+    // from readline too.
+    if (status !== 'idle' || isEditorOpen.current || !matchKeypress(key, 'ctrl+d')) {
       key.preventDefault();
+    }
+
+    if (status !== 'idle') {
       return;
     }
 
