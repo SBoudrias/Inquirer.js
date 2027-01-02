@@ -161,7 +161,7 @@ useKeypress(async (key) => {
 });
 ```
 
-A prompt that handles every key itself, like a list, shows no line for readline to edit. `createPrompt(view, { editableLine: false })` keeps every key from readline but Ctrl+D, which ends the input, so the handlers need no `preventDefault()`. They still get every key, unless the prompt is busy.
+A prompt that handles every key itself, like a list, shows no line for readline to edit. `createPrompt(view, { editableLine: false })` keeps every key from readline but Ctrl+C, Ctrl+Z and Ctrl+D, which ends the input, so the handlers need no `preventDefault()`. They still get every key, unless the prompt is busy.
 
 ## Lists
 

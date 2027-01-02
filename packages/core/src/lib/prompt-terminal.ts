@@ -72,8 +72,8 @@ export class PromptTerminal {
   /**
    * Create the readline and the screen it draws on, keeping the `keypress`
    * listeners readline adds to `input`. With `editableLine: false`, the
-   * prompt shows no line for readline to edit: readline gets only the keys
-   * that end the input.
+   * prompt shows no line for readline to edit: readline gets only Ctrl+C,
+   * Ctrl+Z and the keys that end the input.
    */
   constructor({
     input,
@@ -229,18 +229,29 @@ export class PromptTerminal {
     return this.rl.line === '' && endsInput(key);
   }
 
+  // Readline's own handling of the key: its edit, or the signal it raises.
+  #toReadline(input: string | undefined, key: ReadlineKey): void {
+    // A handler can still use `rl` after an await, once readline closed.
+    if (this.#detached) return;
+    for (const listener of this.#readlineListeners) {
+      listener(input, key);
+    }
+  }
+
   #batch: (fn: () => void) => void = (fn) => fn();
   #releaseKeys: () => void = () => {};
   #detached = false;
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
-    const { keypress, applyEdit } = this.#keypress(input, key);
     if (this.#isBusy()) {
       // A busy prompt responds to no key: the line stays as it is, and only
       // a way out reaches readline.
-      if (alwaysReachesReadline(key) || this.#endsInputHere(key)) applyEdit();
+      if (alwaysReachesReadline(key) || this.#endsInputHere(key)) {
+        this.#toReadline(input, key);
+      }
       return;
     }
+    const { keypress, applyEdit } = this.#keypress(input, key);
     this.#batch(() => {
       // A handler that settles the prompt removes the rest while they are
       // iterated: a Set skips the removed ones.
@@ -257,21 +268,18 @@ export class PromptTerminal {
     input: string | undefined,
     key: ReadlineKey,
   ): { keypress: Keypress; applyEdit: () => void } {
+    const uncancelable = alwaysReachesReadline(key);
     // A prompt without an editable line keeps every key from readline but the
-    // ones that end the input: its handlers' own preventDefault() is then a
-    // no-op.
+    // interrupts and the ones that end the input: its handlers' own
+    // preventDefault() is then a no-op.
     let state: 'pending' | 'applied' | 'prevented' =
-      this.#editableLine || endsInput(key) ? 'pending' : 'prevented';
+      this.#editableLine || uncancelable || endsInput(key) ? 'pending' : 'prevented';
     const applyEdit = () => {
-      // A handler can still use `rl` after an await, once readline closed.
-      if (state !== 'pending' || this.#detached) return;
+      if (state !== 'pending') return;
       state = 'applied';
-      for (const listener of this.#readlineListeners) {
-        listener(input, key);
-      }
+      this.#toReadline(input, key);
     };
 
-    const uncancelable = alwaysReachesReadline(key);
     if (uncancelable) applyEdit();
 
     const preventDefault = () => {

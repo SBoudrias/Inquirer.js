@@ -10,6 +10,7 @@ import {
   HookError,
   isEnterKey,
   useBusy,
+  useEffect,
   useKeypress,
   useRef,
   useState,
@@ -534,6 +535,44 @@ describe('createPrompt without an editable line', () => {
     input.write('a\u0004');
 
     await expect(answer).rejects.toThrow('User force closed the prompt with EOF');
+  });
+
+  it.each([false, true])('lets Ctrl+C reject the prompt (busy: %s)', async (busy) => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(
+      () => {
+        useBusy(busy);
+        useKeypress(() => {});
+        return '?';
+      },
+      { editableLine: false },
+    );
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('\u0003');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+
+  it('lets Ctrl+Z reach readline', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(
+      (_config, done) => {
+        // A SIGTSTP listener keeps readline from suspending the process.
+        useEffect((rl) => {
+          rl.on('SIGTSTP', () => done('suspended'));
+        }, []);
+        return '?';
+      },
+      { editableLine: false },
+    );
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('\u001a');
+
+    await expect(answer).resolves.toBe('suspended');
   });
 });
 

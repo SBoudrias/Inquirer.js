@@ -98,7 +98,7 @@ function editorPrompt(
       rl.resume();
     } else if (!('readableEnded' in rl.input && rl.input.readableEnded)) {
       // The readline closed because the prompt settled while the editor was
-      // open (aborted, or Ctrl+D pressed before): the edited text has nowhere to go.
+      // open (aborted, or Ctrl+C): the edited text has nowhere to go.
       // Piped stdin ending is the other close case: the prompt stays alive
       // and settles with the edited text on its own.
       return;
