@@ -60,6 +60,25 @@ describe('search prompt', () => {
     },
   );
 
+  it('empties the search term on Escape and queries the source again', async () => {
+    const source = vi.fn(getListSearch(PROVINCES));
+    const { answer, events, getScreen, nextRender } = await render(search, {
+      message: 'Select a Canadian province',
+      source,
+    });
+
+    events.type('New');
+    await nextRender();
+    events.keypress('escape');
+    await nextRender();
+    // An empty term reaches the source as `undefined`, as on the first render.
+    expect(source).toHaveBeenLastCalledWith(undefined, expect.anything());
+    expect(getScreen()).toContain('? Select a Canadian province\n❯ Alberta');
+
+    events.keypress('enter');
+    await expect(answer).resolves.toEqual('AB');
+  });
+
   it('does not submit stale choices and keeps the search term while a search is pending', async () => {
     const { promise: resultsPromise, resolve: resolveResults } =
       Promise.withResolvers<Array<string>>();

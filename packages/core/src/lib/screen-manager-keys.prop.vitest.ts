@@ -45,14 +45,14 @@ const valueArb = fc
   )
   .map(([head, tail]) => head + tail);
 
-// Keys that type nothing: they move the cursor over the line, or (escape) do
-// nothing at all. Neither the line nor its visible width ever changes.
-const cursorKeyArb = fc.array(fc.constantFrom('left', 'right', 'home', 'end', 'escape'), {
+// Keys that type nothing: they move the cursor over the line. Neither the line
+// nor its visible width ever changes.
+const cursorKeyArb = fc.array(fc.constantFrom('left', 'right', 'home', 'end'), {
   maxLength: 4,
 });
 
 // Where readline puts the cursor after the key: left and right move it one
-// code unit, home and end jump to either edge, escape leaves it.
+// code unit, home and end jump to either edge.
 function cursorAfter(cursor: number, key: string, length: number): number {
   if (key === 'left') return Math.max(cursor - 1, 0);
   if (key === 'right') return Math.min(cursor + 1, length);

@@ -2106,6 +2106,21 @@ describe('checkbox input end', () => {
       await expect(answer).rejects.toThrow(ExitPromptError);
     },
   );
+
+  it('rejects when Escape reaches a terminal prompt', { timeout: 1000 }, async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = checkbox(
+      { message: 'Select a number', choices: numberedChoices },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write(' '); // Toggling a choice leaves the line empty.
+    // A lone Escape byte, which readline emits once no sequence follows it.
+    stdin.write('\u001B');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
 });
 
 describe('checkbox types', () => {

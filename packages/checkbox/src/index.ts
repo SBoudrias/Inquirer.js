@@ -223,10 +223,11 @@ export default createPrompt(
 
     useKeypress(async (key) => {
       // Checkbox handles keys directly rather than editing a line buffer: they
-      // are kept from readline, so its line stays empty. All but Ctrl+D on an
-      // idle prompt, which ends the input; while validating, every key is
-      // kept from readline, Ctrl+D too.
-      if (status !== 'idle' || !matchKeypress(key, 'ctrl+d')) key.preventDefault();
+      // are kept from readline, so its line stays empty. All but Ctrl+D and
+      // Escape on an idle prompt, which end the input; while validating, every
+      // key is kept from readline, those two too.
+      const endsInput = matchKeypress(key, 'ctrl+d') || matchKeypress(key, 'escape');
+      if (status !== 'idle' || !endsInput) key.preventDefault();
 
       if (status !== 'idle') return;
 

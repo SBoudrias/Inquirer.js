@@ -182,8 +182,10 @@ export default createPrompt(
 
     useKeypress((key) => {
       // Select handles every key itself, so readline's line stays empty: all
-      // but Ctrl+D, which ends the input.
-      if (!matchKeypress(key, 'ctrl+d')) key.preventDefault();
+      // but Ctrl+D and Escape, which end the input.
+      if (!matchKeypress(key, 'ctrl+d') && !matchKeypress(key, 'escape')) {
+        key.preventDefault();
+      }
 
       if (errorMsg) {
         setError(undefined);
@@ -209,7 +211,7 @@ export default createPrompt(
       } else if (character !== undefined) {
         typeAhead(key, character);
       } else {
-        // A key that types nothing (backspace, left/right, escape) ends the
+        // A key that types nothing (backspace, left/right) ends the
         // type-ahead: the next character starts a new search.
         typed.current = '';
       }

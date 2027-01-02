@@ -129,6 +129,8 @@ The shorthands are `matchKeypress` on one key: `isEnterKey` (Enter, which readli
 
 `key.preventDefault()` keeps a key away from readline: its line, cursor, history and kill ring stay as they were. Readline gets the key once the handler reads `rl`, returns or awaits, so `rl.line` read after deciding already holds the edit. Ctrl+C and Ctrl+Z always reach readline.
 
+Escape, once it reaches readline, clears the whole line; the cleared text stays in readline's kill ring, so Ctrl+Y brings it back. On an empty line it ends the input like Ctrl+D, and the prompt rejects with `ExitPromptError`. Handlers see the `escape` keypress first: one that calls `key.preventDefault()` keeps both from happening.
+
 ```ts
 useKeypress(async (key, rl) => {
   if (matchKeypress(key, 'ctrl+t')) {
@@ -275,7 +277,7 @@ const name = await projectName(
 
 On a TTY, keys buffered before the prompt starts are dropped by default: they are most often leftovers, like the Enter that answered the previous prompt. `keepKeypressBuffer: true` fits a caller that knows the buffered keys are type-ahead meant for this prompt.
 
-A prompt rejects with `AbortPromptError` (`cause` is the signal's reason) when its signal aborts, and with `ExitPromptError` on Ctrl+C or when a TTY input closes. `ValidationError` reports a malformed key or theme; `HookError`, a hook used outside a prompt's render or after the prompt settled. An error thrown by the view or a keypress handler rejects the prompt with that error.
+A prompt rejects with `AbortPromptError` (`cause` is the signal's reason) when its signal aborts, and with `ExitPromptError` on Ctrl+C, on Escape with an empty line, or when a TTY input closes. `ValidationError` reports a malformed key or theme; `HookError`, a hook used outside a prompt's render or after the prompt settled. An error thrown by the view or a keypress handler rejects the prompt with that error.
 
 ## Testing
 

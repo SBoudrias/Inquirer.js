@@ -38,6 +38,23 @@ function alwaysReachesReadline(key: ReadlineKey): boolean {
   return matchKeypress(key, 'ctrl+c') || matchKeypress(key, 'ctrl+z');
 }
 
+// A Ctrl+letter key as readline's decoder emits it: the control byte, with
+// the letter as its name.
+function ctrlKey(letter: string): ReadlineKey & { meta: boolean } {
+  const sequence = String.fromCharCode(letter.charCodeAt(0) - 96);
+  return { sequence, name: letter, ctrl: true, meta: false, shift: false };
+}
+
+// Readline binds nothing to Escape; a prompt gives it the keys of readline's
+// own bindings instead. On a line with text: Ctrl+E then Ctrl+U (move to the
+// end, kill to the start), so the whole line is cleared and stays in the kill
+// ring for Ctrl+Y. On an empty line: Ctrl+D, which closes readline and exits
+// the prompt.
+function readlineKeys(key: ReadlineKey, line: string): ReadonlyArray<ReadlineKey> {
+  if (!matchKeypress(key, 'escape')) return [key];
+  return line === '' ? [ctrlKey('d')] : [ctrlKey('e'), ctrlKey('u')];
+}
+
 /**
  * The prompt's terminal: its readline, with core handling its keys, and the
  * screen it paints. Readline edits its line from a `keypress` listener it adds
@@ -80,6 +97,10 @@ export class PromptTerminal {
         terminal: true,
         input,
         output,
+        // How long a lone Escape byte waits for the rest of a key sequence.
+        // At readline's 500 ms, Escape reached the prompt half a second late,
+        // and a key typed within that time was read as Alt+key.
+        escapeCodeTimeout: 50,
       }) as unknown as InquirerReadline;
       /* oxlint-enable typescript/no-unsafe-type-assertion */
     } finally {
@@ -217,8 +238,12 @@ export class PromptTerminal {
       // A handler can still use `rl` after an await, once readline closed.
       if (state !== 'pending' || this.#detached) return;
       state = 'applied';
-      for (const listener of this.#readlineListeners) {
-        listener(input, key);
+      const keys = readlineKeys(key, this.rl.line);
+      for (const readlineKey of keys) {
+        const sequence = readlineKey === key ? input : readlineKey.sequence;
+        for (const listener of this.#readlineListeners) {
+          listener(sequence, readlineKey);
+        }
       }
     };
 
