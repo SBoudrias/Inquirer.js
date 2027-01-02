@@ -9,6 +9,8 @@ import {
   ExitPromptError,
   HookError,
   isEnterKey,
+  useBusy,
+  useEffect,
   useKeypress,
   useRef,
   useState,
@@ -396,6 +398,148 @@ describe('createPrompt key dispatch', () => {
     input.write('\u0003');
 
     await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+});
+
+describe('createPrompt busy prompts', () => {
+  // A prompt with two useBusy calls, one never busy: the other turns busy on
+  // "b", so the prompt is busy while any call says so. It answers its line on
+  // Enter; `setBusy` turns it idle again.
+  const makePrompt = () => {
+    const seen: string[] = [];
+    let setBusy!: (busy: boolean) => void;
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [busy, setter] = useState(false);
+      setBusy = setter;
+      useBusy(false);
+      useBusy(busy);
+      useKeypress((key, rl) => {
+        seen.push(key.name);
+        // Readline's Enter would clear the line before it is read.
+        if (key.name === 'b' || isEnterKey(key)) key.preventDefault();
+        if (key.name === 'b') setter(true);
+        else if (isEnterKey(key)) done(rl.line);
+      });
+      return '?';
+    });
+    return { prompt, seen, setBusy: (busy: boolean) => setBusy(busy) };
+  };
+
+  it('runs no handler and keeps every key from the line while busy', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const { prompt, seen } = makePrompt();
+    const answer = prompt({}, { input, output: new PassThrough() });
+
+    input.write('ab');
+    input.write('c\r\u0004');
+    input.write('\u0003');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+    expect(seen).toEqual(['a', 'b']);
+  });
+
+  it('lets Ctrl+D end the input on an empty line while busy', async () => {
+    const input = Object.assign(new MuteStream(), { isTTY: true });
+    input.unmute();
+    const answer = makePrompt().prompt({}, { input, output: new PassThrough() });
+
+    input.write('b\u0004');
+
+    await expect(answer).rejects.toThrow('User force closed the prompt with EOF');
+  });
+
+  it('keeps Ctrl+D from a line with text while busy', async () => {
+    const input = Object.assign(new MuteStream(), { isTTY: true });
+    input.unmute();
+    const { prompt, setBusy } = makePrompt();
+    const answer = prompt({}, { input, output: new PassThrough() });
+
+    // Ctrl+A moves to the start, where Ctrl+D would delete the "x".
+    input.write('x\u0001b\u0004');
+    await setTimeout(0);
+    setBusy(false);
+    input.write('\r');
+
+    await expect(answer).resolves.toBe('x');
+  });
+});
+
+describe('createPrompt without an editable line', () => {
+  const makePrompt = (seen: string[]) =>
+    createPrompt<string, Record<string, never>>(
+      (_config, done) => {
+        useKeypress((key, rl) => {
+          // Reading the line decides nothing: the key is kept from readline
+          // already, so a later preventDefault() doesn't throw.
+          seen.push(`${key.name}:${rl.line}`);
+          key.preventDefault();
+          if (isEnterKey(key)) done(rl.line);
+        });
+        return '?';
+      },
+      { editableLine: false },
+    );
+
+  it('keeps every key from the line, and gives each one to the handlers', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const seen: string[] = [];
+    const answer = makePrompt(seen)({}, { input, output: new PassThrough() });
+
+    input.write('ab\r');
+
+    await expect(answer).resolves.toBe('');
+    expect(seen).toEqual(['a:', 'b:', 'return:']);
+  });
+
+  it('lets Ctrl+D end the input', async () => {
+    const input = Object.assign(new MuteStream(), { isTTY: true });
+    input.unmute();
+    const answer = makePrompt([])({}, { input, output: new PassThrough() });
+
+    input.write('a\u0004');
+
+    await expect(answer).rejects.toThrow('User force closed the prompt with EOF');
+  });
+
+  it.each([false, true])('lets Ctrl+C reject the prompt (busy: %s)', async (busy) => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(
+      () => {
+        useBusy(busy);
+        useKeypress(() => {});
+        return '?';
+      },
+      { editableLine: false },
+    );
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('\u0003');
+
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+
+  // Readline on Windows does nothing on Ctrl+Z: there is no SIGTSTP.
+  it.skipIf(process.platform === 'win32')('lets Ctrl+Z reach readline', async () => {
+    const input = new MuteStream();
+    input.unmute();
+    const prompt = createPrompt<string, Record<string, never>>(
+      (_config, done) => {
+        // A SIGTSTP listener keeps readline from suspending the process.
+        useEffect((rl) => {
+          rl.on('SIGTSTP', () => done('suspended'));
+        }, []);
+        return '?';
+      },
+      { editableLine: false },
+    );
+
+    const answer = prompt({}, { input, output: new PassThrough() });
+    input.write('\u001a');
+
+    await expect(answer).resolves.toBe('suspended');
   });
 });
 

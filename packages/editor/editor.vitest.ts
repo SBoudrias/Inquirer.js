@@ -1,7 +1,7 @@
 import { PassThrough } from 'node:stream';
 import { setImmediate } from 'node:timers/promises';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { AbortPromptError } from '@inquirer/core';
+import { AbortPromptError, ExitPromptError } from '@inquirer/core';
 import { render } from '@inquirer/testing';
 import { editAsync } from '@inquirer/external-editor';
 import editor from './src/index.ts';
@@ -420,13 +420,11 @@ describe('editor prompt', () => {
     expect(getScreen()).toMatchInlineSnapshot(`"✔ Add a description"`);
   });
 
-  it('ignores Ctrl+D while the edited answer is validating', async () => {
+  it('exits on Ctrl+D while the edited answer is validating', async () => {
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
     const stdout = new PassThrough();
-    const { promise: validation, resolve: resolveValidation } =
-      Promise.withResolvers<boolean>();
     const answer = editor(
-      { message: 'Add a description', validate: () => validation },
+      { message: 'Add a description', validate: () => new Promise<boolean>(() => {}) },
       { input: stdin, output: stdout },
     );
 
@@ -436,10 +434,25 @@ describe('editor prompt', () => {
     resolveEdit('value from editor');
     await setImmediate(); // The prompt is now in the 'Validating...' phase.
 
+    // The editor has no line: Ctrl+D ends the input even while busy.
     stdin.write('\u0004');
-    await setImmediate();
 
-    resolveValidation(true);
+    await expect(answer).rejects.toThrow(ExitPromptError);
+  });
+
+  it('ignores Ctrl+D arriving in the same chunk after Enter launches the editor', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = editor(
+      { message: 'Add a description' },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('\r\u0004');
+    await setImmediate();
+    expect(editAsync).toHaveBeenCalledOnce();
+
+    resolveEdit('value from editor');
     await expect(answer).resolves.toBe('value from editor');
   });
 

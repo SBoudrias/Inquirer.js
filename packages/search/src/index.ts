@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   useKeypress,
+  useBusy,
   usePrefix,
   useEffect,
   useRef,
@@ -184,7 +185,7 @@ function adjacentChoice<Item extends { prev: () => Item; next: () => Item }>(
 // The prompt's status: the state's own status, except that an idle prompt
 // whose shown batch does not answer the term yet is loading. While loading,
 // typing still changes the term and Tab and up/down do nothing; while
-// validating, the keypress handler ignores every key.
+// validating, the prompt is busy and takes no key.
 //
 // A synchronous source is loading for the one microtask its batch takes to
 // settle; the prefix waits before it shows a spinner, so that frame paints
@@ -301,6 +302,10 @@ export default createPrompt(
       }
     }, []);
 
+    // While validating, keys reach neither the prompt nor readline: the term
+    // stays on the line. While loading, typing goes on.
+    useBusy(status === 'validating');
+
     useKeypress(async (key, rl) => {
       // Validate the choice, then complete the prompt with it, or reject it.
       // The term stays on readline's line; a rejected choice's name becomes
@@ -338,12 +343,6 @@ export default createPrompt(
 
       // `status` is this render's: each key renders before the next one in its
       // chunk runs, so it holds even when the keys arrived together.
-      if (status === 'validating') {
-        // While validating, keys reach neither the prompt nor readline: Ctrl+D
-        // can't end the input, and the term stays on the line.
-        key.preventDefault();
-        return;
-      }
       if (status === 'loading' && isTabKey(key)) {
         // Nothing to complete yet: the key never reaches the line.
         key.preventDefault();

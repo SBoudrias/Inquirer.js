@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   useKeypress,
+  useBusy,
   usePrefix,
   makeTheme,
   formatKey,
@@ -221,15 +222,10 @@ export default createPrompt(
       toggle(item);
     };
 
+    // While validating, the prompt takes no key.
+    useBusy(status !== 'idle');
+
     useKeypress(async (key) => {
-      // Checkbox handles keys directly rather than editing a line buffer: they
-      // are kept from readline, so its line stays empty. All but Ctrl+D on an
-      // idle prompt, which ends the input; while validating, every key is
-      // kept from readline, Ctrl+D too.
-      if (status !== 'idle' || !matchKeypress(key, 'ctrl+d')) key.preventDefault();
-
-      if (status !== 'idle') return;
-
       if (isEnterKey(key)) {
         await submit();
       } else if (isUpKey(key, keybindings) || isDownKey(key, keybindings)) {
@@ -304,6 +300,8 @@ export default createPrompt(
 
     return `${lines}${cursorHide}`;
   },
+  // Checkbox handles every key itself: readline has no line to edit.
+  { editableLine: false },
 );
 
 export { Separator } from '@inquirer/core';

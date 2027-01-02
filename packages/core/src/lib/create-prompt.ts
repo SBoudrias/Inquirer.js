@@ -53,8 +53,19 @@ function getCallSites() {
   return result;
 }
 
+type PromptOptions = {
+  /**
+   * Whether the prompt shows a line readline edits (the default). A prompt
+   * that handles every key itself, like a list, sets it to `false`: readline
+   * then gets only the keys that exit or suspend the prompt, and its line
+   * stays empty. The handlers still get every key.
+   */
+  editableLine?: boolean;
+};
+
 export function createPrompt<Value, Config>(
   view: ViewFunction<Value, Config>,
+  { editableLine = true }: PromptOptions = {},
 ): Prompt<Value, ShallowPrettify<Config> & Config> {
   let callerFilename = getCallSites()[1]?.getFileName();
   if (callerFilename && !callerFilename.startsWith('file://')) {
@@ -77,7 +88,7 @@ export function createPrompt<Value, Config>(
 
     // Core hands each key to readline itself, after the prompt's handlers had
     // a chance to prevent it (see `PromptTerminal`).
-    const terminal = new PromptTerminal({ input, output });
+    const terminal = new PromptTerminal({ input, output, editableLine });
 
     const { promise, resolve, reject } = Promise.withResolvers<Value>();
 
@@ -160,8 +171,7 @@ export function createPrompt<Value, Config>(
 
     // A TTY closes its readline on Ctrl+D (EOF on an empty line) while the
     // prompt is pending: reject now, like SIGINT, so the caller can handle
-    // it while the process is still alive. A prompt that prevents Ctrl+D
-    // while it validates keeps readline open. Piped stdin closes
+    // it while the process is still alive, busy or not. Piped stdin closes
     // as soon as the pipe drains, possibly mid-validation too, so there
     // only clear the effect timers and let the prompt settle on its own.
     // Settlement removes this listener before it closes readline.
