@@ -402,28 +402,34 @@ describe('createPrompt key dispatch', () => {
 });
 
 describe('createPrompt busy prompts', () => {
-  // A prompt that turns busy on "b", and answers its line on Enter.
-  const makePrompt = (seen: string[] = []) =>
-    createPrompt<string, Record<string, never>>((_config, done) => {
-      const [busy, setBusy] = useState(false);
+  // A prompt with two useBusy calls, one never busy: the other turns busy on
+  // "b", so the prompt is busy while any call says so. It answers its line on
+  // Enter; `setBusy` turns it idle again.
+  const makePrompt = () => {
+    const seen: string[] = [];
+    let setBusy!: (busy: boolean) => void;
+    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
+      const [busy, setter] = useState(false);
+      setBusy = setter;
+      useBusy(false);
       useBusy(busy);
       useKeypress((key, rl) => {
         seen.push(key.name);
-        if (key.name === 'b') {
-          key.preventDefault();
-          setBusy(true);
-        } else if (isEnterKey(key)) {
-          done(rl.line);
-        }
+        // Readline's Enter would clear the line before it is read.
+        if (key.name === 'b' || isEnterKey(key)) key.preventDefault();
+        if (key.name === 'b') setter(true);
+        else if (isEnterKey(key)) done(rl.line);
       });
       return '?';
     });
+    return { prompt, seen, setBusy: (busy: boolean) => setBusy(busy) };
+  };
 
   it('runs no handler and keeps every key from the line while busy', async () => {
     const input = new MuteStream();
     input.unmute();
-    const seen: string[] = [];
-    const answer = makePrompt(seen)({}, { input, output: new PassThrough() });
+    const { prompt, seen } = makePrompt();
+    const answer = prompt({}, { input, output: new PassThrough() });
 
     input.write('ab');
     input.write('c\r\u0004');
@@ -436,7 +442,7 @@ describe('createPrompt busy prompts', () => {
   it('lets Ctrl+D end the input on an empty line while busy', async () => {
     const input = Object.assign(new MuteStream(), { isTTY: true });
     input.unmute();
-    const answer = makePrompt()({}, { input, output: new PassThrough() });
+    const answer = makePrompt().prompt({}, { input, output: new PassThrough() });
 
     input.write('b\u0004');
 
@@ -446,23 +452,7 @@ describe('createPrompt busy prompts', () => {
   it('keeps Ctrl+D from a line with text while busy', async () => {
     const input = Object.assign(new MuteStream(), { isTTY: true });
     input.unmute();
-    let setBusy!: (busy: boolean) => void;
-    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
-      const [busy, setter] = useState(false);
-      setBusy = setter;
-      useBusy(busy);
-      useKeypress((key, rl) => {
-        if (key.name === 'b') {
-          key.preventDefault();
-          setter(true);
-        } else if (isEnterKey(key)) {
-          // Readline's Enter would clear the line before it is read.
-          key.preventDefault();
-          done(rl.line);
-        }
-      });
-      return '?';
-    });
+    const { prompt, setBusy } = makePrompt();
     const answer = prompt({}, { input, output: new PassThrough() });
 
     // Ctrl+A moves to the start, where Ctrl+D would delete the "x".
@@ -472,30 +462,6 @@ describe('createPrompt busy prompts', () => {
     input.write('\r');
 
     await expect(answer).resolves.toBe('x');
-  });
-
-  it('is busy while any of its useBusy calls says so', async () => {
-    const input = new MuteStream();
-    input.unmute();
-    const seen: string[] = [];
-    const prompt = createPrompt<string, Record<string, never>>((_config, done) => {
-      const [busy, setBusy] = useState(false);
-      useBusy(false);
-      useBusy(busy);
-      useKeypress((key, rl) => {
-        seen.push(key.name);
-        if (key.name === 'b') setBusy(true);
-        if (isEnterKey(key)) done(rl.line);
-      });
-      return '?';
-    });
-
-    const answer = prompt({}, { input, output: new PassThrough() });
-    input.write('ab\r');
-    input.write('\u0003');
-
-    await expect(answer).rejects.toThrow(ExitPromptError);
-    expect(seen).toEqual(['a', 'b']);
   });
 });
 
