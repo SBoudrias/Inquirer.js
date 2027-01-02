@@ -60,20 +60,15 @@ function editorPrompt(
   const prefix = usePrefix({ status, theme });
 
   const isEditorOpen = useRef(false);
-  // The same fact as a state: the render it triggers makes the prompt busy
-  // before the next key of the chunk that opened the editor.
-  const [editorOpen, setEditorOpen] = useState(false);
 
-  // While the editor is open or the edited answer validates, the prompt takes
-  // no key.
-  useBusy(status !== 'idle' || editorOpen);
+  // While the edited answer validates, the prompt takes no key.
+  useBusy(status !== 'idle');
 
   async function startEditor(rl: InquirerReadline) {
     // Pausing the readline below doesn't stop the keys that arrived in the same
     // chunk, so a second Enter in it would open another editor.
     if (isEditorOpen.current) return;
     isEditorOpen.current = true;
-    setEditorOpen(true);
 
     // The readline can close while the editor is open: the prompt was aborted
     // through its signal, or piped stdin ended. Resuming a closed readline
@@ -96,7 +91,6 @@ function editorPrompt(
       return;
     } finally {
       isEditorOpen.current = false;
-      setEditorOpen(false);
       rl.removeListener('close', onClose);
     }
 
@@ -150,6 +144,12 @@ function editorPrompt(
   }, []);
 
   useKeypress((key, rl) => {
+    // A Ctrl+D in the chunk of the Enter that opened the editor is no way out
+    // the user chose: the edit goes on. Busy would let it end the input.
+    if (isEditorOpen.current) {
+      key.preventDefault();
+      return;
+    }
     if (isEnterKey(key)) {
       void startEditor(rl);
     }

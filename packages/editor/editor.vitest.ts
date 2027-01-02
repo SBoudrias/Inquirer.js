@@ -440,7 +440,7 @@ describe('editor prompt', () => {
     await expect(answer).rejects.toThrow(ExitPromptError);
   });
 
-  it('opens one editor for an Enter and a Ctrl+D in the same chunk', async () => {
+  it('ignores Ctrl+D arriving in the same chunk after Enter launches the editor', async () => {
     const stdin = Object.assign(new PassThrough(), { isTTY: true });
     const answer = editor(
       { message: 'Add a description' },
@@ -448,12 +448,12 @@ describe('editor prompt', () => {
     );
 
     await setImmediate(); // Wait for the deferred first render on a TTY.
-    // The Enter opens the editor, which makes the prompt busy before the
-    // Ctrl+D: on the prompt's empty line, it ends the input.
     stdin.write('\r\u0004');
-
-    await expect(answer).rejects.toThrow(ExitPromptError);
+    await setImmediate();
     expect(editAsync).toHaveBeenCalledOnce();
+
+    resolveEdit('value from editor');
+    await expect(answer).resolves.toBe('value from editor');
   });
 
   it('keeps the process alive when a validate throw races an abort', async () => {
