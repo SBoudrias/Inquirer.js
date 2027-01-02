@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   useKeypress,
+  useBusy,
   usePrefix,
   isEnterKey,
   makeTheme,
@@ -38,7 +39,10 @@ type EditorConfig = {
   theme?: PartialDeep<Theme<EditorTheme>>;
 };
 
-export default createPrompt<string, EditorConfig>((config, done) => {
+function editorPrompt(
+  config: EditorConfig,
+  done: (value: string) => void,
+): [string, string] {
   const {
     waitForUserInput = true,
     file: { postfix = config.postfix ?? '.txt', ...fileProps } = {},
@@ -56,12 +60,20 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   const prefix = usePrefix({ status, theme });
 
   const isEditorOpen = useRef(false);
+  // The same fact as a state: the render it triggers makes the prompt busy
+  // before the next key of the chunk that opened the editor.
+  const [editorOpen, setEditorOpen] = useState(false);
+
+  // While the editor is open or the edited answer validates, the prompt takes
+  // no key.
+  useBusy(status !== 'idle' || editorOpen);
 
   async function startEditor(rl: InquirerReadline) {
     // Pausing the readline below doesn't stop the keys that arrived in the same
     // chunk, so a second Enter in it would open another editor.
     if (isEditorOpen.current) return;
     isEditorOpen.current = true;
+    setEditorOpen(true);
 
     // The readline can close while the editor is open: the prompt was aborted
     // through its signal, or piped stdin ended. Resuming a closed readline
@@ -84,6 +96,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
       return;
     } finally {
       isEditorOpen.current = false;
+      setEditorOpen(false);
       rl.removeListener('close', onClose);
     }
 
@@ -137,13 +150,6 @@ export default createPrompt<string, EditorConfig>((config, done) => {
   }, []);
 
   useKeypress((key, rl) => {
-    // While validating, keys reach neither the prompt nor readline: Ctrl+D
-    // can't end the input.
-    if (status !== 'idle') {
-      key.preventDefault();
-      return;
-    }
-
     if (isEnterKey(key)) {
       void startEditor(rl);
     }
@@ -161,4 +167,7 @@ export default createPrompt<string, EditorConfig>((config, done) => {
     theme.style.statusLine({ prefix, message }),
     [error, helpTip].filter(Boolean).join('\n'),
   ];
-});
+}
+
+// The answer is edited in the external editor: readline has no line to edit.
+export default createPrompt(editorPrompt, { editableLine: false });

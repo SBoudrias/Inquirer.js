@@ -3,6 +3,7 @@ import {
   useMemo,
   useState,
   useKeypress,
+  useBusy,
   usePrefix,
   isBackspaceKey,
   isEnterKey,
@@ -147,14 +148,11 @@ export default createPrompt(
       }
     };
 
-    useKeypress(async (key, rl) => {
-      // While validating, keys reach neither the prompt nor readline: Ctrl+D
-      // can't end the input, and the answer stays on the line.
-      if (status !== 'idle') {
-        key.preventDefault();
-        return;
-      }
+    // While validating, keys reach neither the prompt nor readline: the
+    // answer stays on the line.
+    useBusy(status !== 'idle');
 
+    useKeypress(async (key, rl) => {
       if (isEnterKey(key)) {
         // Readline keeps its line: a rejected answer stays there to be fixed.
         key.preventDefault();

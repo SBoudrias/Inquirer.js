@@ -102,28 +102,40 @@ describe('input prompt', () => {
     },
   );
 
-  it.each(['', 'John'])(
-    'ignores Ctrl+D while a TTY answer is still validating (answer "%s")',
-    async (typed) => {
-      const stdin = Object.assign(new PassThrough(), { isTTY: true });
-      const { promise: validation, resolve: resolveValidation } =
-        Promise.withResolvers<boolean>();
-      const answer = input(
-        { message: 'What is your name', validate: () => validation },
-        { input: stdin, output: new PassThrough() },
-      );
+  it('ignores Ctrl+D on the line of a TTY answer still validating', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const { promise: validation, resolve: resolveValidation } =
+      Promise.withResolvers<boolean>();
+    const answer = input(
+      { message: 'What is your name', validate: () => validation },
+      { input: stdin, output: new PassThrough() },
+    );
 
-      await setImmediate(); // Wait for the deferred first render on a TTY.
-      stdin.write(typed);
-      stdin.write('\r');
-      // Ctrl+C interrupts a validation; Ctrl+D, even on an empty line, does not.
-      stdin.write('\u0004');
-      await setImmediate();
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('John');
+    stdin.write('\r');
+    // On a line with text, Ctrl+D is an edit: a busy prompt keeps it away.
+    stdin.write('\u0004');
+    await setImmediate();
 
-      resolveValidation(true);
-      await expect(answer).resolves.toBe(typed);
-    },
-  );
+    resolveValidation(true);
+    await expect(answer).resolves.toBe('John');
+  });
+
+  it('rejects on Ctrl+D on the empty line of a TTY answer still validating', async () => {
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    const answer = input(
+      { message: 'What is your name', validate: () => new Promise<boolean>(() => {}) },
+      { input: stdin, output: new PassThrough() },
+    );
+
+    await setImmediate(); // Wait for the deferred first render on a TTY.
+    stdin.write('\r');
+    // On an empty line, Ctrl+D ends the input: it passes while busy.
+    stdin.write('\u0004');
+
+    await expect(answer).rejects.toThrow('User force closed the prompt with EOF');
+  });
 
   it('renders consecutive prompts on the same output stream', async () => {
     const stdout = new PassThrough();

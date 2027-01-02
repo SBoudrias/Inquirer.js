@@ -141,6 +141,10 @@ const answer = await input({ message: 'Enter your name' });
 | pattern     | `RegExp`                                                    | no       | Regular expression to validate the input against. If the input doesn't match the pattern, validation will fail with the message `theme.i18n.patternError`.                                                              |
 | theme       | [See Theming](#Theming)                                     | no       | Customize look of the prompt.                                                                                                                                                                                           |
 
+## Keys
+
+While `validate` runs, the prompt takes no key: the answer stays on the line. `ctrl+c` still exits, and so does `ctrl+d` on an empty line.
+
 ## Theming
 
 You can theme a prompt by passing a `theme` object option. The theme object only need to includes the keys you wish to modify, we'll fallback on the defaults for the rest.

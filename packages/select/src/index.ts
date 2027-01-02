@@ -10,7 +10,6 @@ import {
   isUpKey,
   isDownKey,
   isNumberKey,
-  matchKeypress,
   Separator,
   ValidationError,
   makeTheme,
@@ -181,10 +180,6 @@ export default createPrompt(
     };
 
     useKeypress((key) => {
-      // Select handles every key itself, so readline's line stays empty: all
-      // but Ctrl+D, which ends the input.
-      if (!matchKeypress(key, 'ctrl+d')) key.preventDefault();
-
       if (errorMsg) {
         setError(undefined);
       }
@@ -261,6 +256,8 @@ export default createPrompt(
 
     return `${lines}${cursorHide}`;
   },
+  // Select handles every key itself: readline has no line to edit.
+  { editableLine: false },
 );
 
 export { Separator } from '@inquirer/core';

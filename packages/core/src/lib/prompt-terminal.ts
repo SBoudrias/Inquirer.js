@@ -31,11 +31,22 @@ export type Keypress = {
 // the line, so they leave the key's edit pending.
 const lineFree: ReadonlySet<PropertyKey> = new Set(['input', 'output']);
 
-// The interrupt and suspend keys always reach readline: ctrl+c (SIGINT) and
-// ctrl+z (SIGTSTP). Ctrl+D is an ordinary key: readline ends the input with it
-// on an empty line, unless the prompt prevents it (while it validates).
+// Core sorts the keys in three kinds:
+// - the interrupt and suspend keys, ctrl+c (SIGINT) and ctrl+z (SIGTSTP),
+//   always reach readline, even while the prompt is busy;
+// - the keys that end the input (see `endsInput`) reach readline on an empty
+//   line, even while the prompt is busy or has no editable line;
+// - every other key reaches readline when the prompt has an editable line,
+//   is not busy and no handler prevents it.
 function alwaysReachesReadline(key: ReadlineKey): boolean {
   return matchKeypress(key, 'ctrl+c') || matchKeypress(key, 'ctrl+z');
+}
+
+// A key ends the input when readline gets Ctrl+D for it on an empty line:
+// readline then closes, and the prompt exits. On a line with text, Ctrl+D
+// deletes the character under the cursor instead.
+function endsInput(key: ReadlineKey): boolean {
+  return matchKeypress(key, 'ctrl+d');
 }
 
 /**
@@ -55,20 +66,27 @@ export class PromptTerminal {
   readonly #screen: ScreenManager;
   readonly #readlineListeners: ReadonlyArray<KeypressListener>;
   readonly #handlers = new Set<(keypress: Keypress) => void>();
+  readonly #busyRules = new Set<() => boolean>();
+  readonly #editableLine: boolean;
 
   /**
    * Create the readline and the screen it draws on, keeping the `keypress`
-   * listeners readline adds to `input`.
+   * listeners readline adds to `input`. With `editableLine: false`, the
+   * prompt shows no line for readline to edit: readline gets only the keys
+   * that end the input.
    */
   constructor({
     input,
     output,
+    editableLine = true,
   }: {
     input: NodeJS.ReadableStream;
     // The prompt's MuteStream, typed by its shape so the published types
     // don't depend on mute-stream's.
     output: NodeJS.WritableStream & { mute: () => void };
+    editableLine?: boolean;
   }) {
+    this.#editableLine = editableLine;
     const readlineListeners: KeypressListener[] = [];
     const capture = (event: string | symbol, listener: KeypressListener) => {
       if (event === 'keypress') readlineListeners.push(listener);
@@ -181,6 +199,16 @@ export class PromptTerminal {
   }
 
   /**
+   * Add a rule saying whether the prompt is busy; the disposer removes it.
+   * While any rule says so, no handler runs and readline gets only the
+   * interrupt keys, and the keys that end the input on an empty line.
+   */
+  busyWhile(rule: () => boolean): () => void {
+    this.#busyRules.add(rule);
+    return () => this.#busyRules.delete(rule);
+  }
+
+  /**
    * Give the input back (no more key or paste listeners), leave the prompt's
    * last frame on screen (or erase it), and close readline.
    */
@@ -190,12 +218,29 @@ export class PromptTerminal {
     this.rl.close();
   }
 
+  #isBusy(): boolean {
+    for (const rule of this.#busyRules) {
+      if (rule()) return true;
+    }
+    return false;
+  }
+
+  #endsInputHere(key: ReadlineKey): boolean {
+    return this.rl.line === '' && endsInput(key);
+  }
+
   #batch: (fn: () => void) => void = (fn) => fn();
   #releaseKeys: () => void = () => {};
   #detached = false;
 
   readonly #dispatch = (input: string | undefined, key: ReadlineKey): void => {
     const { keypress, applyEdit } = this.#keypress(input, key);
+    if (this.#isBusy()) {
+      // A busy prompt responds to no key: the line stays as it is, and only
+      // a way out reaches readline.
+      if (alwaysReachesReadline(key) || this.#endsInputHere(key)) applyEdit();
+      return;
+    }
     this.#batch(() => {
       // A handler that settles the prompt removes the rest while they are
       // iterated: a Set skips the removed ones.
@@ -212,7 +257,11 @@ export class PromptTerminal {
     input: string | undefined,
     key: ReadlineKey,
   ): { keypress: Keypress; applyEdit: () => void } {
-    let state: 'pending' | 'applied' | 'prevented' = 'pending';
+    // A prompt without an editable line keeps every key from readline but the
+    // ones that end the input: its handlers' own preventDefault() is then a
+    // no-op.
+    let state: 'pending' | 'applied' | 'prevented' =
+      this.#editableLine || endsInput(key) ? 'pending' : 'prevented';
     const applyEdit = () => {
       // A handler can still use `rl` after an await, once readline closed.
       if (state !== 'pending' || this.#detached) return;

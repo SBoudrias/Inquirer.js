@@ -195,6 +195,9 @@ Also note the `choices` array can contain `Separator`s to help organize long lis
 | `i`       | invert selection (customizable via `theme.shortcuts`)   |
 | `1`–`9`   | toggle the choice at that position                      |
 | `⏎`       | submit                                                  |
+| `ctrl+d`  | exit the prompt                                         |
+
+While `validate` runs, the prompt takes no key but `ctrl+c` and `ctrl+d`, which exit it.
 
 Set `INQUIRER_KEYBINDINGS=vim`, `INQUIRER_KEYBINDINGS=emacs`, or `INQUIRER_KEYBINDINGS=vim,emacs` to enable alternative navigation modes globally, or override them per prompt with `theme.keybindings`: `vim` adds `k`/`j` and `emacs` adds `ctrl+p`/`ctrl+n`. A shortcut on a lowercase `j` or `k` turns `vim` navigation off for that prompt, and one on `ctrl+p` or `ctrl+n` turns `emacs` off, so the shortcut works while the arrow keys still move.
 
