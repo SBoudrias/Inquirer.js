@@ -555,7 +555,8 @@ describe('createPrompt without an editable line', () => {
     await expect(answer).rejects.toThrow(ExitPromptError);
   });
 
-  it('lets Ctrl+Z reach readline', async () => {
+  // Readline on Windows does nothing on Ctrl+Z: there is no SIGTSTP.
+  it.skipIf(process.platform === 'win32')('lets Ctrl+Z reach readline', async () => {
     const input = new MuteStream();
     input.unmute();
     const prompt = createPrompt<string, Record<string, never>>(
